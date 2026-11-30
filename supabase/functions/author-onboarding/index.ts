@@ -156,6 +156,29 @@ serve(async (req) => {
     // ── Upload (multipart, public) ───────────────────────────────
     if ((req.headers.get("content-type") || "").startsWith("multipart/form-data")) {
       const fd = await req.formData();
+      // Contrat signé importé pour un jeu créé hors parcours (staff uniquement).
+      if (fd.get("action") === "upload_game_contract") {
+        const staff = await staffUser(req);
+        if (!staff) return fail("Accès refusé", 403);
+        const gameId = String(fd.get("game_id") || "");
+        const file = fd.get("file");
+        if (!/^[0-9a-f-]{36}$/i.test(gameId)) return fail("Jeu invalide");
+        if (!(file instanceof File)) return fail("Fichier manquant");
+        if (file.size > 20 * 1024 * 1024) return fail("Fichier trop lourd (20 Mo maximum)");
+        const buf = await file.arrayBuffer();
+        const head = new Uint8Array(buf.slice(0, 4));
+        const kind = head[0] === 0x25 && head[1] === 0x50 ? "pdf" : head[0] === 0x89 && head[1] === 0x50 ? "png" : head[0] === 0xff && head[1] === 0xd8 ? "jpg" : null;
+        if (!kind) return fail("Format accepté : PDF, PNG ou JPG");
+        const { data: game } = await db.from("games").select("id, signed_contract_path").eq("id", gameId).maybeSingle();
+        if (!game) return fail("Jeu introuvable", 404);
+        const path = `game-contracts/${gameId}/${crypto.randomUUID()}.${kind}`;
+        const contentType = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg" }[kind];
+        const { error: upErr } = await db.storage.from(BUCKET).upload(path, buf, { contentType });
+        if (upErr) return fail("Échec de l'envoi du fichier", 500);
+        await db.from("games").update({ signed_contract_path: path, signed_contract_uploaded_at: new Date().toISOString() }).eq("id", gameId);
+        await db.from("activity_logs").insert({ action_type: "game_signed_contract_uploaded", recipient_email: staff.email, details: { game_id: gameId, path, previous_path: game.signed_contract_path, staff_id: staff.id } } as Db);
+        return json({ path });
+      }
       const inv = await invitationByToken(db, fd.get("token"));
       if (!inv) return fail("Lien invalide ou expiré", 404);
       if (inv.submitted_at) return fail("Formulaire déjà soumis");

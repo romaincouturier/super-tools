@@ -23,6 +23,7 @@ import {
   useGameAuthors, useUpsertGameAuthor, useDeleteGameAuthor,
   useGames, useUpsertGame, useDeleteGame,
   useGameSales, useGameSalesKpis, useMarkSalesPaid, useDeleteGameSale,
+  useGameContracts, useUploadGameContract, openGameContract,
   type GameAuthor, type Game, type GameSale,
 } from "@/hooks/useDropshipping";
 import { useDemoMode } from "@/contexts/DemoModeContext";
@@ -460,6 +461,46 @@ function AuthorsTable() {
 
 // ── Games Table ────────────────────────────────────────────────────
 
+function GameContractSection({ gameId }: { gameId: string }) {
+  const { data: contracts, isLoading } = useGameContracts(gameId);
+  const { mutateAsync: upload, isPending } = useUploadGameContract(gameId);
+  const { toast } = useToast();
+  const hasUpload = contracts?.some((c) => c.source === "upload");
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { toastError(toast, "Fichier trop lourd (20 Mo maximum)"); return; }
+    try { await upload(file); toast({ title: "Contrat signé importé" }); }
+    catch (err) { toastError(toast, "Import du contrat impossible", { cause: err }); }
+  };
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <Label>Contrat de distribution signé</Label>
+      {isLoading ? <Spinner /> : !contracts?.length ? (
+        <p className="text-sm text-muted-foreground">Aucun contrat signé pour ce jeu.</p>
+      ) : (
+        <ul className="space-y-1">
+          {contracts.map((c) => (
+            <li key={c.path} className="flex items-center justify-between gap-2 text-sm">
+              <span>{c.label}{c.signedAt ? ` · ${c.source === "upload" ? "importé" : "signé"} le ${DATE(c.signedAt)}` : ""}</span>
+              <Button variant="ghost" size="sm" onClick={() => openGameContract(c.path).catch((err) => toastError(toast, "Ouverture impossible", { cause: err }))}>
+                <FileText className="h-3.5 w-3.5 mr-1" />Ouvrir
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="outline" size="sm" asChild disabled={isPending}>
+        <label className="cursor-pointer">
+          {isPending ? <Spinner /> : hasUpload ? "Remplacer le contrat importé" : "Importer un contrat signé"}
+          <input type="file" accept="application/pdf,.pdf,image/*" className="hidden" onChange={onFile} disabled={isPending} />
+        </label>
+      </Button>
+    </div>
+  );
+}
+
 function GameDialog({ game, authors, onClose }: { game: Partial<Game> | null; authors: GameAuthor[]; onClose: () => void }) {
   const [form, setForm] = useState<Partial<Game>>(game ?? { status: "active" });
   const { mutateAsync: upsert, isPending } = useUpsertGame();
@@ -519,6 +560,7 @@ function GameDialog({ game, authors, onClose }: { game: Partial<Game> | null; au
               </SelectContent>
             </Select>
           </div>
+          {form.id && <GameContractSection gameId={form.id} />}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>

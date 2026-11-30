@@ -4862,6 +4862,8 @@ export type Database = {
           secondary_author_email: string | null
           shipping_delay: string | null
           shipping_fee: number | null
+          signed_contract_path: string | null
+          signed_contract_uploaded_at: string | null
           status: string
           stock: number
           title: string
@@ -4914,6 +4916,8 @@ export type Database = {
           secondary_author_email?: string | null
           shipping_delay?: string | null
           shipping_fee?: number | null
+          signed_contract_path?: string | null
+          signed_contract_uploaded_at?: string | null
           status?: string
           stock?: number
           title: string
@@ -4966,6 +4970,8 @@ export type Database = {
           secondary_author_email?: string | null
           shipping_delay?: string | null
           shipping_fee?: number | null
+          signed_contract_path?: string | null
+          signed_contract_uploaded_at?: string | null
           status?: string
           stock?: number
           title?: string

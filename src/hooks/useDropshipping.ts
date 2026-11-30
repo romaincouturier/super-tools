@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { gameContracts } from "@/services/gameContracts";
 import { supabase } from "@/integrations/supabase/client";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -285,3 +286,25 @@ export function useDeleteGameSale() {
     },
   });
 }
+
+export function useGameContracts(gameId: string | undefined) {
+  return useQuery({
+    queryKey: ["game-contracts", gameId],
+    queryFn: () => gameContracts.list(gameId as string),
+    enabled: !!gameId,
+  });
+}
+
+export function useUploadGameContract(gameId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => gameContracts.importSigned(gameId, file),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["game-contracts", gameId] }),
+  });
+}
+
+export const openGameContract = async (path: string) => {
+  const w = window.open("", "_blank");
+  const url = await gameContracts.url(path);
+  if (w) w.location.href = url; else window.location.href = url;
+};
