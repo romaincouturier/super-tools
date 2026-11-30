@@ -103,6 +103,7 @@ export const VARIABLE_DOCS: Record<string, VariableDoc> = {
   signer: { label: "Signataire de l'attestation", description: "Identité du signataire de l'attestation de bonne exécution.", sample: "Claire Martin" },
   signed_at: { label: "Date de signature", description: "Date de signature de l'attestation, formatée en français.", sample: "14 novembre 2026" },
   signer_name: { label: "Nom du signataire", description: "Nom de la personne qui a signé (ou doit signer) le document.", sample: "Claire Martin" },
+  signer_first_name: { label: "Prénom du signataire", description: "Prénom utilisé dans la salutation de la copie du contrat de distribution signé.", sample: "Claire" },
   trainer_first_name: { label: "Prénom du formateur", description: "Prénom du formateur destinataire du mail.", sample: "Romain" },
   trainer_name: { label: "Nom du formateur", description: "Nom complet du formateur concerné.", sample: "Romain Couturier" },
   learner_name: { label: "Nom de l'apprenant", description: "Nom de l'apprenant concerné par la notification e-learning.", sample: "Sophie Bergaglio" },

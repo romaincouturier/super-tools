@@ -290,3 +290,31 @@ export function parseDelegateInput(body: Record<string, unknown>, currentEmail: 
 export function delegateRepresentative(name: string, role: string | null | undefined): string {
   return role ? `${name}, ${role}` : name;
 }
+
+const foldName = (value: unknown) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Prénom de salutation, y compris quand le nom complet a été saisi nom puis prénom. */
+export function signerFirstName(fullName: unknown, form: FormData): string {
+  const complete = String(fullName ?? "").replace(/\s+/g, " ").trim();
+  const first = String(form.legal_rep_first_name ?? "").trim();
+  const last = String(form.legal_rep_last_name ?? "").trim();
+  const folded = foldName(complete);
+  if (first && folded.includes(foldName(first)) && (!last || folded.includes(foldName(last)))) return first;
+  return complete.split(" ")[0] || "";
+}
+
+/** daily_actions référence le compte de connexion, pas l'identifiant de la ligne profiles. */
+export function productSheetUserId(target: { user_id?: string | null } | null | undefined, invitedBy: string | null | undefined): string | null {
+  return target?.user_id || invitedBy || null;
+}
+
+/** Le signataire et l'auteur initial restent destinataires ; les adresses BCC générales ne sont jamais en destinataire direct. */
+export function signedContractRecipients(input: { signerEmail: unknown; ownerEmail: unknown; originalRecipientEmail?: unknown; delegated: boolean; bcc: string[] }): { to: string[]; bcc: string[] } {
+  const clean = (value: unknown) => String(value ?? "").trim();
+  const unique = (values: unknown[]) => [...new Map(values.map(clean).filter(Boolean).map((email) => [email.toLowerCase(), email])).values()];
+  const bcc = unique(input.bcc);
+  const hidden = new Set(bcc.map((email) => email.toLowerCase()));
+  const to = unique([input.signerEmail, input.ownerEmail, ...(input.delegated ? [input.originalRecipientEmail] : [])])
+    .filter((email) => !hidden.has(email.toLowerCase()));
+  return { to, bcc };
+}

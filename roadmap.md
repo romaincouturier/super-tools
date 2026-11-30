@@ -1,5 +1,10 @@
 # Roadmap
 
+## Contrat DIST-2026-003 : tâche et copie signée (2026-11-30)
+- [x] Contrôle de la tâche « fiche produit » : absente malgré la finalisation ; recréation datée du 30/11 pour Emmanuelle avec trace, sans email.
+- [x] Journal des emails : une copie signée acceptée à 14:09:09 UTC, trois destinataires directs, aucune copie cachée générale ; salutation historique « Bonjour Stauder Céline » conservée, aucun renvoi.
+- [x] Prochaines copies signées corrigées : salutation au prénom, Romain et NoCRM en copies cachées selon les paramètres généraux ; affectation de la fiche produit au compte de connexion. 39 tests, compilation et 103 contrôles OK ; author-onboarding déployée, aucun envoi réel. Le contrôle 037a ignore seulement le fichier de session généré et verrouillé par la plateforme.
+
 ## Réception durable Elementor (2026-11-27)
 - [x] Formulaire brut conservé avant l’accusé `{"ok":true}` ; traitement CRM/Slack sous waitUntil, erreur et identifiant de fiche conservés dans une file privée. Table incluse dans les deux sauvegardes, sans lancement ni changement de cron.
 - [x] Webhook, formats JSON/URL-encoded/multipart/repli, anti-doublon, estimations, journal, tags, Slack, signalement Sentry et sondes OPTIONS/UI de présence relus ; 28 tests et 103 règles OK, compilation automatique OK. Source site_web fixée pour les nouvelles fiches, y compris contacts connus ; aucune ancienne fiche réécrite.

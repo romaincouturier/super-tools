@@ -820,7 +820,8 @@ check "069" "useResolvedStorageUrl ne rend pas l'URL d'un bucket prive avant sa 
   count_020=$(grep -rn 'supabase\.functions\.invoke' src/ --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v 'src/services/' | grep -v 'src/lib/' | grep -v 'hooks/useEdgeFunction.ts' | wc -l)
   ratchet "020" "Ratchet supabase.functions.invoke() inline (utiliser useEdgeFunction)" "$count_020"
 
-  count_037a=$(grep -rn '} catch {' src/ --include='*.ts' --include='*.tsx' 2>/dev/null | wc -l)
+  # previewAuthStorage.ts est généré et verrouillé par la plateforme : ses catch volontaires ne sont pas modifiables ici.
+  count_037a=$(grep -rn '} catch {' src/ --include='*.ts' --include='*.tsx' --exclude='previewAuthStorage.ts' 2>/dev/null | wc -l)
   ratchet "037a" "Ratchet catch {} sans binding (erreur avalée — capturer et passer en cause)" "$count_037a"
 
   count_037b=$(grep -rn 'JSON.stringify({ error\|JSON.stringify({error' supabase/functions/ --include='index.ts' 2>/dev/null | wc -l)

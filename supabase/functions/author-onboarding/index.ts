@@ -23,7 +23,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetUserId, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
@@ -534,35 +534,37 @@ async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData
   // Copie signée aux deux parties (seul envoi automatique hors code et relances).
   try {
     const { data: inviter } = inv.invited_by
-      ? await db.from("profiles").select("email").eq("id", inv.invited_by).maybeSingle() : { data: null };
+      ? await db.from("profiles").select("email").eq("user_id", inv.invited_by).maybeSingle() : { data: null };
     const ownerEmail = inviter?.email || await getSenderEmail();
     const attachments = signedBytes ? [{ filename: `${c.contrat_reference}-signe.pdf`, content: btoa(Array.from(signedBytes, (b) => String.fromCharCode(b)).join("")) }] : undefined;
     const link = await signedUrl(db, signedPath ?? c.pdf_url, 7 * 86_400);
     const r = await renderCatalogEmail(db, "author_contract_signed", {
-      vars: { signer_name: o.signerName, game_name: c.game_name ?? "", contrat_reference: c.contrat_reference },
+      vars: { signer_first_name: signerFirstName(o.signerName, resp.data), game_name: c.game_name ?? "", contrat_reference: c.contrat_reference },
       blocks: {
         details_list: `<ul><li><strong>Jeu :</strong> ${escapeEmailValue(c.game_name)}</li><li><strong>Référence :</strong> ${escapeEmailValue(c.contrat_reference)}</li><li><strong>Signé le :</strong> ${frDateParis(signedAt)}</li></ul>`,
         download_button: link ? ctaButton("Télécharger le contrat signé", escapeEmailValue(link)) : "",
       },
     });
-    const sig = await getSigniticSignature();
-    const res = await sendEmail({ to: [...new Set([c.recipient_email, ownerEmail, ...(delegated ? [c.original_recipient_email, await getSenderEmail()] : [])].filter(Boolean))], subject: r.subject, html: r.html + sig, attachments, _emailType: "author_contract_signed", idempotencyKey: `author-contract-signed-${c.id}` } as Db);
+    const [sig, bcc] = await Promise.all([getSigniticSignature(), getBccSettings(db)]);
+    const recipients = signedContractRecipients({ signerEmail: c.recipient_email, ownerEmail, originalRecipientEmail: c.original_recipient_email, delegated, bcc });
+    const res = await sendEmail({ to: recipients.to, bcc: recipients.bcc, subject: r.subject, html: r.html + sig, attachments, _emailType: "author_contract_signed", idempotencyKey: `author-contract-signed-${c.id}` } as Db);
     if (res.success) await db.from("distribution_contract_signatures").update({ confirmation_email_sent_at: new Date().toISOString() }).eq("id", c.id);
   } catch (e) { console.warn("signed copy email failed", e); }
 
   // Action datée pour la fiche produit.
   try {
-    const { data: target } = await db.from("profiles").select("id").eq("email", PRODUCT_SHEET_EMAIL).maybeSingle();
-    const userId = target?.id ?? inv.invited_by;
+    const { data: target } = await db.from("profiles").select("user_id").eq("email", PRODUCT_SHEET_EMAIL).maybeSingle();
+    const userId = productSheetUserId(target, inv.invited_by);
     if (userId) {
       const { data: existing } = await db.from("daily_actions").select("id").eq("entity_type", "author_onboarding").eq("entity_id", inv.id).eq("category", "dropshipping_fiche_produit").limit(1);
       if (!existing?.length) {
-        await db.from("daily_actions").insert({
+        const { error } = await db.from("daily_actions").insert({
           user_id: userId, category: "dropshipping_fiche_produit", action_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(signedAt),
           title: `Créer la fiche produit WooCommerce de ${c.game_name}`,
           description: `Contrat ${c.contrat_reference} signé. Réponses du formulaire et médias téléchargeables sur la fiche.`,
           link: `/dropshipping/auteurs/${inv.id}`, entity_type: "author_onboarding", entity_id: inv.id,
         });
+        if (error) console.error("daily action insert failed", error);
       }
     }
   } catch (e) { console.warn("daily action failed", e); }

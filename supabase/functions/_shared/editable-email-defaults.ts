@@ -608,7 +608,7 @@ Ce code est valable 10 minutes. Si vous n'êtes pas à l'origine de cette demand
     audience: "client",
     sendingInfo: "⚙️ Envoyé automatiquement à l'auteur et à SuperTilt dès la signature du contrat de distribution",
     subject: same("Contrat de distribution {{contrat_reference}} signé"),
-    content: same(`Bonjour {{signer_name}},
+    content: same(`Bonjour {{signer_first_name}},
 
 Le contrat de distribution de « {{game_name}} » est signé. Vous trouverez ci-dessous votre exemplaire.
 
@@ -617,7 +617,7 @@ Le contrat de distribution de « {{game_name}} » est signé. Vous trouverez ci-
 {{download_button}}
 
 Nous préparons maintenant la fiche produit et revenons vers vous dès qu'elle est en ligne.`),
-    variables: ["signer_name", "game_name", "contrat_reference", "details_list", "download_button"],
+    variables: ["signer_first_name", "game_name", "contrat_reference", "details_list", "download_button"],
   },
 
   author_signature_reminder: {

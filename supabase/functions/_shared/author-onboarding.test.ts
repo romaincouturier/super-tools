@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission, buildContractPayload,
   otpSendRefusal, otpCheckRefusal, reminderDue, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, distributorContractImage,
+  signerFirstName, signedContractRecipients, productSheetUserId,
 } from "./author-onboarding";
 
 const complete = () => sanitizeForm({
@@ -155,5 +156,31 @@ describe("transmission de signature", () => {
     const p = buildPayload({ reference: "DIST-2026-003", form: { legal_rep_first_name: "Grégory", legal_rep_last_name: "Alexandre" }, commissionRate: 0.15, date: new Date(), distributorSignature: "", representative: delegateRepresentative("Céline Stauder", "Représentante légale") });
     expect(p.NOM_REPRESENTANT).toBe("Céline Stauder, Représentante légale");
     expect(buildPayload({ reference: "R", form: { legal_rep_first_name: "Grégory", legal_rep_last_name: "Alexandre" }, commissionRate: 0.15, date: new Date(), distributorSignature: "" }).NOM_REPRESENTANT).toBe("Grégory Alexandre");
+  });
+});
+
+describe("copie du contrat signé et tâche fiche produit", () => {
+  it("salue Céline par son prénom même si le nom complet est saisi nom puis prénom", () => {
+    expect(signerFirstName("Stauder Céline", { legal_rep_first_name: "Céline", legal_rep_last_name: "Stauder" })).toBe("Céline");
+    expect(signerFirstName("Céline Stauder", { legal_rep_first_name: "Céline", legal_rep_last_name: "Stauder" })).toBe("Céline");
+  });
+  it("utilise le premier prénom saisi pour un tiers différent du représentant initial", () => {
+    expect(signerFirstName("Marie Dupont", { legal_rep_first_name: "Céline", legal_rep_last_name: "Stauder" })).toBe("Marie");
+  });
+  it("met Romain et NoCRM en copie cachée, jamais en destinataire direct", () => {
+    expect(signedContractRecipients({
+      signerEmail: "c.stauder@goood.com",
+      ownerEmail: "romain@supertilt.fr",
+      originalRecipientEmail: "gregory.alexandre@goood.com",
+      delegated: true,
+      bcc: ["romain@supertilt.fr", "supertilt@bcc.nocrm.io"],
+    })).toEqual({
+      to: ["c.stauder@goood.com", "gregory.alexandre@goood.com"],
+      bcc: ["romain@supertilt.fr", "supertilt@bcc.nocrm.io"],
+    });
+  });
+  it("affecte la fiche produit au compte de connexion et conserve le repli sur le créateur", () => {
+    expect(productSheetUserId({ user_id: "c894a7ec-4680-4a9e-bed7-4aad7af12909" }, "81d0328b-7651-4deb-95c0-c7ac81eb952e")).toBe("c894a7ec-4680-4a9e-bed7-4aad7af12909");
+    expect(productSheetUserId(null, "81d0328b-7651-4deb-95c0-c7ac81eb952e")).toBe("81d0328b-7651-4deb-95c0-c7ac81eb952e");
   });
 });
