@@ -1,3 +1,4 @@
+import { hasManagedCronCredential } from "../_shared/cron-auth.ts";
 /**
  * Onboarding auteur dropshipping (invitation, formulaire public, contrat
  * PDFMonkey, signature avec code à usage unique).
@@ -312,7 +313,9 @@ serve(async (req) => {
     }
 
     // ── Actions staff ─────────────────────────────────────────────
-    const staff = await staffUser(req);
+    // Reprise planifiée d'une finalisation interrompue : seule action ouverte au crédential de planification géré.
+    const cronCall = action === "finalize_signed" && await hasManagedCronCredential(req);
+    const staff = cronCall ? { id: "managed-schedule", email: "" } : await staffUser(req);
     if (!staff) return fail("Accès refusé", 403);
     const base = await appBase();
 
