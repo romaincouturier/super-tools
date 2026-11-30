@@ -1,4 +1,4 @@
-import { attachSocialVisual } from "../_shared/social-visual-tools.ts";
+import { attachSocialVisual, listSocialPostsToImport } from "../_shared/social-visual-tools.ts";
 import { columnHint, isMissingColumnError } from "../_shared/sql-error-hint.ts";
 import { IMAGE_CROP_SCHEMA } from "../_shared/media-image.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -154,6 +154,9 @@ import {
  *   - attach_social_visual : rapatrie un export Canva (export-download.canva.com
  *                           seulement) dans la Médiathèque et le pose comme
  *                           visuel d'une déclinaison sociale non publiée
+ *                           (remplacement sur place si même design Canva)
+ *   - list_social_posts_to_import : lecture seule — déclinaisons avec lien
+ *                           Canva sans fichier ou au lien changé
  *   - save_mission_activity : écriture additive — ajoute une activité au
  *                           journal d'une mission
  *   - update_mission_activity : met à jour les champs fournis d'une activité
@@ -385,7 +388,8 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - save_mission_note : crée ou met à jour une page de mission, pour capitaliser un travail long hors de la conversation. HTML simple, <svg> accepté pour incruster un schéma vectoriel.
 - save_opportunity_document : attache un fichier (PDF, image, texte) aux documents d'une opportunité CRM, additif.
 - save_mission_document : attache un fichier produit ici (PNG, SVG, HTML, Markdown, PDF) aux documents de la mission, où il devient un livrable téléchargeable et envoyable au client.
-- attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; média réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
+- attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; avec canva_design_id (et page), le média de ce design est remplacé (replaced: true), sinon réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
+- list_social_posts_to_import : déclinaisons non publiées avec lien Canva sans fichier, ou dont le lien a changé depuis le dernier import (lecture seule). Les tables social_posts, social_content_groups et social_channels sont lisibles par query_database.
 - save_mission_activity : ajoute une activité au journal d'une mission (description + date obligatoires, durée en heures/jours/demi-journées, montant facturable facultatif). Une durée de 0 correspond à une action programmée sans temps consommé. Écriture additive.
 - update_mission_activity : corrige une activité existante à partir de son id (listé par get_mission_dossier). Seuls les champs transmis sont modifiés ; aucune activité ne peut être supprimée ni déplacée vers une autre mission.
 - update_event : modifie un événement (summary_notes = note de synthèse, notes, description, statut, date, horaires, lieu, liens). Seuls les champs transmis changent ; renvoie l'avant/après.
@@ -590,15 +594,26 @@ const MCP_TOOLS = [
   {
     name: "attach_social_visual",
     description:
-      "Download a Canva export (signed https URL on export-download.canva.com only, no redirect elsewhere) server-side into the SuperTools media library and set it as the visual of one social post variant (social_posts.media_id). Accepted: PNG, JPEG, PDF, 25 MB max. If a media with the same SHA-256 already exists it is reused instead of duplicated. Refused on an already published variant. Synced sibling variants receive the visual through the existing propagation trigger. Returns media_id, file_url, mime_type, file_size, reused.",
+      "Download a Canva export (signed https URL on export-download.canva.com only, no redirect elsewhere) server-side into the SuperTools media library and set it as the visual of one social post variant (social_posts.media_id). Accepted: PNG, JPEG, PDF, 25 MB max. With canva_design_id (and optional page), the variant's media whose source_ref is canva:<id>[:page] is REPLACED in place (new file stored, old file deleted, same media_id) instead of creating a new media, and source_ref is recorded on creation; canva_design_id is also saved on the variant if it had none. Without canva_design_id, a media with the same SHA-256 is reused. Refused on an already published variant. Synced sibling variants receive the visual through the existing propagation trigger. Returns media_id, file_url, mime_type, file_size, reused, replaced.",
     inputSchema: {
       type: "object",
       properties: {
         post_id: { type: "string", description: "UUID of the social_posts row (variant)" },
         source_url: { type: "string", description: "Signed Canva export URL (https://export-download.canva.com/...)" },
         file_name: { type: "string", description: "Optional file name shown in the media library" },
+        canva_design_id: { type: "string", description: "Canva design ID (starts with D). Enables replace-in-place dedup." },
+        page: { type: "integer", description: "Optional page number of the design (1-based), requires canva_design_id" },
       },
       required: ["post_id", "source_url"],
+    },
+  },
+  {
+    name: "list_social_posts_to_import",
+    description:
+      "Read-only. List unpublished social post variants that have a Canva link (canva_url) but no file yet (reason missing_file), or whose file came from another Canva design than the current link (reason link_changed). Returns post_id, title, channel, scheduled_at, canva_url, canva_design_id (null when the link is a /d/ short link to resolve), reason. Export each design then call attach_social_visual with canva_design_id.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", description: "Max rows (default 100, max 200)" } },
     },
   },
   {
@@ -2186,6 +2201,15 @@ async function callTool(
         return textResult(`Save error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
+    case "list_social_posts_to_import": {
+      try {
+        await log("list_social_posts_to_import");
+        const limit = Math.min(Math.max(Number(args.limit) || 100, 1), 200);
+        return textResult(await listSocialPostsToImport(supabase, limit));
+      } catch (e) {
+        return textResult(`List error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
     case "attach_social_visual": {
       try {
         return textResult(
@@ -2195,6 +2219,8 @@ async function callTool(
               post_id: (args.post_id as string) || "",
               source_url: (args.source_url as string) || "",
               file_name: (args.file_name as string) || undefined,
+              canva_design_id: (args.canva_design_id as string) || undefined,
+              page: typeof args.page === "number" ? args.page : undefined,
             },
             await getAllowedUserId(supabase),
             log,
@@ -3167,7 +3193,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.17.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.18.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }

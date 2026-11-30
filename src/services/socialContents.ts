@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PALETTE_COLORS } from "@/lib/colorPalette";
 import { parisToIso } from "../../supabase/functions/_shared/nocrm-import";
-import { computePostAlerts, type SocialPostAlert } from "../../supabase/functions/_shared/social-post-alerts";
+import { computePostAlerts, visualState, type SocialPostAlert } from "../../supabase/functions/_shared/social-post-alerts";
+import { parseCanvaLink } from "../../supabase/functions/_shared/canva-link";
 
 // Tables absentes des types générés tant que Lovable ne les a pas régénérés
 // (règle [079]) : client non typé, types locaux.
@@ -38,6 +39,9 @@ export interface SocialPost {
   publication_status: SocialPublicationStatus;
   /** Visuel choisi dans la Médiathèque, null si absent ou supprimé. */
   media_id: string | null;
+  /** Lien Canva : le fichier sera importé par le traitement Claude. */
+  canva_url?: string | null;
+  canva_design_id?: string | null;
 }
 
 export interface SocialTheme {
@@ -262,8 +266,13 @@ export function preparationState(group: Partial<Pick<SocialContentGroup, SocialC
 }
 
 /** Sans visuel : une déclinaison non publiée n'a pas de visuel. */
-export function hasMissingVisual(posts: Pick<SocialPost, "media_id" | "publication_status">[]): boolean {
-  return posts.some((p) => p.publication_status !== "published" && !p.media_id);
+export function hasMissingVisual(posts: Pick<SocialPost, "media_id" | "canva_url" | "publication_status">[]): boolean {
+  return posts.some((p) => p.publication_status !== "published" && visualState(p) === "missing");
+}
+
+/** Visuel à importer : une déclinaison non publiée a un lien Canva mais pas encore de fichier. */
+export function hasVisualToImport(posts: Pick<SocialPost, "media_id" | "canva_url" | "publication_status">[]): boolean {
+  return posts.some((p) => p.publication_status !== "published" && visualState(p) === "to_import");
 }
 
 export async function validateContent(groupId: string, validated: boolean): Promise<string | null> {
@@ -305,6 +314,10 @@ export interface SocialGroupDraft {
   commonMediaId: string | null;
   /** Visuel propre à chaque canal, utilisé quand la synchro est coupée. */
   mediaIds: Record<string, string | null>;
+  /** Lien Canva commun (synchro) ; absent : liens enregistrés conservés. */
+  commonCanvaUrl?: string;
+  /** Lien Canva propre à chaque canal, synchro coupée. */
+  canvaUrls?: Record<string, string>;
   scheduledAt: string | null;
   /** Statut choisi par canal ; absent : statut enregistré conservé, Brouillon à la création. */
   statuses?: Record<string, SocialDraftStatus>;
@@ -333,20 +346,35 @@ export interface SocialPostInput {
   text: string;
   scheduled_at: string | null;
   media_id: string | null;
+  /** Lien Canva valide ou null pour l'effacer ; absent (saisie invalide) : lien enregistré conservé. */
+  canva_url?: string | null;
   publication_status?: SocialDraftStatus;
+}
+
+/** Lien Canva à enregistrer : null si vide, undefined si la saisie est invalide (rien n'est écrit). */
+export function canvaUrlToSave(raw: string | undefined): string | null | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = parseCanvaLink(raw);
+  return parsed.ok ? parsed.url : undefined;
 }
 
 /** Un post par canal coché : texte et visuel communs si synchro, propres sinon. */
 export function buildGroupPosts(draft: Omit<SocialGroupDraft, "groupId" | "format" | "themeId">): SocialPostInput[] {
-  return [...new Set(draft.channelIds)].map((channel_id) => ({
-    channel_id,
-    text: draft.sync ? draft.commonText : (draft.texts[channel_id] ?? draft.commonText),
-    scheduled_at: draft.scheduledAt,
-    media_id: draft.sync
-      ? draft.commonMediaId
-      : (channel_id in draft.mediaIds ? draft.mediaIds[channel_id] : draft.commonMediaId),
-    ...(draft.statuses?.[channel_id] ? { publication_status: draft.statuses[channel_id] } : {}),
-  }));
+  return [...new Set(draft.channelIds)].map((channel_id) => {
+    const canva = draft.commonCanvaUrl === undefined
+      ? undefined
+      : canvaUrlToSave(draft.sync ? draft.commonCanvaUrl : (draft.canvaUrls?.[channel_id] ?? draft.commonCanvaUrl));
+    return {
+      channel_id,
+      text: draft.sync ? draft.commonText : (draft.texts[channel_id] ?? draft.commonText),
+      scheduled_at: draft.scheduledAt,
+      media_id: draft.sync
+        ? draft.commonMediaId
+        : (channel_id in draft.mediaIds ? draft.mediaIds[channel_id] : draft.commonMediaId),
+      ...(canva !== undefined ? { canva_url: canva } : {}),
+      ...(draft.statuses?.[channel_id] ? { publication_status: draft.statuses[channel_id] } : {}),
+    };
+  });
 }
 
 export interface PublishedPostEdit {
@@ -390,7 +418,7 @@ export interface ChannelAlerts {
  * publiée ne peut plus être corrigée : elle n'a jamais d'alerte.
  */
 export function alertsByChannel(
-  posts: (Pick<SocialPostInput, "channel_id" | "text" | "media_id"> & { publication_status?: SocialPublicationStatus })[],
+  posts: (Pick<SocialPostInput, "channel_id" | "text" | "media_id" | "canva_url"> & { publication_status?: SocialPublicationStatus })[],
   channelsById: ReadonlyMap<string, Pick<SocialChannel, "text_limit">>,
 ): ChannelAlerts[] {
   return posts
@@ -423,7 +451,7 @@ const GROUP_SELECT = "id, format, sync, theme_id, created_by, created_at, update
   + "internal_notes, check_text_ready, check_visual_ready, check_links_checked, check_proofread, validated_at, validated_by, origin, "
   + "theme_links:social_content_group_themes(theme_id), "
   + "sources:social_content_sources(id, position, url, label, content_card_id, content_card:content_cards(id, title)), "
-  + "posts:social_posts(id, group_id, channel_id, text, scheduled_at, publication_status, media_id)";
+  + "posts:social_posts(id, group_id, channel_id, text, scheduled_at, publication_status, media_id, canva_url, canva_design_id)";
 
 export async function listChannels(): Promise<SocialChannel[]> {
   const { data, error } = await db

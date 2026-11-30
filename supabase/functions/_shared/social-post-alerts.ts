@@ -11,6 +11,16 @@ export type SocialPostAlert =
 export interface AlertPostInput {
   text: string | null;
   media_id: string | null;
+  /** Lien Canva : visuel « à importer », sans alerte. */
+  canva_url?: string | null;
+}
+
+export type SocialVisualState = "missing" | "to_import" | "present";
+
+/** Fichier présent ; sinon lien Canva (à importer) ; sinon manquant. */
+export function visualState(post: Pick<AlertPostInput, "media_id" | "canva_url">): SocialVisualState {
+  if (post.media_id) return "present";
+  return post.canva_url ? "to_import" : "missing";
 }
 
 export interface AlertChannelInput {
@@ -25,7 +35,7 @@ export function socialTextLength(text: string | null): number {
 /** Visuel manquant pour tout canal ; texte trop long seulement si le canal a une limite. */
 export function computePostAlerts(post: AlertPostInput, channel: AlertChannelInput | null | undefined): SocialPostAlert[] {
   const alerts: SocialPostAlert[] = [];
-  if (!post.media_id) alerts.push({ kind: "missing_visual" });
+  if (visualState(post) === "missing") alerts.push({ kind: "missing_visual" });
   const limit = channel?.text_limit ?? null;
   if (limit !== null) {
     const length = socialTextLength(post.text);

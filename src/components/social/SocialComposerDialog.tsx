@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ImageIcon, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, ExternalLink, ImageIcon, Trash2 } from "lucide-react";
+import { parseCanvaLink } from "../../../supabase/functions/_shared/canva-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,6 +66,8 @@ interface ComposerValues extends AutoSaveFormValues {
   texts: Record<string, string>;
   commonMediaId: string | null;
   mediaIds: Record<string, string | null>;
+  commonCanvaUrl: string;
+  canvaUrls: Record<string, string>;
   date: string;
   time: string;
   statuses: Record<string, SocialDraftStatus>;
@@ -74,12 +77,15 @@ interface ComposerValues extends AutoSaveFormValues {
 const DEFAULT_TIME = "09:00";
 
 /** Visuel choisi : vignette, nom masqué en démo, Changer et Retirer. */
-function VisualField({ label, mediaId, mediaById, onPick, onRemove }: {
+function VisualField({ label, mediaId, mediaById, onPick, onRemove, canvaUrl, onCanvaChange, canvaDisabled }: {
   label: string;
   mediaId: string | null;
   mediaById: Map<string, MediaItem>;
   onPick: () => void;
   onRemove: () => void;
+  canvaUrl: string;
+  onCanvaChange: (value: string) => void;
+  canvaDisabled?: boolean;
 }) {
   const { isDemoMode } = useDemoMode();
   const item = mediaId ? mediaById.get(mediaId) : undefined;
@@ -102,6 +108,51 @@ function VisualField({ label, mediaId, mediaById, onPick, onRemove }: {
           </Button>
         )}
       </div>
+      <CanvaLinkField value={canvaUrl} onChange={onCanvaChange} disabled={canvaDisabled} hasFile={!!mediaId} label={label} />
+    </div>
+  );
+}
+
+/** Lien Canva : format contrôlé, ouverture dans un nouvel onglet, badge tant que le fichier n'est pas importé. */
+function CanvaLinkField({ value, onChange, disabled, hasFile, label }: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  hasFile: boolean;
+  label: string;
+}) {
+  const parsed = parseCanvaLink(value);
+  const id = useId();
+  return (
+    <div className="space-y-1 pt-1">
+      <div className="flex items-center gap-2">
+        <Label htmlFor={id} className="text-xs text-muted-foreground">Lien Canva</Label>
+        {parsed.ok && parsed.url && !hasFile && (
+          <Badge variant="secondary" className="px-1.5 py-0 text-[10px]" data-testid="social-visual-to-import">Visuel à importer</Badge>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          aria-label={`Lien Canva ${label}`}
+          placeholder="https://www.canva.com/design/…"
+          value={value}
+          disabled={disabled}
+          aria-invalid={!parsed.ok}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {parsed.ok && parsed.url && (
+          <Button type="button" variant="outline" size="sm" asChild>
+            <a href={parsed.url} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4 mr-1" /> Ouvrir dans Canva
+            </a>
+          </Button>
+        )}
+        {value && !disabled && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>Effacer</Button>
+        )}
+      </div>
+      {"error" in parsed && <p className="text-xs text-destructive">{parsed.error}</p>}
     </div>
   );
 }
@@ -162,6 +213,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [commonMediaId, setCommonMediaId] = useState<string | null>(null);
   const [mediaIds, setMediaIds] = useState<Record<string, string | null>>({});
+  const [commonCanvaUrl, setCommonCanvaUrl] = useState("");
+  const [canvaUrls, setCanvaUrls] = useState<Record<string, string>>({});
   /** Seuls les visuels choisis sont lus ; le sélecteur charge la Médiathèque à son ouverture. */
   const chosenMediaIds = useMemo(
     () => [commonMediaId, ...Object.values(mediaIds)].filter((id): id is string => !!id),
@@ -193,6 +246,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     texts: v.texts,
     commonMediaId: v.commonMediaId,
     mediaIds: v.mediaIds,
+    commonCanvaUrl: v.commonCanvaUrl,
+    canvaUrls: v.canvaUrls,
     scheduledAt: v.date ? parisLocalToUtcIso(v.date, v.time || DEFAULT_TIME) : null,
     statuses: Object.fromEntries(v.channelIds.map((id) => [id, v.statuses[id] ?? "unscheduled"])),
     details: detailsPayload(v.details, v.commonText || Object.values(v.texts).find((t) => t.trim()) || ""),
@@ -248,8 +303,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
   }, [currentId, runSave]);
 
   const formValues = useMemo<ComposerValues>(
-    () => ({ channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, date, time, statuses, details }),
-    [channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, date, time, statuses, details],
+    () => ({ channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, statuses, details }),
+    [channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, statuses, details],
   );
 
   const { autoSaving, lastSaved, resetTracking, flushAndGetPending } = useAutoSaveForm({
@@ -294,6 +349,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     setTexts(Object.fromEntries(posts.map((p) => [p.channel_id, p.text])));
     setCommonMediaId(reference?.media_id ?? null);
     setMediaIds(Object.fromEntries(posts.map((p) => [p.channel_id, p.media_id ?? null])));
+    setCommonCanvaUrl(reference?.canva_url ?? "");
+    setCanvaUrls(Object.fromEntries(posts.map((p) => [p.channel_id, p.canva_url ?? ""])));
     setPickerFor(null);
     setDate(local?.date ?? "");
     setTime(local?.time ?? "");
@@ -325,13 +382,17 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     setMediaIds((prev) => (editable.every((id) => id in prev && prev[id] === commonMediaId)
       ? prev
       : { ...prev, ...Object.fromEntries(editable.map((id) => [id, commonMediaId])) }));
-  }, [sync, commonText, commonMediaId, channelIds, publishedChannelIds]);
+    setCanvaUrls((prev) => (editable.every((id) => prev[id] === commonCanvaUrl)
+      ? prev
+      : { ...prev, ...Object.fromEntries(editable.map((id) => [id, commonCanvaUrl])) }));
+  }, [sync, commonText, commonMediaId, commonCanvaUrl, channelIds, publishedChannelIds]);
 
   const toggleChannel = (id: string, checked: boolean) => {
     setChannelIds((prev) => (checked ? [...prev, id] : prev.filter((c) => c !== id)));
     if (checked) {
       setTexts((prev) => (id in prev ? prev : { ...prev, [id]: commonText }));
       setMediaIds((prev) => (id in prev ? prev : { ...prev, [id]: commonMediaId }));
+      setCanvaUrls((prev) => (id in prev ? prev : { ...prev, [id]: commonCanvaUrl }));
       if (!activeTab || !channelIds.includes(activeTab)) setActiveTab(id);
     } else if (activeTab === id) {
       setActiveTab(channelIds.find((c) => c !== id) ?? "");
@@ -347,6 +408,7 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
       const distinct = new Set(editable.map((id) => JSON.stringify([
         texts[id] ?? commonText,
         id in mediaIds ? mediaIds[id] : commonMediaId,
+        canvaUrls[id] ?? commonCanvaUrl,
       ])));
       if (distinct.size > 1) {
         const ok = await confirm({
@@ -360,11 +422,13 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
       if (tab) {
         setCommonText(texts[tab] ?? commonText);
         setCommonMediaId(tab in mediaIds ? mediaIds[tab] : commonMediaId);
+        setCommonCanvaUrl(canvaUrls[tab] ?? commonCanvaUrl);
       }
     } else {
       const own = (id: string) => publishedChannelIds.has(id);
       setTexts(Object.fromEntries(channelIds.map((id) => [id, own(id) ? (texts[id] ?? "") : commonText])));
       setMediaIds(Object.fromEntries(channelIds.map((id) => [id, own(id) ? (mediaIds[id] ?? null) : commonMediaId])));
+      setCanvaUrls(Object.fromEntries(channelIds.map((id) => [id, own(id) ? (canvaUrls[id] ?? "") : commonCanvaUrl])));
       if (!activeTab || !channelIds.includes(activeTab)) setActiveTab(orderedSelected[0]?.id ?? "");
     }
     setSync(next);
@@ -468,18 +532,24 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
       await enqueue(() => setPublished({ postId: post.id, published: publish }));
       const fresh = (await reloadGroup())?.posts.find((p) => p.channel_id === channelId);
       const own = !publish && sync
-        ? { text: commonText, media: commonMediaId }
-        : { text: fresh?.text ?? texts[channelId] ?? "", media: fresh ? fresh.media_id : (mediaIds[channelId] ?? null) };
+        ? { text: commonText, media: commonMediaId, canva: commonCanvaUrl }
+        : {
+          text: fresh?.text ?? texts[channelId] ?? "",
+          media: fresh ? fresh.media_id : (mediaIds[channelId] ?? null),
+          canva: fresh ? (fresh.canva_url ?? "") : (canvaUrls[channelId] ?? ""),
+        };
       const nextTexts = { ...texts, [channelId]: own.text };
       const nextMediaIds = { ...mediaIds, [channelId]: own.media };
+      const nextCanvaUrls = { ...canvaUrls, [channelId]: own.canva };
       setTexts(nextTexts);
       setMediaIds(nextMediaIds);
+      setCanvaUrls(nextCanvaUrls);
       // Annulée, la déclinaison rejoint le groupe : sa date (et, synchro active, le texte et le visuel communs).
       // Statut retrouvé : celui de la base, Brouillon si le contenu n'a plus de date.
       const restored: SocialDraftStatus = date && fresh?.publication_status === "scheduled" ? "scheduled" : "unscheduled";
       const nextStatuses = { ...statuses, [channelId]: restored };
       if (!publish) setStatuses(nextStatuses);
-      if (!publish) await runSave({ ...formValues, texts: nextTexts, mediaIds: nextMediaIds, statuses: nextStatuses });
+      if (!publish) await runSave({ ...formValues, texts: nextTexts, mediaIds: nextMediaIds, canvaUrls: nextCanvaUrls, statuses: nextStatuses });
     } catch (e) {
       toastError(toast, e);
     } finally {
@@ -695,6 +765,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                     mediaById={mediaById}
                     onPick={() => setPickerFor(COMMON_VISUAL)}
                     onRemove={() => setCommonMediaId(null)}
+                    canvaUrl={commonCanvaUrl}
+                    onCanvaChange={setCommonCanvaUrl}
                   />
                 </div>
               </div>
@@ -719,6 +791,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                             mediaById={mediaById}
                             onPick={() => setPickerFor(COMMON_VISUAL)}
                             onRemove={() => setCommonMediaId(null)}
+                            canvaUrl={commonCanvaUrl}
+                            onCanvaChange={setCommonCanvaUrl}
                           />
                         </div>
                       </div>
@@ -738,6 +812,9 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                             mediaById={mediaById}
                             onPick={() => setPickerFor(c.id)}
                             onRemove={() => setVisual(c.id, null)}
+                            canvaUrl={canvaUrls[c.id] ?? commonCanvaUrl}
+                            onCanvaChange={(v) => setCanvaUrls((prev) => ({ ...prev, [c.id]: v }))}
+                            canvaDisabled={publishedChannelIds.has(c.id)}
                           />
                         </div>
                       </>

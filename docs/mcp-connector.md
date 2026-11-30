@@ -369,7 +369,13 @@ ORDER BY created_at DESC;
 - `attach_social_visual(post_id, source_url, file_name?)` : télécharge côté serveur un export Canva et le pose comme visuel de la déclinaison `social_posts.post_id`.
   - `source_url` : https sur `export-download.canva.com` uniquement ; redirections suivies seulement vers ce même hôte (protection SSRF).
   - Types acceptés : PNG, JPEG, PDF (vérifiés sur le contenu), 25 Mo maximum.
-  - Dédoublonnage par sha256 (`media.content_hash`) : un média identique est réutilisé.
+  - `canva_design_id` (facultatif, commence par « D ») et `page` (entier ≥ 1, facultatif, exige `canva_design_id`) : si la déclinaison a déjà un média dont `source_ref` = `canva:<id>[:page]`, son fichier est remplacé sur place (nouveau fichier stocké, `file_url`, `file_size`, `content_hash`, `mime_type` mis à jour, ancien fichier supprimé du stockage), même `media_id`, retour `replaced: true`. Canva régénère des octets différents à chaque export : le sha256 ne suffit pas.
+  - Sans `canva_design_id` : dédoublonnage par sha256 (`media.content_hash`) en secours, un média identique est réutilisé.
+  - `source_ref` est enregistré à la création ; `social_posts.canva_design_id` est renseigné s'il était vide.
   - Sinon : bucket `media`, chemin `social_post/<post_id>/…`, ligne `media` avec `source_type = 'social_post'`, `source_id = post_id`, `created_by` = utilisateur du MCP.
   - Mise à jour de `social_posts.media_id` sur une déclinaison non publiée ; le trigger de propagation recopie sur les déclinaisons synchronisées. Déclinaison publiée : refus explicite.
-  - Retour : `media_id`, `file_url`, `mime_type`, `file_size`, `reused`. Écriture journalisée.
+  - Retour : `media_id`, `file_url`, `mime_type`, `file_size`, `reused`, `replaced`. Écriture journalisée.
+- `list_social_posts_to_import(limit?)` (lecture seule) : déclinaisons non publiées avec `canva_url` renseigné et sans fichier (`reason: missing_file`), ou dont le fichier vient d'un autre design que le lien actuel (`reason: link_changed`, comparaison `media.source_ref` / `canva_design_id`). Champs : `post_id`, `title`, `channel`, `scheduled_at`, `canva_url`, `canva_design_id` (null pour un lien court /d/ à résoudre), `reason`.
+- Lien Canva côté écran : champ « Lien Canva » par déclinaison (https sur canva.com, chemin /design/ ou /d/), contrôlé aussi par le trigger `social_posts_canva_link` qui extrait `canva_design_id` de /design/<ID>/ ; propagé aux déclinaisons synchronisées comme le visuel. États : « Visuel manquant » (ni lien ni fichier, alerte), « Visuel à importer » (lien sans fichier, badge neutre), visuel présent.
+- `query_database` peut lire `social_posts`, `social_content_groups`, `social_channels` ; `media.source_ref` est documenté.
+- Version du serveur : 1.18.0.

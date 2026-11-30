@@ -54,3 +54,20 @@ describe("formatAlert", () => {
       .toBe("Texte trop long : 64 206 / 63 206 (+1 000)");
   });
 });
+
+import { visualState } from "./social-post-alerts";
+
+describe("trois états du visuel", () => {
+  it("ni lien ni fichier : alerte Visuel manquant", () => {
+    expect(visualState({ media_id: null, canva_url: null })).toBe("missing");
+    expect(computePostAlerts({ text: "x", media_id: null, canva_url: null }, blog)).toEqual([{ kind: "missing_visual" }]);
+  });
+  it("lien seul : à importer, sans alerte", () => {
+    expect(visualState({ media_id: null, canva_url: "https://www.canva.com/design/DAH1/edit" })).toBe("to_import");
+    expect(computePostAlerts({ text: "x", media_id: null, canva_url: "https://www.canva.com/design/DAH1/edit" }, blog)).toEqual([]);
+  });
+  it("fichier présent : aucun badge ni alerte", () => {
+    expect(visualState({ media_id: "m", canva_url: "https://www.canva.com/design/DAH1/edit" })).toBe("present");
+    expect(computePostAlerts({ text: "x", media_id: "m" }, blog)).toEqual([]);
+  });
+});

@@ -11,6 +11,7 @@ import {
   PREPARATION_LABELS,
   cardLabel,
   groupThemeIds,
+  hasVisualToImport,
   preparationState,
   type SocialPreparationState,
   utcIsoToParisLocal,
@@ -130,6 +131,9 @@ export default function ContentCard({ card, channelsById, themesById, onOpen }: 
         >
           {PREPARATION_LABELS[preparation]}
         </span>
+        {hasVisualToImport(card.posts) && (
+          <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px] leading-4" data-testid="social-visual-to-import">Visuel à importer</Badge>
+        )}
         <AlertIndicator alerts={card.alerts} channelsById={channelsById} />
       </div>
       <p className="truncate text-muted-foreground">{text ? (isDemoMode ? maskText(text) : text) : "Sans texte"}</p>

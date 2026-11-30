@@ -610,6 +610,13 @@
       "when": 1796060507703,
       "tag": "0086_media_source_type_social_post",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796063151162,
+      "tag": "0087_social_canva_links",
+      "breakpoints": true
     }
   ]
 }

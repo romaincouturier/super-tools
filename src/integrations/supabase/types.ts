@@ -7574,6 +7574,7 @@ export type Database = {
           org_id: string | null
           position: number
           source_id: string
+          source_ref: string | null
           source_type: string
           tags: string[] | null
           transcript: string | null
@@ -7598,6 +7599,7 @@ export type Database = {
           org_id?: string | null
           position?: number
           source_id: string
+          source_ref?: string | null
           source_type: string
           tags?: string[] | null
           transcript?: string | null
@@ -7622,6 +7624,7 @@ export type Database = {
           org_id?: string | null
           position?: number
           source_id?: string
+          source_ref?: string | null
           source_type?: string
           tags?: string[] | null
           transcript?: string | null
@@ -11370,6 +11373,8 @@ export type Database = {
       }
       social_posts: {
         Row: {
+          canva_design_id: string | null
+          canva_url: string | null
           channel_id: string
           created_at: string
           group_id: string
@@ -11381,6 +11386,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          canva_design_id?: string | null
+          canva_url?: string | null
           channel_id: string
           created_at?: string
           group_id: string
@@ -11392,6 +11399,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          canva_design_id?: string | null
+          canva_url?: string | null
           channel_id?: string
           created_at?: string
           group_id?: string
