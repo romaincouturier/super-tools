@@ -49,7 +49,7 @@ export default function AuthorOnboardingDetail() {
                 {!contracts.length && <p className="text-muted-foreground">Aucun contrat généré.</p>}
                 {contracts.map((c: any) => (
                   <div key={c.id} className="flex items-center justify-between gap-2 flex-wrap border rounded p-2">
-                    <span>{c.contrat_reference} · {c.status === "signed" ? `signé le ${new Date(c.signed_at).toLocaleString("fr-FR")}` : c.status === "cancelled" ? "annulé" : "en attente de signature"}</span>
+                    <span>{c.contrat_reference} · {c.status === "signed" ? `signé le ${new Date(c.signed_at).toLocaleString("fr-FR")}` : c.status === "cancelled" ? "annulé" : "en attente de signature"}{c.delegated_at ? ` · transmis le ${new Date(c.delegated_at).toLocaleDateString("fr-FR")} à ${isDemoMode ? maskName(c.recipient_name) : c.recipient_name} (${c.signer_role ?? ""}, ${isDemoMode ? maskEmail(c.recipient_email) : c.recipient_email})` : ""}</span>
                     <div className="flex gap-1">
                       <Button size="sm" variant="outline" onClick={() => open(c.pdf_url)}><FileText className="h-4 w-4 mr-1" />Original</Button>
                       {c.signed_pdf_url && <Button size="sm" variant="outline" onClick={() => open(c.signed_pdf_url)}><FileText className="h-4 w-4 mr-1" />Signé</Button>}

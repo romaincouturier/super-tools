@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useSignaturePad } from "@/hooks/useSignaturePad";
 import { useJourneyTracking } from "@/hooks/useJourneyTracking";
-import { publicOnboarding, OnboardingError, type PublicOnboarding, type OnboardingFile } from "@/services/authorOnboarding";
+import { publicOnboarding, delegateOnboarding, OnboardingError, type PublicOnboarding, type OnboardingFile } from "@/services/authorOnboarding";
 import { authorSirenError, normalizeAuthorSiren } from "../../supabase/functions/_shared/author-onboarding";
 
 type Form = Record<string, string | number | boolean | null>;
@@ -123,10 +123,46 @@ function Files({ kind, label, files, token, onChange, disabled, multiple, accept
   );
 }
 
-function SignStep({ token, data, onSigned, onEdit }: { token: string; data: PublicOnboarding; onSigned: (url: string | null) => void; onEdit: () => void }) {
+function DelegateForm({ token, onDone }: { token: string; onDone: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({ delegate_name: "", delegate_role: "", delegate_email: "" });
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+  if (!open) return <Button variant="outline" onClick={() => setOpen(true)}>Faire signer par une autre personne</Button>;
+  const submit = async () => {
+    if (!confirm(`Transmettre la signature à ${v.delegate_name} ? Ce lien ne permettra plus de signer.`)) return;
+    setBusy(true);
+    try {
+      const r = await publicOnboarding.delegate(token, v);
+      if (!r.email_sent) toast({ title: "Signature transmise", description: "L'email n'a pas pu partir : SuperTilt va renvoyer le lien.", variant: "destructive" });
+      onDone(r.delegated_to.name);
+    } catch (e) { toast({ title: "Transmission impossible", description: (e as Error).message, variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  const field = (k: keyof typeof v, label: string, type = "text") => (
+    <div><Label htmlFor={k}>{label} *</Label><Input id={k} type={type} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></div>
+  );
+  return (
+    <div className="space-y-3 border rounded p-4">
+      <p className="text-sm">La personne désignée recevra par email un lien pour lire le contrat et tes réponses, puis signer avec son propre code de vérification.</p>
+      <div className="grid sm:grid-cols-3 gap-3">{field("delegate_name", "Nom et prénom")}{field("delegate_role", "Fonction")}{field("delegate_email", "Email", "email")}</div>
+      <div className="flex gap-2">
+        <Button onClick={submit} disabled={busy || !v.delegate_name.trim() || !v.delegate_role.trim() || !v.delegate_email.includes("@")}>{busy ? <Spinner /> : "Transmettre la signature"}</Button> {/* demo-safe: page publique, saisie de la personne elle-même */}
+        <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Annuler</Button>
+      </div>
+    </div>
+  );
+}
+
+export function SignStep({ token, data, onSigned, onEdit, onDelegated, delegate }: {
+  token: string; data: Pick<PublicOnboarding, "contract" | "contract_pdf_url" | "form">; onSigned: (url: string | null) => void;
+  onEdit?: () => void; onDelegated?: (name: string) => void; delegate?: { name: string };
+}) {
+  const api = delegate ? delegateOnboarding : publicOnboarding;
+  const formal = !!delegate;
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [name, setName] = useState([data.form.legal_rep_first_name, data.form.legal_rep_last_name].filter(Boolean).join(" "));
+  const [name, setName] = useState(delegate?.name ?? [data.form.legal_rep_first_name, data.form.legal_rep_last_name].filter(Boolean).join(" "));
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
@@ -136,16 +172,16 @@ function SignStep({ token, data, onSigned, onEdit }: { token: string; data: Publ
 
   const sendCode = async () => {
     setBusy(true);
-    try { setSentTo((await publicOnboarding.sendOtp(token)).sent_to); }
+    try { setSentTo((await api.sendOtp(token)).sent_to); }
     catch (e) { toast({ title: "Code non envoyé", description: (e as Error).message, variant: "destructive" }); }
     finally { setBusy(false); }
   };
   const sign = async () => {
-    if (isEmpty()) { toast({ title: "Dessine ta signature" }); return; }
+    if (isEmpty()) { toast({ title: formal ? "Dessinez votre signature" : "Dessine ta signature" }); return; }
     setBusy(true);
     trackEvent("submit_button_clicked");
     try {
-      const r = await publicOnboarding.sign(token, {
+      const r = await api.sign(token, {
         code, signatureData: toDataURL(), signerName: name, consent, userAgent: navigator.userAgent,
         deviceInfo: getDeviceInfo(), journeyEvents,
       });
@@ -162,16 +198,16 @@ function SignStep({ token, data, onSigned, onEdit }: { token: string; data: Publ
           <Button variant="outline" asChild><a href={data.contract_pdf_url} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("pdf_consulted")}><FileText className="h-4 w-4 mr-2" />Lire le contrat (PDF)</a></Button>
         )}
         <div className="space-y-2">
-          <p className="text-sm">1. Reçois un code de vérification à l'adresse {data.contract?.recipient_email /* demo-safe: page publique de l'auteur, sa propre adresse */}.</p>
+          <p className="text-sm">1. {formal ? "Recevez" : "Reçois"} un code de vérification à l'adresse {data.contract?.recipient_email /* demo-safe: page publique de l'auteur, sa propre adresse */}.</p>
           <div className="flex gap-2 items-center flex-wrap">
             <Button variant="secondary" onClick={sendCode} disabled={busy}>{sentTo ? "Renvoyer un code" : "Recevoir mon code"}</Button>
             {sentTo && <span className="text-sm text-muted-foreground">Code envoyé à {sentTo}, valable 10 minutes.</span>}
           </div>
           {sentTo && <Input placeholder="Code à 6 chiffres" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="max-w-[200px]" />}
         </div>
-        <div><Label>2. Nom et prénom du signataire</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div><Label>2. Nom et prénom du signataire</Label><Input value={name} disabled={formal} onChange={(e) => setName(e.target.value)} /></div>
         <div>
-          <Label>3. Ta signature</Label>
+          <Label>3. {formal ? "Votre" : "Ta"} signature</Label>
           <div className="border rounded bg-background"><canvas ref={canvasRef} className="w-full h-44 touch-none" style={{ touchAction: "none" }} /></div>
           <Button variant="ghost" size="sm" onClick={() => { clear(); trackEvent("signature_cleared"); }}>Effacer</Button>
         </div>
@@ -180,7 +216,11 @@ function SignStep({ token, data, onSigned, onEdit }: { token: string; data: Publ
           <span>J'ai lu le contrat de distribution, j'en accepte les conditions et je reconnais que cette signature électronique a valeur légale.</span>
         </label>
         <Button onClick={sign} disabled={busy || code.length !== 6 || !name.trim() || !consent}>{busy ? <Spinner /> : "Signer le contrat"}</Button>
-        <div className="border-t pt-4 space-y-2">
+        {onDelegated && <div className="border-t pt-4 space-y-2">
+          <p className="text-sm text-muted-foreground">Tu n'es pas la personne qui doit signer (par exemple le représentant légal) ?</p>
+          <DelegateForm token={token} onDone={onDelegated} />
+        </div>}
+        {onEdit && <div className="border-t pt-4 space-y-2">
           <p className="text-sm text-muted-foreground">Une information à corriger ou à compléter ? Tu peux modifier tes réponses tant que le contrat n'est pas signé : un nouveau contrat sera généré. Après signature, elles ne seront plus modifiables.</p>
           <Button variant="outline" disabled={busy} onClick={async () => {
             if (!confirm("Modifier tes réponses ? Ce contrat sera annulé et un nouveau sera généré à la prochaine validation.")) return;
@@ -189,7 +229,7 @@ function SignStep({ token, data, onSigned, onEdit }: { token: string; data: Publ
             catch (e) { toast({ title: "Modification impossible", description: (e as Error).message, variant: "destructive" }); }
             finally { setBusy(false); }
           }}>Modifier mes réponses</Button>
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );
@@ -277,7 +317,12 @@ export default function ProposerMonJeu() {
             {downloadUrl && <Button variant="outline" asChild><a href={downloadUrl} target="_blank" rel="noopener noreferrer">Télécharger le contrat signé</a></Button>}
           </CardContent></Card>
         ) : data.status === "contract" ? (
-          <SignStep token={token} data={data} onSigned={setSignedUrl} onEdit={() => { setData(null); void load(); }} />
+          <SignStep token={token} data={data} onSigned={setSignedUrl} onEdit={() => { setData(null); void load(); }} onDelegated={() => { setData(null); void load(); }} />
+        ) : data.status === "delegated" ? (
+          <Card><CardContent className="p-6 text-center space-y-2">
+            <p className="font-semibold">Signature transmise à {data.delegated_to?.name}{data.delegated_to?.role ? ` (${data.delegated_to.role})` : ""}</p>
+            <p className="text-sm text-muted-foreground">Cette personne a reçu un lien pour signer le contrat. Tu recevras une copie signée par email dès sa signature.</p>
+          </CardContent></Card>
         ) : data.status === "submitted" ? (
           <Card><CardContent className="p-6 text-center">Formulaire reçu. Le contrat est en préparation : SuperTilt revient vers toi rapidement.</CardContent></Card>
         ) : (

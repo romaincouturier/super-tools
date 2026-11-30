@@ -74,7 +74,7 @@ serve(async (req) => {
     // ── Contrats de distribution auteurs : mêmes paliers J+3 / J+7 ──
     const { data: dist } = await supabase
       .from("distribution_contract_signatures" as any)
-      .select("id, invitation_id, recipient_email, recipient_name, game_name, contrat_reference, email_sent_at, expires_at, reminder_count")
+      .select("id, invitation_id, recipient_email, recipient_name, game_name, contrat_reference, email_sent_at, expires_at, reminder_count, delegate_token_hash")
       .eq("status", "pending")
       .lt("reminder_count", STEPS.length)
       .gt("expires_at", new Date().toISOString());
@@ -88,11 +88,18 @@ serve(async (req) => {
       if (!claimed?.length) continue;
       // Lien permanent impossible (jeton haché) : nouveau jeton, même échéance.
       const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      await supabase.from("author_onboarding_invitations" as any)
-        .update({ token_hash: await generateHash(token) }).eq("id", r.invitation_id);
+      // Après transmission : relance au signataire désigné, sur son propre lien.
+      if (r.delegate_token_hash) {
+        await supabase.from("distribution_contract_signatures" as any)
+          .update({ delegate_token_hash: await generateHash(token) }).eq("id", r.id);
+      } else {
+        await supabase.from("author_onboarding_invitations" as any)
+          .update({ token_hash: await generateHash(token) }).eq("id", r.invitation_id);
+      }
+      const signPath = r.delegate_token_hash ? "signer-contrat" : "proposer-mon-jeu";
       const rendered = await renderCatalogEmail(supabase, "author_signature_reminder", {
         vars: { signer_name: r.recipient_name || "", game_name: r.game_name || "", contrat_reference: r.contrat_reference, expires_at: formatDateFr(r.expires_at) },
-        blocks: { signature_button: ctaButton("Signer le contrat en ligne", `${appUrl}/proposer-mon-jeu/${escapeEmailValue(token)}`) },
+        blocks: { signature_button: ctaButton("Signer le contrat en ligne", `${appUrl}/${signPath}/${escapeEmailValue(token)}`) },
       });
       const res = await sendEmail({ to: r.recipient_email, bcc, subject: rendered.subject, html: `${rendered.html}${signature}`, _emailType: "author_signature_reminder" } as any);
       if (!res.success) {

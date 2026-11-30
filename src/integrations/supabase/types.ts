@@ -3048,6 +3048,10 @@ export type Database = {
           confirmation_email_sent_at: string | null
           contrat_reference: string
           created_at: string
+          delegate_token_hash: string | null
+          delegated_at: string | null
+          delegated_by_email: string | null
+          delegated_by_name: string | null
           email_sent_at: string | null
           expires_at: string
           game_id: string
@@ -3057,6 +3061,8 @@ export type Database = {
           ip_address: string | null
           journey_events: Json | null
           last_reminder_at: string | null
+          original_recipient_email: string | null
+          original_recipient_name: string | null
           otp_attempts: number
           otp_expires_at: string | null
           otp_hash: string | null
@@ -3076,6 +3082,7 @@ export type Database = {
           signed_at: string | null
           signed_pdf_hash: string | null
           signed_pdf_url: string | null
+          signer_role: string | null
           status: string
           updated_at: string
           user_agent: string | null
@@ -3086,6 +3093,10 @@ export type Database = {
           confirmation_email_sent_at?: string | null
           contrat_reference: string
           created_at?: string
+          delegate_token_hash?: string | null
+          delegated_at?: string | null
+          delegated_by_email?: string | null
+          delegated_by_name?: string | null
           email_sent_at?: string | null
           expires_at?: string
           game_id: string
@@ -3095,6 +3106,8 @@ export type Database = {
           ip_address?: string | null
           journey_events?: Json | null
           last_reminder_at?: string | null
+          original_recipient_email?: string | null
+          original_recipient_name?: string | null
           otp_attempts?: number
           otp_expires_at?: string | null
           otp_hash?: string | null
@@ -3114,6 +3127,7 @@ export type Database = {
           signed_at?: string | null
           signed_pdf_hash?: string | null
           signed_pdf_url?: string | null
+          signer_role?: string | null
           status?: string
           updated_at?: string
           user_agent?: string | null
@@ -3124,6 +3138,10 @@ export type Database = {
           confirmation_email_sent_at?: string | null
           contrat_reference?: string
           created_at?: string
+          delegate_token_hash?: string | null
+          delegated_at?: string | null
+          delegated_by_email?: string | null
+          delegated_by_name?: string | null
           email_sent_at?: string | null
           expires_at?: string
           game_id?: string
@@ -3133,6 +3151,8 @@ export type Database = {
           ip_address?: string | null
           journey_events?: Json | null
           last_reminder_at?: string | null
+          original_recipient_email?: string | null
+          original_recipient_name?: string | null
           otp_attempts?: number
           otp_expires_at?: string | null
           otp_hash?: string | null
@@ -3152,6 +3172,7 @@ export type Database = {
           signed_at?: string | null
           signed_pdf_hash?: string | null
           signed_pdf_url?: string | null
+          signer_role?: string | null
           status?: string
           updated_at?: string
           user_agent?: string | null

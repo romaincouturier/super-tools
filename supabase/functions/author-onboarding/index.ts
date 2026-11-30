@@ -22,7 +22,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
@@ -122,9 +122,19 @@ async function signedUrl(db: Db, path: string | null, seconds = 3600) {
   return data?.signedUrl ?? null;
 }
 
+async function contractByDelegateToken(db: Db, token: unknown) {
+  if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
+  const { data } = await db.from("distribution_contract_signatures").select("*").eq("delegate_token_hash", await generateHash(token)).maybeSingle();
+  if (!data || !["pending", "signed"].includes(data.status)) return null;
+  return data;
+}
+const isDelegated = (c: Db | null) => !!c?.delegate_token_hash;
+
 function publicView(inv: Db, resp: Db, files: Db[], contract: Db | null) {
+  const delegatedAway = contract?.status === "pending" && isDelegated(contract);
   return {
-    status: contract?.status === "signed" ? "signed" : contract ? "contract" : inv.submitted_at ? "submitted" : "form",
+    status: contract?.status === "signed" ? "signed" : delegatedAway ? "delegated" : contract ? "contract" : inv.submitted_at ? "submitted" : "form",
+    delegated_to: delegatedAway ? { name: contract.recipient_name, role: contract.signer_role, delegated_at: contract.delegated_at } : null,
     game_name: resp?.data?.game_name,
     commission: formatCommission(Number(inv.commission_rate)),
     expires_at: inv.expires_at,
@@ -181,8 +191,31 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
+    // ── Signataire désigné par transmission (jeton propre au contrat) ──
+    if (["delegate_get", "delegate_send_otp", "delegate_sign"].includes(action)) {
+      const contract = await contractByDelegateToken(db, body.token);
+      if (!contract) return fail("Ce lien n'est plus valable. Contactez SuperTilt pour en recevoir un nouveau.", 404);
+      const { data: inv } = await db.from("author_onboarding_invitations").select("*").eq("id", contract.invitation_id).single();
+      if (action === "delegate_get") {
+        const resp = await loadResponse(db, inv.id);
+        return json({
+          status: contract.status === "signed" ? "signed" : "contract",
+          commission: formatCommission(Number(inv.commission_rate)),
+          form: { ...resp?.data, author_email: inv.recipient_email },
+          delegated_by: contract.delegated_by_name || contract.delegated_by_email,
+          signer: { name: contract.recipient_name, role: contract.signer_role },
+          contract: { reference: contract.contrat_reference, status: contract.status, signed_at: contract.signed_at, otp_verified: !!contract.otp_verified_at, recipient_email: contract.recipient_email },
+          contract_pdf_url: await signedUrl(db, contract.signed_pdf_url ?? contract.pdf_url, 3600),
+        });
+      }
+      if (contract.status !== "pending") return fail("Ce contrat a déjà été signé");
+      if (new Date(contract.expires_at).getTime() < Date.now()) return fail("Le lien de signature a expiré. Contactez SuperTilt.");
+      if (action === "delegate_send_otp") return await sendOtp(db, contract);
+      return await checkAndSign(db, req, inv, contract, { ...body, signerName: contract.recipient_name });
+    }
+
     // ── Actions publiques ─────────────────────────────────────────
-    if (["get", "save", "delete_file", "submit", "edit", "send_otp", "sign"].includes(action)) {
+    if (["get", "save", "delete_file", "submit", "edit", "send_otp", "sign", "delegate"].includes(action)) {
       const inv = await invitationByToken(db, body.token);
       if (!inv) return fail("Ce lien n'est plus valable. Contactez SuperTilt pour en recevoir un nouveau.", 404);
       let resp = await loadResponse(db, inv.id);
@@ -272,40 +305,10 @@ serve(async (req) => {
       if (!contract || contract.status !== "pending") return fail("Aucun contrat à signer");
       if (new Date(contract.expires_at).getTime() < Date.now()) return fail("Le lien de signature a expiré. Contactez SuperTilt.");
 
-      if (action === "send_otp") {
-        const refusal = otpSendRefusal(contract.otp_sent_count, contract.otp_last_sent_at, Date.now());
-        if (refusal) return fail(refusal, 429);
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
-        const now = new Date();
-        const { data: claimed } = await db.from("distribution_contract_signatures").update({
-          otp_hash: await generateHash(`${contract.id}:${code}`),
-          otp_expires_at: new Date(now.getTime() + OTP_TTL_MS).toISOString(),
-          otp_attempts: 0, otp_sent_count: contract.otp_sent_count + 1, otp_last_sent_at: now.toISOString(), otp_verified_at: null,
-        }).eq("id", contract.id).eq("otp_sent_count", contract.otp_sent_count).select("id");
-        if (!claimed?.length) return fail("Réessayez dans un instant", 429);
-        const r = await renderCatalogEmail(db, "author_signature_otp", {
-          vars: { signer_name: contract.recipient_name || "", contrat_reference: contract.contrat_reference, code },
-        });
-        const sent = await sendEmail({ to: contract.recipient_email, subject: r.subject, html: r.html + (await getSigniticSignature()), _emailType: "author_signature_otp" } as Db);
-        if (!sent.success) return fail("L'envoi du code a échoué. Réessayez dans une minute.", 502);
-        const [user, domain] = contract.recipient_email.split("@");
-        return json({ sent_to: `${user.slice(0, 2)}***@${domain}` });
-      }
-
-      // ── sign ───────────────────────────────────────────────────
-      const refusal = otpCheckRefusal(contract, Date.now());
-      if (refusal) return fail(refusal);
-      const code = String(body.code || "").replace(/\D/g, "");
-      if ((await generateHash(`${contract.id}:${code}`)) !== contract.otp_hash) {
-        await db.from("distribution_contract_signatures").update({ otp_attempts: contract.otp_attempts + 1 }).eq("id", contract.id);
-        return fail("Code incorrect");
-      }
-      const signatureData = String(body.signatureData || "");
-      const signerName = String(body.signerName || "").trim().slice(0, 150);
-      if (!signatureData.startsWith("data:image/png;base64,") || signatureData.length > 500_000) return fail("Signature invalide");
-      if (!signerName) return fail("Nom du signataire requis");
-      if (body.consent !== true) return fail("Le consentement est requis");
-      return json(await signContract(db, req, inv, contract, { signatureData, signerName, body }));
+      if (isDelegated(contract)) return fail(`La signature a été transmise à ${contract.recipient_name}. Ce lien ne permet plus de signer.`, 409);
+      if (action === "send_otp") return await sendOtp(db, contract);
+      if (action === "delegate") return await delegateSignature(db, req, inv, contract, body);
+      return await checkAndSign(db, req, inv, contract, body);
     }
 
     // ── Actions staff ─────────────────────────────────────────────
@@ -450,12 +453,14 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
 
   // PDF signé : régénéré avec les deux signatures ; repli sur l'apposition si PDFMonkey échoue.
   let signedBytes: Uint8Array | null = null;
+  const delegated = isDelegated(c);
   const resp = await loadResponse(db, inv.id);
   try {
     const payload = buildContractPayload({
       reference: c.contrat_reference, form: resp.data, commissionRate: Number(inv.commission_rate), date: new Date(c.created_at),
       distributorSignature: await distributorContractImage((key) => getSetting(db, key), (path) => storageDataUrl(db, path)),
       supplierSignature: o.signatureData, supplierSignedAt: signedAt,
+      representative: delegated ? delegateRepresentative(c.recipient_name, c.signer_role) : undefined,
     });
     signedBytes = (await pdfMonkey(payload)).bytes;
   } catch (e) {
@@ -472,16 +477,22 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
   if (signedBytes && signedPath) await db.storage.from(BUCKET).upload(signedPath, signedBytes, { contentType: "application/pdf", upsert: true });
   const signedPdfHash = signedBytes ? await hashArrayBuffer(signedBytes.buffer as ArrayBuffer) : null;
 
-  const journey = buildJourneyEvents(o.body.journeyEvents, signedAt.toISOString(), { ip_address: ip, otp_verified: true });
+  const prior = Array.isArray(c.journey_events) ? c.journey_events : [];
+  const journey = [...prior, ...buildJourneyEvents(o.body.journeyEvents, signedAt.toISOString(), { ip_address: ip, otp_verified: true, signer_email: c.recipient_email })];
+  const delegation = delegated ? {
+    delegated_at: c.delegated_at, delegated_by_name: c.delegated_by_name, delegated_by_email: c.delegated_by_email,
+    signer_name: c.recipient_name, signer_role: c.signer_role, signer_email: c.recipient_email,
+  } : null;
   const consentText = "En signant ce contrat de distribution, j'en accepte les conditions et reconnais que cette signature électronique a valeur légale (règlement eIDAS UE n° 910/2014, articles 1366 et 1367 du Code civil).";
   const proof = {
     version: "1.0", type: "distribution_contract_signature_proof", generated_at: new Date().toISOString(),
-    signature: { id: c.id, signed_at: signedAt.toISOString(), signer_name: o.signerName, ip_address: ip, user_agent: o.body.userAgent ?? null, signature_image_hash: signatureHash },
+    signature: { id: c.id, signed_at: signedAt.toISOString(), signer_name: o.signerName, signer_role: c.signer_role ?? null, ip_address: ip, user_agent: o.body.userAgent ?? null, signature_image_hash: signatureHash },
     document: { type: "contrat_de_distribution", contrat_reference: c.contrat_reference, game_name: c.game_name, pdf_hash_at_creation: c.pdf_hash, pdf_hash_at_signature: pdfHashAtSignature, signed_pdf_hash: signedPdfHash },
     identification: {
       method: "email_otp", email: c.recipient_email, otp_sent_count: c.otp_sent_count, otp_last_sent_at: c.otp_last_sent_at,
       otp_verified_at: signedAt.toISOString(), otp_attempts_before_success: c.otp_attempts, invitation_opened_at: inv.opened_at,
     },
+    delegation,
     consent: { given: true, timestamp: signedAt.toISOString(), text: consentText },
     device: o.body.deviceInfo ?? {}, journey_timeline: journey, legal: { ...LEGAL_BLOCK, signature_level: "SES renforcée par code à usage unique" },
   };
@@ -490,7 +501,7 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
   await db.storage.from(BUCKET).upload(proofPath, proofBytes, { contentType: "application/json", upsert: true });
   await db.from("distribution_contract_signatures").update({
     signed_pdf_url: signedPath, signed_pdf_hash: signedPdfHash, proof_file_url: proofPath, proof_hash: await hashArrayBuffer(proofBytes.buffer),
-    journey_events: journey, audit_metadata: { consent_text: consentText, signer_name: o.signerName, signature_hash: signatureHash, pdf_hash_at_signature: pdfHashAtSignature },
+    journey_events: journey, audit_metadata: { consent_text: consentText, signer_name: o.signerName, signer_role: c.signer_role ?? null, signer_email: c.recipient_email, delegation, signature_hash: signatureHash, pdf_hash_at_signature: pdfHashAtSignature },
   }).eq("id", c.id);
   await setStatus(db, inv.author_id, inv.game_id, "signed");
   await db.from("game_authors").update({ royalty_rate: inv.commission_rate }).eq("id", inv.author_id);
@@ -510,7 +521,7 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
       },
     });
     const sig = await getSigniticSignature();
-    const res = await sendEmail({ to: [c.recipient_email, ownerEmail], subject: r.subject, html: r.html + sig, attachments, _emailType: "author_contract_signed", idempotencyKey: `author-contract-signed-${c.id}` } as Db);
+    const res = await sendEmail({ to: [...new Set([c.recipient_email, ownerEmail, ...(delegated ? [c.original_recipient_email, await getSenderEmail()] : [])].filter(Boolean))], subject: r.subject, html: r.html + sig, attachments, _emailType: "author_contract_signed", idempotencyKey: `author-contract-signed-${c.id}` } as Db);
     if (res.success) await db.from("distribution_contract_signatures").update({ confirmation_email_sent_at: new Date().toISOString() }).eq("id", c.id);
   } catch (e) { console.warn("signed copy email failed", e); }
 
@@ -533,3 +544,93 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
 
   return { signed: true, signed_at: signedAt.toISOString(), download_url: await signedUrl(db, signedPath ?? c.pdf_url, 3600) };
 }
+
+async function sendOtp(db: Db, contract: Db) {
+  const refusal = otpSendRefusal(contract.otp_sent_count, contract.otp_last_sent_at, Date.now());
+  if (refusal) return fail(refusal, 429);
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+  const now = new Date();
+  const { data: claimed } = await db.from("distribution_contract_signatures").update({
+    otp_hash: await generateHash(`${contract.id}:${code}`),
+    otp_expires_at: new Date(now.getTime() + OTP_TTL_MS).toISOString(),
+    otp_attempts: 0, otp_sent_count: contract.otp_sent_count + 1, otp_last_sent_at: now.toISOString(), otp_verified_at: null,
+  }).eq("id", contract.id).eq("otp_sent_count", contract.otp_sent_count).select("id");
+  if (!claimed?.length) return fail("Réessayez dans un instant", 429);
+  const r = await renderCatalogEmail(db, "author_signature_otp", {
+    vars: { signer_name: contract.recipient_name || "", contrat_reference: contract.contrat_reference, code },
+  });
+  const sent = await sendEmail({ to: contract.recipient_email, subject: r.subject, html: r.html + (await getSigniticSignature()), _emailType: "author_signature_otp" } as Db);
+  if (!sent.success) return fail("L'envoi du code a échoué. Réessayez dans une minute.", 502);
+  const [user, domain] = contract.recipient_email.split("@");
+  return json({ sent_to: `${user.slice(0, 2)}***@${domain}` });
+}
+
+async function checkAndSign(db: Db, req: Request, inv: Db, contract: Db, body: Db) {
+  const refusal = otpCheckRefusal(contract, Date.now());
+  if (refusal) return fail(refusal);
+  const code = String(body.code || "").replace(/\D/g, "");
+  if ((await generateHash(`${contract.id}:${code}`)) !== contract.otp_hash) {
+    await db.from("distribution_contract_signatures").update({ otp_attempts: contract.otp_attempts + 1 }).eq("id", contract.id);
+    return fail("Code incorrect");
+  }
+  const signatureData = String(body.signatureData || "");
+  const signerName = String(body.signerName || "").trim().slice(0, 150);
+  if (!signatureData.startsWith("data:image/png;base64,") || signatureData.length > 500_000) return fail("Signature invalide");
+  if (!signerName) return fail("Nom du signataire requis");
+  if (body.consent !== true) return fail("Le consentement est requis");
+  return json(await signContract(db, req, inv, contract, { signatureData, signerName, body }));
+}
+
+/** Transmission de la signature à un tiers : nouveau signataire, nouveau jeton, ancien lien neutralisé. */
+async function delegateSignature(db: Db, req: Request, inv: Db, c: Db, body: Db) {
+  const input = parseDelegateInput(body, c.recipient_email);
+  if ("error" in input) return fail(input.error);
+  const resp = await loadResponse(db, inv.id);
+  const representative = delegateRepresentative(input.name, input.role);
+  // Contrat à lire par le tiers : régénéré avec le signataire réel.
+  const payload = buildContractPayload({
+    reference: c.contrat_reference, form: resp.data, commissionRate: Number(inv.commission_rate), date: new Date(c.created_at),
+    distributorSignature: await distributorContractImage((key) => getSetting(db, key), (path) => storageDataUrl(db, path)), representative,
+  });
+  let pdf: { bytes: Uint8Array; documentId: string };
+  try { pdf = await pdfMonkey(payload); }
+  catch (e) { console.error("delegation pdf failed", e); return fail("Le contrat n'a pas pu être préparé pour le nouveau signataire. Réessayez dans quelques minutes.", 502); }
+  const path = `contracts/${inv.id}/${c.contrat_reference}-${crypto.randomUUID().slice(0, 8)}.pdf`;
+  await db.storage.from(BUCKET).upload(path, pdf.bytes, { contentType: "application/pdf", upsert: true });
+
+  const token = randomToken();
+  const now = new Date().toISOString();
+  const event = {
+    event: "signature_delegated", timestamp: now,
+    details: { from_name: c.recipient_name, from_email: c.recipient_email, to_name: input.name, to_role: input.role, to_email: input.email, ip_address: getClientIp(req) },
+  };
+  const { SIGNATURE_DISTRIBUTEUR: _omit, ...storedPayload } = payload;
+  const { data: claimed } = await db.from("distribution_contract_signatures").update({
+    delegate_token_hash: await generateHash(token), delegated_at: now,
+    delegated_by_email: c.recipient_email, delegated_by_name: c.recipient_name,
+    original_recipient_email: c.original_recipient_email ?? c.recipient_email, original_recipient_name: c.original_recipient_name ?? c.recipient_name,
+    recipient_email: input.email, recipient_name: input.name, signer_role: input.role,
+    pdf_url: path, pdf_document_id: pdf.documentId, pdf_hash: await hashArrayBuffer(pdf.bytes.buffer as ArrayBuffer), payload: storedPayload,
+    otp_hash: null, otp_expires_at: null, otp_attempts: 0, otp_sent_count: 0, otp_last_sent_at: null, otp_verified_at: null,
+    reminder_count: 0, last_reminder_at: null, email_sent_at: now,
+    journey_events: [...(Array.isArray(c.journey_events) ? c.journey_events : []), event],
+  }).eq("id", c.id).eq("status", "pending").is("delegate_token_hash", null).select("id");
+  if (!claimed?.length) return fail("La signature a déjà été transmise", 409);
+  await db.from("activity_logs").insert({ action_type: "author_contract_delegated", recipient_email: input.email, details: { contract_id: c.id, invitation_id: inv.id, contrat_reference: c.contrat_reference, ...event.details } } as Db);
+
+  const link = `${await appBase()}/signer-contrat/${token}`;
+  let emailSent = false;
+  try {
+    const e = escapeEmailValue;
+    const html = `<p>Bonjour ${e(input.name)},</p>
+<p>${e(c.recipient_name || c.recipient_email)} vous a désigné(e) pour signer le contrat de distribution ${e(c.contrat_reference)} du jeu « ${e(c.game_name ?? "")} » avec SuperTilt.</p>
+<p>Vous y trouverez le contrat et les informations saisies pour ${e(String(resp.data?.legal_name ?? ""))}. La signature se fait en ligne avec un code de vérification envoyé à cette adresse.</p>
+${ctaButton("Lire et signer le contrat", e(link))}
+<p>Ce lien est personnel et valable jusqu'au ${frDateParis(new Date(c.expires_at))}.</p>`;
+    const [sig, bcc] = await Promise.all([getSigniticSignature(), getBccSettings(db)]);
+    const res = await sendEmail({ to: input.email, bcc, subject: `Contrat de distribution ${c.contrat_reference} à signer`, html: html + sig, _emailType: "author_contract_delegated", idempotencyKey: `author-contract-delegated-${c.id}` } as Db);
+    emailSent = !!res.success;
+  } catch (e) { console.error("delegation email failed", e); }
+  return json({ delegated: true, email_sent: emailSent, delegated_to: { name: input.name, role: input.role } });
+}
+

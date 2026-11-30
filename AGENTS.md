@@ -95,3 +95,4 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Quote game orders stay internal (`create-devis-order`), never WooCommerce.
 - CRM card lists load via `crmCardsFetch` (paged; slim noCRM metadata).
 - Social fields: `save_social_content_group` `p_details` + `validate_social_content`, so MCP matches UI.
+- Distribution contract delegation lives on the contract row (own hashed delegate token, recipient_* become the real signer, originals kept); the invitation token can no longer sign once delegated and reminders follow the delegate token, because the real signer needs their own OTP and proof trail.

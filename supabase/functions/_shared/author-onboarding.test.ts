@@ -140,3 +140,20 @@ describe("entrées invite_game_author / send_author_invitation", () => {
     expect(sendInvitationContentError("Objet", "Clique {{invitation_button}}")).toBeNull();
   });
 });
+
+import { parseDelegateInput, delegateRepresentative, buildContractPayload as buildPayload } from "./author-onboarding.ts";
+describe("transmission de signature", () => {
+  it("exige nom, fonction et email d'une autre personne", () => {
+    expect(parseDelegateInput({ delegate_name: "Céline Stauder", delegate_role: "Gérante", delegate_email: "Celine@Goood.com " }, "gregory.alexandre@goood.com"))
+      .toEqual({ name: "Céline Stauder", role: "Gérante", email: "celine@goood.com" });
+    expect(parseDelegateInput({ delegate_name: "C", delegate_role: "Gérante", delegate_email: "a@b.fr" }, "x@y.fr")).toHaveProperty("error");
+    expect(parseDelegateInput({ delegate_name: "Céline", delegate_role: "", delegate_email: "a@b.fr" }, "x@y.fr")).toHaveProperty("error");
+    expect(parseDelegateInput({ delegate_name: "Céline", delegate_role: "Gérante", delegate_email: "pas-un-email" }, "x@y.fr")).toHaveProperty("error");
+    expect(parseDelegateInput({ delegate_name: "Céline", delegate_role: "Gérante", delegate_email: "X@y.fr" }, "x@y.fr")).toHaveProperty("error");
+  });
+  it("le signataire réel remplace le représentant saisi dans le contrat", () => {
+    const p = buildPayload({ reference: "DIST-2026-003", form: { legal_rep_first_name: "Grégory", legal_rep_last_name: "Alexandre" }, commissionRate: 0.15, date: new Date(), distributorSignature: "", representative: delegateRepresentative("Céline Stauder", "Représentante légale") });
+    expect(p.NOM_REPRESENTANT).toBe("Céline Stauder, Représentante légale");
+    expect(buildPayload({ reference: "R", form: { legal_rep_first_name: "Grégory", legal_rep_last_name: "Alexandre" }, commissionRate: 0.15, date: new Date(), distributorSignature: "" }).NOM_REPRESENTANT).toBe("Grégory Alexandre");
+  });
+});

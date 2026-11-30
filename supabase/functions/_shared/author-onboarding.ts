@@ -205,6 +205,8 @@ export function buildContractPayload(opts: {
   distributorSignature: string;
   supplierSignature?: string;
   supplierSignedAt?: Date;
+  /** Signataire réel après transmission (nom, fonction) : remplace le représentant saisi. */
+  representative?: string;
 }) {
   const f = opts.form;
   const loc = !!f.location_enabled;
@@ -213,7 +215,7 @@ export function buildContractPayload(opts: {
     SOCIETE: f.legal_name ?? "",
     SIREN: f.siren ?? "",
     ADRESSE: authorPostalAddress(f),
-    NOM_REPRESENTANT: [f.legal_rep_first_name, f.legal_rep_last_name].filter(Boolean).join(" "),
+    NOM_REPRESENTANT: opts.representative || [f.legal_rep_first_name, f.legal_rep_last_name].filter(Boolean).join(" "),
     NOM_JEU: f.game_name ?? "",
     COMMISSION: formatCommission(opts.commissionRate),
     LOCATION_ACTIVE: loc,
@@ -271,4 +273,20 @@ export function invitationLinkToken(link: string): string | null {
 
 export function sendInvitationContentError(subject: string, content: string): string | null {
   return !subject || !content.includes("{{invitation_button}}") ? "Objet et bouton d'invitation requis" : null;
+}
+
+/** Transmission de la signature à un tiers : nom, fonction et email requis. */
+export type DelegateInput = { name: string; role: string; email: string };
+export function parseDelegateInput(body: Record<string, unknown>, currentEmail: string): DelegateInput | { error: string } {
+  const name = String(body.delegate_name ?? "").replace(/\s+/g, " ").trim();
+  const role = String(body.delegate_role ?? "").replace(/\s+/g, " ").trim();
+  const email = String(body.delegate_email ?? "").trim().toLowerCase();
+  if (name.length < 2 || name.length > 150) return { error: "Nom du signataire requis" };
+  if (role.length < 2 || role.length > 150) return { error: "Fonction du signataire requise" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return { error: "Email du signataire invalide" };
+  if (email === currentEmail.trim().toLowerCase()) return { error: "Indiquez l'email d'une autre personne" };
+  return { name, role, email };
+}
+export function delegateRepresentative(name: string, role: string | null | undefined): string {
+  return role ? `${name}, ${role}` : name;
 }

@@ -59,6 +59,7 @@ const SignatureAttestation = lazy(() => import("./pages/SignatureAttestation"));
 const Attestations = lazy(() => import("./pages/Attestations"));
 const SignatureLocation = lazy(() => import("./pages/SignatureLocation"));
 const ProposerMonJeu = lazy(() => import("./pages/ProposerMonJeu"));
+const SignerContratDistribution = lazy(() => import("./pages/SignerContratDistribution"));
 const AuthorOnboardingDetail = lazy(() => import("./pages/AuthorOnboardingDetail"));
 const ContentBoard = lazy(() => import("./pages/ContentBoard"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -257,6 +258,7 @@ const App = () => {
               <Route path="/signature-location/:token" element={<SignatureLocation />} />
               <Route path="/attestation/:token" element={<SignatureAttestation />} />
               <Route path="/proposer-mon-jeu/:token" element={<ProposerMonJeu />} />
+              <Route path="/signer-contrat/:token" element={<SignerContratDistribution />} />
               <Route path="/reclamation/:token" element={<ReclamationPublic />} />
               <Route path="/partenaire/:token" element={<PartnerPortal />} />
               {/* Public participant pages */}

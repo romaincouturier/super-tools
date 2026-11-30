@@ -22,7 +22,8 @@ async function call<T>(body: Record<string, unknown> | FormData): Promise<T> {
 
 export interface OnboardingFile { id: string; kind: "logo" | "photo" | "pdf"; original_name: string | null; mime_type: string; size_bytes: number }
 export interface PublicOnboarding {
-  status: "form" | "submitted" | "contract" | "signed";
+  status: "form" | "submitted" | "contract" | "signed" | "delegated";
+  delegated_to?: { name: string; role: string | null; delegated_at: string } | null;
   game_name?: string;
   commission: string;
   expires_at: string;
@@ -46,8 +47,26 @@ export const publicOnboarding = {
   },
   deleteFile: (token: string, fileId: string) => call<{ files: OnboardingFile[] }>({ action: "delete_file", token, file_id: fileId }),
   sendOtp: (token: string) => call<{ sent_to: string }>({ action: "send_otp", token }),
+  delegate: (token: string, p: { delegate_name: string; delegate_role: string; delegate_email: string }) =>
+    call<{ delegated: boolean; email_sent: boolean; delegated_to: { name: string; role: string } }>({ action: "delegate", token, ...p }),
   sign: (token: string, payload: Record<string, unknown>) =>
     call<{ signed: boolean; download_url: string | null }>({ action: "sign", token, ...payload }),
+};
+
+export interface DelegateOnboarding {
+  status: "contract" | "signed";
+  commission: string;
+  form: Record<string, string | number | boolean | null>;
+  delegated_by: string;
+  signer: { name: string; role: string | null };
+  contract: NonNullable<PublicOnboarding["contract"]>;
+  contract_pdf_url: string | null;
+}
+export const delegateOnboarding = {
+  get: (token: string) => call<DelegateOnboarding>({ action: "delegate_get", token }),
+  sendOtp: (token: string) => call<{ sent_to: string }>({ action: "delegate_send_otp", token }),
+  sign: (token: string, payload: Record<string, unknown>) =>
+    call<{ signed: boolean; download_url: string | null }>({ action: "delegate_sign", token, ...payload }),
 };
 
 export const staffOnboarding = {
