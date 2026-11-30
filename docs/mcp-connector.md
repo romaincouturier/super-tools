@@ -363,3 +363,13 @@ FROM agent_query_audit_log
 WHERE explanation LIKE '%MCP%' AND created_at > now() - interval '7 days'
 ORDER BY created_at DESC;
 ```
+
+## Visuels sociaux depuis Canva (POC ST-2026-0275)
+
+- `attach_social_visual(post_id, source_url, file_name?)` : télécharge côté serveur un export Canva et le pose comme visuel de la déclinaison `social_posts.post_id`.
+  - `source_url` : https sur `export-download.canva.com` uniquement ; redirections suivies seulement vers ce même hôte (protection SSRF).
+  - Types acceptés : PNG, JPEG, PDF (vérifiés sur le contenu), 25 Mo maximum.
+  - Dédoublonnage par sha256 (`media.content_hash`) : un média identique est réutilisé.
+  - Sinon : bucket `media`, chemin `social_post/<post_id>/…`, ligne `media` avec `source_type = 'social_post'`, `source_id = post_id`, `created_by` = utilisateur du MCP.
+  - Mise à jour de `social_posts.media_id` sur une déclinaison non publiée ; le trigger de propagation recopie sur les déclinaisons synchronisées. Déclinaison publiée : refus explicite.
+  - Retour : `media_id`, `file_url`, `mime_type`, `file_size`, `reused`. Écriture journalisée.

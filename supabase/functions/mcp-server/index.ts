@@ -1,3 +1,4 @@
+import { attachSocialVisual } from "../_shared/social-visual-tools.ts";
 import { columnHint, isMissingColumnError } from "../_shared/sql-error-hint.ts";
 import { IMAGE_CROP_SCHEMA } from "../_shared/media-image.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -150,6 +151,9 @@ import {
  *                           par l'agent (PNG, SVG, HTML, MD, PDF) aux
  *                           documents de la mission. Création seule : jamais
  *                           d'écrasement ni de suppression
+ *   - attach_social_visual : rapatrie un export Canva (export-download.canva.com
+ *                           seulement) dans la Médiathèque et le pose comme
+ *                           visuel d'une déclinaison sociale non publiée
  *   - save_mission_activity : écriture additive — ajoute une activité au
  *                           journal d'une mission
  *   - update_mission_activity : met à jour les champs fournis d'une activité
@@ -381,6 +385,7 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - save_mission_note : crée ou met à jour une page de mission, pour capitaliser un travail long hors de la conversation. HTML simple, <svg> accepté pour incruster un schéma vectoriel.
 - save_opportunity_document : attache un fichier (PDF, image, texte) aux documents d'une opportunité CRM, additif.
 - save_mission_document : attache un fichier produit ici (PNG, SVG, HTML, Markdown, PDF) aux documents de la mission, où il devient un livrable téléchargeable et envoyable au client.
+- attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; média réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
 - save_mission_activity : ajoute une activité au journal d'une mission (description + date obligatoires, durée en heures/jours/demi-journées, montant facturable facultatif). Une durée de 0 correspond à une action programmée sans temps consommé. Écriture additive.
 - update_mission_activity : corrige une activité existante à partir de son id (listé par get_mission_dossier). Seuls les champs transmis sont modifiés ; aucune activité ne peut être supprimée ni déplacée vers une autre mission.
 - update_event : modifie un événement (summary_notes = note de synthèse, notes, description, statut, date, horaires, lieu, liens). Seuls les champs transmis changent ; renvoie l'avant/après.
@@ -580,6 +585,20 @@ const MCP_TOOLS = [
         },
       },
       required: ["mission_id", "title", "content"],
+    },
+  },
+  {
+    name: "attach_social_visual",
+    description:
+      "Download a Canva export (signed https URL on export-download.canva.com only, no redirect elsewhere) server-side into the SuperTools media library and set it as the visual of one social post variant (social_posts.media_id). Accepted: PNG, JPEG, PDF, 25 MB max. If a media with the same SHA-256 already exists it is reused instead of duplicated. Refused on an already published variant. Synced sibling variants receive the visual through the existing propagation trigger. Returns media_id, file_url, mime_type, file_size, reused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        post_id: { type: "string", description: "UUID of the social_posts row (variant)" },
+        source_url: { type: "string", description: "Signed Canva export URL (https://export-download.canva.com/...)" },
+        file_name: { type: "string", description: "Optional file name shown in the media library" },
+      },
+      required: ["post_id", "source_url"],
     },
   },
   {
@@ -2165,6 +2184,24 @@ async function callTool(
         );
       } catch (e) {
         return textResult(`Save error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
+    case "attach_social_visual": {
+      try {
+        return textResult(
+          await attachSocialVisual(
+            supabase,
+            {
+              post_id: (args.post_id as string) || "",
+              source_url: (args.source_url as string) || "",
+              file_name: (args.file_name as string) || undefined,
+            },
+            await getAllowedUserId(supabase),
+            log,
+          ),
+        );
+      } catch (e) {
+        return textResult(`Attach error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
     case "save_mission_document": {
