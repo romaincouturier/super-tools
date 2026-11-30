@@ -5,13 +5,15 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
-import { useGameContracts, useUploadGameContract, openGameContract } from "@/hooks/useDropshipping";
+import { Link } from "react-router-dom";
+import { useGameAuthorInvitation, useGameContracts, useUploadGameContract, openGameContract } from "@/hooks/useDropshipping";
 
 const DATE = (s: string) => new Date(s).toLocaleDateString("fr-FR");
 
 export default function GameContractSection({ gameId }: { gameId: string }) {
   const { data: contracts, isLoading } = useGameContracts(gameId);
   const { mutateAsync: upload, isPending } = useUploadGameContract(gameId);
+  const { data: invitationId } = useGameAuthorInvitation(gameId);
   const { toast } = useToast();
   const hasUpload = contracts?.some((c) => c.source === "upload");
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -38,6 +40,11 @@ export default function GameContractSection({ gameId }: { gameId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {invitationId && (
+        <Button variant="link" size="sm" className="px-0" asChild>
+          <Link to={`/dropshipping/auteurs/${invitationId}`}>Voir la synthèse du formulaire auteur (infos, photos, fichiers)</Link>
+        </Button>
       )}
       <Button variant="outline" size="sm" asChild disabled={isPending}>
         <label className="cursor-pointer">

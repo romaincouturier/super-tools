@@ -93,6 +93,11 @@ const SettingsGeneral = ({ settings, updateSetting, autoSaveStatus }: SettingsGe
               <p className="text-xs text-muted-foreground">Reçoit un email à chaque soumission d'évaluation par un participant (avis, consentement publication).</p>
             </div>
             <div className="space-y-2 max-w-lg">
+              <Label htmlFor="product-sheet-notify-email">Email « fiche produit à créer » (nouveaux jeux)</Label>
+              <Input id="product-sheet-notify-email" value={settings.product_sheet_notify_email ?? ""} onChange={(e) => updateSetting("product_sheet_notify_email", e.target.value)} placeholder="prenom@supertilt.fr" />
+              <p className="text-xs text-muted-foreground">Reçoit un email dès qu'un contrat auteur est signé, avec la synthèse du jeu et le lien vers sa fiche. Vide : aucun email.</p>
+            </div>
+            <div className="space-y-2 max-w-lg">
               <Label htmlFor="rental-shipping-notify-email">Email « colis à préparer » (locations)</Label>
               <Input id="rental-shipping-notify-email" value={settings.rental_shipping_notify_email ?? ""} onChange={(e) => updateSetting("rental_shipping_notify_email", e.target.value)} placeholder="prenom@supertilt.fr" />
               <p className="text-xs text-muted-foreground">Reçoit un email dès qu'un contrat de location est signé, pour expédier le colis. Vide : aucun email.</p>

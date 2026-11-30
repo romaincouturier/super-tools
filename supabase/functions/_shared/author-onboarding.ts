@@ -318,3 +318,30 @@ export function signedContractRecipients(input: { signerEmail: unknown; ownerEma
     .filter((email) => !hidden.has(email.toLowerCase()));
   return { to, bcc };
 }
+
+const PS_ESC = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
+const PS_EUR = (v: unknown) => (typeof v === "number" ? `${v.toLocaleString("fr-FR")} € HT` : "");
+
+/** Email interne « fiche produit à créer » : synthèse du formulaire auteur + lien vers la fiche complète (photos, fichiers). */
+export function productSheetEmail(o: { gameName: string; contractRef: string; form: FormData; photoCount: number; fileCount: number; link: string }) {
+  const f = o.form;
+  const rows: [string, string][] = [
+    ["Jeu", o.gameName],
+    ["Auteur / éditeur", String(f.legal_name ?? "")],
+    ["Contact", [f.legal_rep_first_name, f.legal_rep_last_name].filter(Boolean).join(" ") + (f.author_email ? ` (${f.author_email})` : "")],
+    ["Accroche", String(f.pitch ?? "")],
+    ["Vente", f.sale_enabled ? PS_EUR(f.price_ht) || "oui" : "non"],
+    ["Location", f.location_enabled ? `${PS_EUR(f.location_price_ht) || "oui"} pour ${f.location_duration_days ?? 30} jours` : "non"],
+    ["Poids", f.weight_g ? `${f.weight_g} g` : ""],
+    ["Dimensions du colis", String(f.package_dimensions ?? "")],
+    ["Frais de port", PS_EUR(f.shipping_fee)],
+    ["Délai d'expédition", String(f.shipping_delay ?? "")],
+    ["Page du jeu", String(f.game_page_url ?? "")],
+    ["Vidéo", String(f.video_url ?? "")],
+    ["Photos et fichiers", `${o.photoCount} photo(s), ${o.fileCount} fichier(s) au total`],
+  ];
+  const list = rows.filter(([, v]) => v.trim()).map(([k, v]) => `<li><strong>${PS_ESC(k)} :</strong> ${PS_ESC(v)}</li>`).join("");
+  const subject = `Nouveau jeu signé : fiche produit à créer pour ${o.gameName}`;
+  const html = `<p>Bonjour,</p><p>Le contrat <strong>${PS_ESC(o.contractRef)}</strong> vient d'être signé. Il faut créer la fiche produit de <strong>${PS_ESC(o.gameName)}</strong> sur le site SuperTilt.</p><ul>${list}</ul><p>La description longue, les crédits, les témoignages, les photos et tous les fichiers sont sur la fiche du jeu :</p><p><a href="${PS_ESC(o.link)}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:6px;text-decoration:none">Voir la synthèse du jeu</a></p><p style="font-size:12px;color:#666">${PS_ESC(o.link)}</p>`;
+  return { subject, html };
+}

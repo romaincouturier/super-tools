@@ -295,6 +295,10 @@ export function useGameContracts(gameId: string | undefined) {
   });
 }
 
+export function useGameAuthorInvitation(gameId: string | undefined) {
+  return useQuery({ queryKey: ["game-author-invitation", gameId], queryFn: () => gameContracts.authorInvitationId(gameId as string), enabled: !!gameId });
+}
+
 export function useUploadGameContract(gameId: string) {
   const qc = useQueryClient();
   return useMutation({

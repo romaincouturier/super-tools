@@ -23,7 +23,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetEmail, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
@@ -580,6 +580,20 @@ async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData
     await db.from("daily_actions").update({ is_completed: true, completed_at: new Date().toISOString(), auto_completed: true })
       .eq("entity_type", "author_onboarding").eq("entity_id", inv.id).eq("category", "dropshipping_fiche_produit").eq("is_completed", false);
   } catch (e) { console.warn("game activation failed", e); }
+
+  // Email interne « fiche produit à créer » (destinataires = réglage, une seule fois par contrat).
+  try {
+    const { parseNotifyEmails } = await import("../_shared/rental-shipping.ts");
+    const { data: setting } = await db.from("app_settings").select("setting_value").eq("setting_key", "product_sheet_notify_email").maybeSingle();
+    const to = parseNotifyEmails(setting?.setting_value);
+    if (to.length) {
+      const { data: files } = await db.from("author_onboarding_files").select("kind, mime_type").eq("invitation_id", inv.id);
+      const photoCount = (files ?? []).filter((x: Db) => String(x.mime_type ?? "").startsWith("image/")).length;
+      const m = productSheetEmail({ gameName: c.game_name ?? "", contractRef: c.contrat_reference, form: (resp?.data ?? {}) as AuthorForm, photoCount, fileCount: (files ?? []).length, link: `${await appBase()}/dropshipping/auteurs/${inv.id}` });
+      const res = await sendEmail({ to, subject: m.subject, html: m.html + (await getSigniticSignature()), _emailType: "author_product_sheet", idempotencyKey: `author-product-sheet-${c.id}` } as Db);
+      if (!res.success) console.error("product sheet email failed", res);
+    }
+  } catch (e) { console.warn("product sheet email failed", e); }
 
   return { signed: true, signed_at: signedAt.toISOString(), download_url: await signedUrl(db, signedPath ?? c.pdf_url, 3600) };
 }

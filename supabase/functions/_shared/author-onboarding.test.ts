@@ -184,3 +184,17 @@ describe("copie du contrat signé et tâche fiche produit", () => {
     expect(productSheetUserId(null, "81d0328b-7651-4deb-95c0-c7ac81eb952e")).toBe("81d0328b-7651-4deb-95c0-c7ac81eb952e");
   });
 });
+
+import { productSheetEmail } from "./author-onboarding";
+describe("productSheetEmail", () => {
+  it("résume le formulaire, échappe et pointe vers la fiche", () => {
+    const r = productSheetEmail({ gameName: "Jeu <b>", contractRef: "DIST-1", form: { legal_name: "Greg SAS", sale_enabled: true, price_ht: 40, location_enabled: false, weight_g: null }, photoCount: 3, fileCount: 5, link: "https://x/dropshipping/auteurs/1" });
+    expect(r.subject).toContain("Jeu <b>");
+    expect(r.html).toContain("Jeu &lt;b&gt;");
+    expect(r.html).toContain("Greg SAS");
+    expect(r.html).toContain("Location :</strong> non");
+    expect(r.html).not.toContain("Poids");
+    expect(r.html).toContain("3 photo(s)");
+    expect(r.html).toContain('href="https://x/dropshipping/auteurs/1"');
+  });
+});

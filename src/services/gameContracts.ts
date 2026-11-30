@@ -27,6 +27,11 @@ export const gameContracts = {
     }
     return out;
   },
+  async authorInvitationId(gameId: string): Promise<string | null> {
+    const { data, error } = await (supabase as any).from("author_onboarding_invitations").select("id").eq("game_id", gameId).order("created_at", { ascending: false }).limit(1);
+    if (error) throw error;
+    return data?.[0]?.id ?? null;
+  },
   async importSigned(gameId: string, file: File) {
     const fd = new FormData();
     fd.append("action", "upload_game_contract");
