@@ -371,6 +371,17 @@ serve(async (req) => {
       return json({ url: await signedUrl(db, newPath, 600) });
     }
 
+    if (action === "finalize_signed") {
+      const { data: c } = await db.from("distribution_contract_signatures").select("*").eq("id", String(body.contract_id || "")).maybeSingle();
+      if (!c || c.status !== "signed" || !c.signature_data) return fail("Contrat signé introuvable", 404);
+      if (c.signed_pdf_url && c.confirmation_email_sent_at) return fail("Contrat déjà finalisé", 409);
+      const { data: inv } = await db.from("author_onboarding_invitations").select("*").eq("id", c.invitation_id).single();
+      const signerName = c.recipient_name || "";
+      const r = await finalizeSignedContract(db, inv, c, { signatureData: c.signature_data, signerName, signedAt: new Date(c.signed_at), ip: c.ip_address, userAgent: c.user_agent, journeyEvents: [] });
+      await db.from("activity_logs").insert({ action_type: "author_contract_finalized_by_staff", recipient_email: c.recipient_email, details: { contract_id: c.id, staff_id: staff.id } } as Db);
+      return json(r);
+    }
+
     if (action === "retry_contract") {
       const { data: inv } = await db.from("author_onboarding_invitations").select("*").eq("id", String(body.invitation_id || "")).maybeSingle();
       if (!inv?.submitted_at) return fail("Formulaire non soumis");
@@ -450,6 +461,17 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
     user_agent: String(o.body.userAgent || "").slice(0, 500), otp_verified_at: signedAt.toISOString(), otp_hash: null,
   }).eq("id", c.id).eq("status", "pending").select("id");
   if (!claimed?.length) throw new Error("Ce contrat a déjà été signé");
+  return await finalizeSignedContract(db, inv, c, { signatureData: o.signatureData, signerName: o.signerName, signedAt, ip, userAgent: o.body.userAgent, journeyEvents: o.body.journeyEvents, deviceInfo: o.body.deviceInfo });
+}
+
+// Finalisation après enregistrement de la signature : PDF signé, preuve, copies, action fiche produit.
+// Rejouable pour un contrat signé dont la finalisation s'est interrompue (action staff finalize_signed).
+async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData: string; signerName: string; signedAt: Date; ip: string | null; userAgent?: unknown; journeyEvents?: unknown; deviceInfo?: unknown }) {
+  const { signedAt, ip } = o;
+  const signatureHash = await generateHash(o.signatureData);
+  const { data: orig } = await db.storage.from(BUCKET).download(c.pdf_url);
+  const origBuf = orig ? await orig.arrayBuffer() : null;
+  const pdfHashAtSignature = origBuf ? await hashArrayBuffer(origBuf) : null;
 
   // PDF signé : régénéré avec les deux signatures ; repli sur l'apposition si PDFMonkey échoue.
   let signedBytes: Uint8Array | null = null;
@@ -478,7 +500,7 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
   const signedPdfHash = signedBytes ? await hashArrayBuffer(signedBytes.buffer as ArrayBuffer) : null;
 
   const prior = Array.isArray(c.journey_events) ? c.journey_events : [];
-  const journey = [...prior, ...buildJourneyEvents(o.body.journeyEvents, signedAt.toISOString(), { ip_address: ip, otp_verified: true, signer_email: c.recipient_email })];
+  const journey = [...prior, ...buildJourneyEvents(o.journeyEvents as Db, signedAt.toISOString(), { ip_address: ip, otp_verified: true, signer_email: c.recipient_email })];
   const delegation = delegated ? {
     delegated_at: c.delegated_at, delegated_by_name: c.delegated_by_name, delegated_by_email: c.delegated_by_email,
     signer_name: c.recipient_name, signer_role: c.signer_role, signer_email: c.recipient_email,
@@ -486,7 +508,7 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
   const consentText = "En signant ce contrat de distribution, j'en accepte les conditions et reconnais que cette signature électronique a valeur légale (règlement eIDAS UE n° 910/2014, articles 1366 et 1367 du Code civil).";
   const proof = {
     version: "1.0", type: "distribution_contract_signature_proof", generated_at: new Date().toISOString(),
-    signature: { id: c.id, signed_at: signedAt.toISOString(), signer_name: o.signerName, signer_role: c.signer_role ?? null, ip_address: ip, user_agent: o.body.userAgent ?? null, signature_image_hash: signatureHash },
+    signature: { id: c.id, signed_at: signedAt.toISOString(), signer_name: o.signerName, signer_role: c.signer_role ?? null, ip_address: ip, user_agent: o.userAgent ?? null, signature_image_hash: signatureHash },
     document: { type: "contrat_de_distribution", contrat_reference: c.contrat_reference, game_name: c.game_name, pdf_hash_at_creation: c.pdf_hash, pdf_hash_at_signature: pdfHashAtSignature, signed_pdf_hash: signedPdfHash },
     identification: {
       method: "email_otp", email: c.recipient_email, otp_sent_count: c.otp_sent_count, otp_last_sent_at: c.otp_last_sent_at,
@@ -494,7 +516,7 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
     },
     delegation,
     consent: { given: true, timestamp: signedAt.toISOString(), text: consentText },
-    device: o.body.deviceInfo ?? {}, journey_timeline: journey, legal: { ...LEGAL_BLOCK, signature_level: "SES renforcée par code à usage unique" },
+    device: o.deviceInfo ?? {}, journey_timeline: journey, legal: { ...LEGAL_BLOCK, signature_level: "SES renforcée par code à usage unique" },
   };
   const proofBytes = new TextEncoder().encode(JSON.stringify(proof, null, 2));
   const proofPath = `contracts/${inv.id}/${c.contrat_reference}-preuve.json`;
