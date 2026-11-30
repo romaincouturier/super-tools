@@ -23,13 +23,12 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetUserId, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
 const BUCKET = "author-onboarding";
 const TEMPLATE_ID = "A3FFB90C-6622-41AA-821F-0FB37F685403";
-const PRODUCT_SHEET_EMAIL = "emmanuelle@supertilt.fr";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -574,23 +573,13 @@ async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData
     if (res.success) await db.from("distribution_contract_signatures").update({ confirmation_email_sent_at: new Date().toISOString() }).eq("id", c.id);
   } catch (e) { console.warn("signed copy email failed", e); }
 
-  // Action datée pour la fiche produit.
+  // Le jeu entre au catalogue dès la signature : aucune tâche manuelle.
   try {
-    const { data: target } = await db.from("profiles").select("user_id").eq("email", PRODUCT_SHEET_EMAIL).maybeSingle();
-    const userId = productSheetUserId(target, inv.invited_by);
-    if (userId) {
-      const { data: existing } = await db.from("daily_actions").select("id").eq("entity_type", "author_onboarding").eq("entity_id", inv.id).eq("category", "dropshipping_fiche_produit").limit(1);
-      if (!existing?.length) {
-        const { error } = await db.from("daily_actions").insert({
-          user_id: userId, category: "dropshipping_fiche_produit", action_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(signedAt),
-          title: `Créer la fiche produit WooCommerce de ${c.game_name}`,
-          description: `Contrat ${c.contrat_reference} signé. Réponses du formulaire et médias téléchargeables sur la fiche.`,
-          link: `/dropshipping/auteurs/${inv.id}`, entity_type: "author_onboarding", entity_id: inv.id,
-        });
-        if (error) console.error("daily action insert failed", error);
-      }
-    }
-  } catch (e) { console.warn("daily action failed", e); }
+    const { error } = await db.from("games").update({ status: "active" }).eq("id", inv.game_id);
+    if (error) console.error("game activation failed", error);
+    await db.from("daily_actions").update({ is_completed: true, completed_at: new Date().toISOString(), auto_completed: true })
+      .eq("entity_type", "author_onboarding").eq("entity_id", inv.id).eq("category", "dropshipping_fiche_produit").eq("is_completed", false);
+  } catch (e) { console.warn("game activation failed", e); }
 
   return { signed: true, signed_at: signedAt.toISOString(), download_url: await signedUrl(db, signedPath ?? c.pdf_url, 3600) };
 }
