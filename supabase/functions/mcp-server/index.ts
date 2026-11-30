@@ -3167,7 +3167,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.16.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.17.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }
