@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public._write_social_post_media(uuid, uuid[]) TO authenticated, service_role;

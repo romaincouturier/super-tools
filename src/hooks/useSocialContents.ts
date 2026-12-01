@@ -22,6 +22,8 @@ import {
   getProfileLabel,
   searchNewsletterCards,
   validateContent,
+  listPostMedia,
+  setPostMedia,
   type SocialCalendarNote,
   type SocialContentGroup,
 } from "@/services/socialContents";
@@ -270,5 +272,26 @@ export function useNewsletterCards(query: string, enabled: boolean) {
     queryKey: ["newsletter-cards-search", query],
     queryFn: () => searchNewsletterCards(query),
     enabled,
+  });
+}
+
+const POST_MEDIA_KEY = ["social-post-media"];
+
+export function useSocialPostMedia(postId: string | null, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...POST_MEDIA_KEY, postId],
+    enabled: !!postId && (options.enabled ?? true),
+    queryFn: () => listPostMedia(postId as string),
+  });
+}
+
+export function useSetSocialPostMedia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, mediaIds }: { postId: string; mediaIds: string[] }) => setPostMedia(postId, mediaIds),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: POST_MEDIA_KEY });
+      qc.invalidateQueries({ queryKey: KEY });
+    },
   });
 }

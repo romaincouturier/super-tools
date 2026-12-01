@@ -23,6 +23,8 @@ const channel = (id: string, name: string, abbreviation: string, sort_order: num
 });
 
 vi.mock("@/hooks/useSocialContents", () => ({
+  useSocialPostMedia: () => ({ data: [], isPending: false }),
+  useSetSocialPostMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSocialChannels: () => ({
     data: [channel("li", "LinkedIn Romain", "LI", 10), { ...channel("in", "Instagram", "IN", 40), text_limit: 10 }],
     isLoading: false,

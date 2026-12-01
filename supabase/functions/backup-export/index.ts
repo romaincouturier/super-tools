@@ -207,6 +207,7 @@ const TABLES_TO_BACKUP = [
   "social_channels",
   "social_content_groups",
   "social_posts",
+  "social_post_media",
   "social_themes",
   "social_calendar_notes",
   "social_content_group_themes",

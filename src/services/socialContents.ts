@@ -932,3 +932,21 @@ export function notesByDay(notes: SocialCalendarNote[]): Map<string, SocialCalen
   }
   return byDay;
 }
+
+/** Série d'images ordonnée d'une déclinaison (image 1 = couverture `media_id`). */
+export async function listPostMedia(postId: string): Promise<string[]> {
+  const { data, error } = await db
+    .from("social_post_media")
+    .select("media_id, position")
+    .eq("post_id", postId)
+    .order("position", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((r: { media_id: string }) => r.media_id);
+}
+
+/** Remplace la série (couverture = image 1, recopie sur les déclinaisons synchronisées). */
+export async function setPostMedia(postId: string, mediaIds: string[]): Promise<string[]> {
+  const { data, error } = await db.rpc("set_social_post_media", { p_post_id: postId, p_media_ids: mediaIds });
+  if (error) throw error;
+  return (data ?? []) as string[];
+}

@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import SocialContentDetailsSections from "@/components/social/SocialContentDetailsSections";
+import SocialPostCarousel from "@/components/social/SocialPostCarousel";
 import SocialMediaPicker, { SocialMediaThumb, mediaDisplayName } from "@/components/social/SocialMediaPicker";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { demoBlur } from "@/lib/demoMask";
@@ -77,8 +78,11 @@ interface ComposerValues extends AutoSaveFormValues {
 const DEFAULT_TIME = "09:00";
 
 /** Visuel choisi : vignette, nom masqué en démo, Changer et Retirer. */
-function VisualField({ label, mediaId, mediaById, onPick, onRemove, canvaUrl, onCanvaChange, canvaDisabled }: {
+function VisualField({ label, mediaId, mediaById, onPick, onRemove, canvaUrl, onCanvaChange, canvaDisabled, postId, onCoverChange }: {
   label: string;
+  /** Déclinaison enregistrée portant la série d'images (carrousel), null avant enregistrement. */
+  postId: string | null;
+  onCoverChange: (mediaId: string | null) => void;
   mediaId: string | null;
   mediaById: Map<string, MediaItem>;
   onPick: () => void;
@@ -108,6 +112,7 @@ function VisualField({ label, mediaId, mediaById, onPick, onRemove, canvaUrl, on
           </Button>
         )}
       </div>
+      <SocialPostCarousel postId={postId} coverId={mediaId} readOnly={canvaDisabled} onCoverChange={onCoverChange} />
       <CanvaLinkField value={canvaUrl} onChange={onCanvaChange} disabled={canvaDisabled} hasFile={!!mediaId} label={label} />
     </div>
   );
@@ -222,6 +227,12 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
   );
   const mediaQuery = useMediaByIds(chosenMediaIds, { enabled: open });
   const mediaById = useMemo(() => new Map((mediaQuery.data ?? []).map((m) => [m.id, m])), [mediaQuery.data]);
+  /** Déclinaisons enregistrées : la série d'images (carrousel) s'édite sur la ligne en base. */
+  const postIdByChannel = useMemo(() => new Map((group?.posts ?? []).map((p) => [p.channel_id, p.id])), [group?.posts]);
+  const referencePostId = useMemo(
+    () => (group?.posts ?? []).find((p) => p.publication_status !== "published")?.id ?? null,
+    [group?.posts],
+  );
   /** Cible du sélecteur ouvert : visuel commun ou identifiant du canal. */
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [date, setDate] = useState("");
@@ -765,6 +776,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                     mediaById={mediaById}
                     onPick={() => setPickerFor(COMMON_VISUAL)}
                     onRemove={() => setCommonMediaId(null)}
+                    postId={referencePostId}
+                    onCoverChange={setCommonMediaId}
                     canvaUrl={commonCanvaUrl}
                     onCanvaChange={setCommonCanvaUrl}
                   />
@@ -791,6 +804,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                             mediaById={mediaById}
                             onPick={() => setPickerFor(COMMON_VISUAL)}
                             onRemove={() => setCommonMediaId(null)}
+                            postId={referencePostId}
+                            onCoverChange={setCommonMediaId}
                             canvaUrl={commonCanvaUrl}
                             onCanvaChange={setCommonCanvaUrl}
                           />
@@ -812,6 +827,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                             mediaById={mediaById}
                             onPick={() => setPickerFor(c.id)}
                             onRemove={() => setVisual(c.id, null)}
+                            postId={postIdByChannel.get(c.id) ?? null}
+                            onCoverChange={(id) => setVisual(c.id, id)}
                             canvaUrl={canvaUrls[c.id] ?? commonCanvaUrl}
                             onCanvaChange={(v) => setCanvaUrls((prev) => ({ ...prev, [c.id]: v }))}
                             canvaDisabled={publishedChannelIds.has(c.id)}

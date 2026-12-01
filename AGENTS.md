@@ -52,7 +52,6 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 
 - Password setup loads and saves learner names through authenticated session-owned profile access, after an explicit recovery confirmation click; it never consumes recovery tokens on page load or exposes anonymous email-based profile lookup, because name prefill must preserve scanner-safe links and identity privacy.
 
-- Bulk participant progress follows awaited stages and per-recipient callbacks.
 
 - Staff learner-access sends provision missing accounts only after checking an existing participant or LMS enrollment, because bulk additions bypass account provisioning and must not silently skip the email or create arbitrary accounts.
 - Staff learner-access failures keep their stage, return 429 for non-admin quotas (only server-verified is_admin bypasses), and browser batches report failures without undoing enrollment, so admin tests never weaken public protections.
@@ -91,7 +90,7 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - CRM opportunity values come from `_shared/opportunity-value.ts`.
 - Transcript→Réseau links: `link_transcript_to_network_contact` (UI), `_shared/network-tools.ts` (MCP); unlinking keeps the interaction, preserving history.
 - Picto-Dico input and challenge guards are DB triggers mirrored in `_shared/pictodico-validation.ts`; the linked event drives challenge number/date, because the webhook is public.
-- Live-recording notice = template `live_recording_notice`, shown only when lives exist.
 - Quote game orders stay internal (`create-devis-order`), never WooCommerce.
 - CRM card lists load via `crmCardsFetch` (paged; slim noCRM metadata).
 - Social fields: `save_social_content_group` `p_details` + `validate_social_content`, so MCP matches UI.
+- Social images: `social_post_media` via `set_social_post_media`; `media_id` = image 1, for cover readers.

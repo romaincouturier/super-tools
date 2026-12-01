@@ -388,8 +388,8 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - save_mission_note : crée ou met à jour une page de mission, pour capitaliser un travail long hors de la conversation. HTML simple, <svg> accepté pour incruster un schéma vectoriel.
 - save_opportunity_document : attache un fichier (PDF, image, texte) aux documents d'une opportunité CRM, additif.
 - save_mission_document : attache un fichier produit ici (PNG, SVG, HTML, Markdown, PDF) aux documents de la mission, où il devient un livrable téléchargeable et envoyable au client.
-- attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; avec canva_design_id (et page), le média de ce design est remplacé (replaced: true), sinon réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
-- list_social_posts_to_import : déclinaisons non publiées avec lien Canva sans fichier, ou dont le lien a changé depuis le dernier import (lecture seule). Les tables social_posts, social_content_groups et social_channels sont lisibles par query_database.
+- attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; source_urls (une URL par page) remplace toute la série d'images d'un carrousel ; avec canva_design_id (et page), le média de ce design est remplacé (replaced: true), sinon réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
+- list_social_posts_to_import : déclinaisons non publiées avec lien Canva sans fichier, ou dont le lien a changé depuis le dernier import, avec le nombre d'images attachées (lecture seule). Les tables social_posts, social_content_groups et social_channels sont lisibles par query_database.
 - save_mission_activity : ajoute une activité au journal d'une mission (description + date obligatoires, durée en heures/jours/demi-journées, montant facturable facultatif). Une durée de 0 correspond à une action programmée sans temps consommé. Écriture additive.
 - update_mission_activity : corrige une activité existante à partir de son id (listé par get_mission_dossier). Seuls les champs transmis sont modifiés ; aucune activité ne peut être supprimée ni déplacée vers une autre mission.
 - update_event : modifie un événement (summary_notes = note de synthèse, notes, description, statut, date, horaires, lieu, liens). Seuls les champs transmis changent ; renvoie l'avant/après.
@@ -594,23 +594,25 @@ const MCP_TOOLS = [
   {
     name: "attach_social_visual",
     description:
-      "Download a Canva export (signed https URL on export-download.canva.com only, no redirect elsewhere) server-side into the SuperTools media library and set it as the visual of one social post variant (social_posts.media_id). Accepted: PNG, JPEG, PDF, 25 MB max. With canva_design_id (and optional page), the variant's media whose source_ref is canva:<id>[:page] is REPLACED in place (new file stored, old file deleted, same media_id) instead of creating a new media, and source_ref is recorded on creation; canva_design_id is also saved on the variant if it had none. Without canva_design_id, a media with the same SHA-256 is reused. Refused on an already published variant. Synced sibling variants receive the visual through the existing propagation trigger. Returns media_id, file_url, mime_type, file_size, reused, replaced.",
+      "Download Canva exports (signed https URLs on export-download.canva.com only, no redirect elsewhere) server-side into the SuperTools media library and attach them to one social post variant. Accepted: PNG, JPEG, PDF, 25 MB max per file. Give EITHER source_url (one image: it becomes the cover, social_posts.media_id = image 1 of the series) OR source_urls (ordered array, one export URL per page, max 20: the whole ordered image series of the post is replaced by these pages, e.g. an Instagram or LinkedIn carousel). With canva_design_id, each page is stored with source_ref canva:<id>:<page> (canva:<id>[:page] with source_url); on a re-export, the variant's existing media for each page are REPLACED in place (new file, old file deleted, same media_id), extra pages from a longer previous export are removed (media and file deleted when no longer attached anywhere) and new pages are added; canva_design_id is saved on the variant if it had none. Without canva_design_id, a media with the same SHA-256 is reused. Optional canva_url records the Canva link of the post. Refused on an already published variant. Synced sibling variants of the same content receive the same cover and image series. Returns with source_url: media_id, file_url, mime_type, file_size, reused, replaced; with source_urls: post_id, image_count, images[{position, media_id, file_url, mime_type, file_size, source_ref, reused, replaced}], removed_media_ids, replaced.",
     inputSchema: {
       type: "object",
       properties: {
         post_id: { type: "string", description: "UUID of the social_posts row (variant)" },
-        source_url: { type: "string", description: "Signed Canva export URL (https://export-download.canva.com/...)" },
-        file_name: { type: "string", description: "Optional file name shown in the media library" },
-        canva_design_id: { type: "string", description: "Canva design ID (starts with D). Enables replace-in-place dedup." },
-        page: { type: "integer", description: "Optional page number of the design (1-based), requires canva_design_id" },
+        source_url: { type: "string", description: "One signed Canva export URL (https://export-download.canva.com/...). Use source_urls instead for a multi-page carousel." },
+        source_urls: { type: "array", items: { type: "string" }, description: "Ordered signed Canva export URLs, one per page (page 1 first, max 20). Replaces the post's whole image series." },
+        file_name: { type: "string", description: "Optional file name shown in the media library (with source_urls, -p<page> is appended)" },
+        canva_design_id: { type: "string", description: "Canva design ID (starts with D). Enables replace-in-place dedup per page." },
+        page: { type: "integer", description: "Optional page number of the design (1-based) with source_url only, requires canva_design_id" },
+        canva_url: { type: "string", description: "Optional Canva link of the post (https://www.canva.com/design/... or /d/...), saved on the variant" },
       },
-      required: ["post_id", "source_url"],
+      required: ["post_id"],
     },
   },
   {
     name: "list_social_posts_to_import",
     description:
-      "Read-only. List unpublished social post variants that have a Canva link (canva_url) but no file yet (reason missing_file), or whose file came from another Canva design than the current link (reason link_changed). Returns post_id, title, channel, scheduled_at, canva_url, canva_design_id (null when the link is a /d/ short link to resolve), reason. Export each design then call attach_social_visual with canva_design_id.",
+      "Read-only. List unpublished social post variants that have a Canva link (canva_url) but no file yet (reason missing_file), or whose file came from another Canva design than the current link (reason link_changed). Returns post_id, title, channel, scheduled_at, canva_url, canva_design_id (null when the link is a /d/ short link to resolve), image_count (images currently attached), reason. Export each design (every page for a carousel) then call attach_social_visual with canva_design_id.",
     inputSchema: {
       type: "object",
       properties: { limit: { type: "integer", description: "Max rows (default 100, max 200)" } },
@@ -2217,7 +2219,9 @@ async function callTool(
             supabase,
             {
               post_id: (args.post_id as string) || "",
-              source_url: (args.source_url as string) || "",
+              source_url: (args.source_url as string) || undefined,
+              source_urls: Array.isArray(args.source_urls) ? (args.source_urls as string[]) : undefined,
+              canva_url: (args.canva_url as string) || undefined,
               file_name: (args.file_name as string) || undefined,
               canva_design_id: (args.canva_design_id as string) || undefined,
               page: typeof args.page === "number" ? args.page : undefined,
@@ -3193,7 +3197,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.19.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.20.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }

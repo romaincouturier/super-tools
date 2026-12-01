@@ -617,6 +617,20 @@
       "when": 1796063151162,
       "tag": "0087_social_canva_links",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796117279160,
+      "tag": "0088_social_post_media_carousel",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796117294044,
+      "tag": "0089_social_post_media_write_grant",
+      "breakpoints": true
     }
   ]
 }

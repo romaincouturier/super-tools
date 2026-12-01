@@ -11594,6 +11594,46 @@ export type Database = {
           },
         ]
       }
+      social_post_media: {
+        Row: {
+          created_at: string
+          id: string
+          media_id: string
+          position: number
+          post_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          media_id: string
+          position: number
+          post_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          media_id?: string
+          position?: number
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_post_media_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_post_media_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       social_posts: {
         Row: {
           canva_design_id: string | null
@@ -15485,6 +15525,10 @@ export type Database = {
           typ: string
         }[]
       }
+      _write_social_post_media: {
+        Args: { p_media_ids: string[]; p_post_id: string }
+        Returns: undefined
+      }
       adjust_cron_timezones: { Args: Record<PropertyKey, never>; Returns: Json }
       agent_sql_query:
         | { Args: { query_text: string }; Returns: Json }
@@ -16594,6 +16638,10 @@ export type Database = {
       set_social_group_date: {
         Args: { p_group_id: string; p_scheduled_at: string }
         Returns: number
+      }
+      set_social_post_media: {
+        Args: { p_media_ids: string[]; p_post_id: string }
+        Returns: string[]
       }
       set_social_post_published: {
         Args: { p_post_id: string; p_published: boolean }
