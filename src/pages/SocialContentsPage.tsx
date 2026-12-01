@@ -4,12 +4,14 @@ import { Plus, Settings, Share2 } from "lucide-react";
 import ModuleLayout from "@/components/ModuleLayout";
 import PageHeader from "@/components/PageHeader";
 import CalendarNoteForm, { type NoteFormTarget } from "@/components/social/CalendarNoteForm";
-import SocialCalendar, { DAY_DROP_PREFIX, type CalendarView } from "@/components/social/SocialCalendar";
+import SocialCalendar, { DAY_DROP_PREFIX, type CalendarDisplay, type CalendarView } from "@/components/social/SocialCalendar";
 import SocialComposerDialog from "@/components/social/SocialComposerDialog";
 import SocialFilterBar from "@/components/social/SocialFilterBar";
 import SocialSettingsDialog from "@/components/social/SocialSettingsDialog";
 import UndatedColumn from "@/components/social/UndatedColumn";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -31,6 +33,7 @@ import {
   buildMonthGrid,
   buildWeekGrid,
   emptySocialFilters,
+  monthSummary,
   moveKeepingTime,
   notesByDay,
   PUBLISHED_NOT_MOVABLE_MESSAGE,
@@ -47,11 +50,20 @@ const monthTitle = (key: string) =>
 const shortDay = (key: string) =>
   new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(keyDate(key));
 
+const DISPLAY_KEY = "social-contents-display";
+
 export default function SocialContentsPage() {
   const { toast } = useToast();
   const { sensors } = useKanbanDnd();
   const todayKey = parisDayKey(new Date().toISOString());
   const [view, setView] = useState<CalendarView>("month");
+  const [display, setDisplayState] = useState<CalendarDisplay>(() => {
+    try { return localStorage.getItem(DISPLAY_KEY) === "list" ? "list" : "visuals"; } catch { return "visuals"; }
+  });
+  const setDisplay = (d: CalendarDisplay) => {
+    setDisplayState(d);
+    try { localStorage.setItem(DISPLAY_KEY, d); } catch { /* stockage indisponible */ }
+  };
   const [anchor, setAnchor] = useState(todayKey);
   const [filters, setFilters] = useState<SocialFilters>(emptySocialFilters);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -87,6 +99,8 @@ export default function SocialContentsPage() {
     ),
     [dated, undatedGroups, filters, themesById, channels, fromIso, toIso, channelsById],
   );
+
+  const summary = useMemo(() => monthSummary(byDay, anchor.slice(0, 7)), [byDay, anchor]);
 
   const title = view === "month"
     ? monthTitle(anchor)
@@ -168,10 +182,38 @@ export default function SocialContentsPage() {
               </div>
             )}
             <div className="flex flex-col lg:flex-row gap-4">
-              <UndatedColumn cards={undated} channelsById={channelsById} themesById={themesById} onOpen={openComposer} />
               <SocialCalendar
                 view={view}
                 onViewChange={setView}
+                display={display}
+                onDisplayChange={setDisplay}
+                summary={(
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="social-month-summary">
+                    {view === "month" && (
+                      <>
+                        <span><strong>{summary.count}</strong> publication{summary.count > 1 ? "s" : ""} ce mois</span>
+                        <span className={summary.alerts > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
+                          <strong>{summary.alerts}</strong> à traiter
+                        </span>
+                        <span className="text-muted-foreground">
+                          Dernière publi prévue : {summary.lastDay ? shortDay(summary.lastDay) : "aucune"}
+                        </span>
+                      </>
+                    )}
+                    {undated.length > 0 && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button type="button" className="ml-auto">
+                            <Badge variant="secondary" className="cursor-pointer">Non planifiés · {undated.length}</Badge>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-72 p-0">
+                          <UndatedColumn cards={undated} channelsById={channelsById} themesById={themesById} onOpen={openComposer} />
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  </div>
+                )}
                 title={title}
                 weeks={weeks}
                 todayKey={todayKey}

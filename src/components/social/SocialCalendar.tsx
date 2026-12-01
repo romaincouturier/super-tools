@@ -1,13 +1,15 @@
+import type { ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, StickyNote } from "lucide-react";
 import CalendarNote from "@/components/social/CalendarNote";
-import ContentCard, { STATUS_DOT_CLASSES } from "@/components/social/ContentCard";
+import SocialListView from "@/components/social/SocialListView";
+import VisualTile from "@/components/social/VisualTile";
+import ContentCard from "@/components/social/ContentCard";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
-  DISPLAY_STATUS_LABELS,
-  DISPLAY_STATUS_ORDER,
+  collapseEmptyWeeks,
   type CalendarCard,
   type CalendarDay,
   type SocialCalendarNote,
@@ -17,13 +19,25 @@ import {
 
 export type CalendarView = "month" | "week";
 
+export type CalendarDisplay = "visuals" | "list";
+
 export const DAY_DROP_PREFIX = "day:";
+
+const dayLabel = (key: string, withMonth: boolean) =>
+  new Intl.DateTimeFormat("fr-FR", withMonth ? { day: "numeric", month: "long", timeZone: "UTC" } : { day: "numeric", timeZone: "UTC" })
+    .format(new Date(`${key}T12:00:00Z`));
+const rangeLabel = (from: string, to: string) =>
+  from === to ? dayLabel(from, true) : `${dayLabel(from, from.slice(0, 7) !== to.slice(0, 7))} → ${dayLabel(to, true)}`;
 
 const WEEKDAYS = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."];
 
 interface SocialCalendarProps {
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
+  display: CalendarDisplay;
+  onDisplayChange: (display: CalendarDisplay) => void;
+  /** Synthèse et accès aux non planifiés, sous la barre de navigation. */
+  summary?: ReactNode;
   title: string;
   weeks: CalendarDay[][];
   todayKey: string;
@@ -40,7 +54,7 @@ interface SocialCalendarProps {
   onOpenNote: (note: SocialCalendarNote) => void;
 }
 
-function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen, onAddNote, onOpenNote, tall }: {
+function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen, onAddNote, onOpenNote, tall, visuals, weekend }: {
   day: CalendarDay;
   isToday: boolean;
   cards: CalendarCard[];
@@ -51,6 +65,8 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
   onAddNote: (dayKey: string) => void;
   onOpenNote: (note: SocialCalendarNote) => void;
   tall: boolean;
+  visuals: boolean;
+  weekend: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${DAY_DROP_PREFIX}${day.key}` });
   return (
@@ -61,6 +77,7 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
         "group border-t border-l p-1 space-y-1 min-w-0",
         tall ? "min-h-[16rem]" : "min-h-[6.5rem]",
         !day.inMonth && "bg-muted/40 text-muted-foreground",
+        visuals && weekend && day.inMonth && "bg-muted/20",
         isOver && "bg-primary/10",
       )}
     >
@@ -85,15 +102,23 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
         </span>
       </div>
       {notes.map((note) => <CalendarNote key={note.id} note={note} onOpen={onOpenNote} />)}
-      {cards.map((card) => <ContentCard key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
+      {visuals ? (
+        <div className="grid grid-cols-1 gap-1.5">
+          {cards.map((card) => <VisualTile key={card.group.id} card={card} channelsById={channelsById} onOpen={onOpen} />)}
+        </div>
+      ) : cards.map((card) => <ContentCard key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
     </div>
   );
 }
 
 export default function SocialCalendar({
-  view, onViewChange, title, weeks, todayKey, cardsByDay, notesByDay, channelsById, themesById, onPrevious, onNext, onToday, onOpen,
+  view, onViewChange, display, onDisplayChange, summary, title, weeks, todayKey, cardsByDay, notesByDay, channelsById, themesById, onPrevious, onNext, onToday, onOpen,
   onAddNote, onOpenNote,
 }: SocialCalendarProps) {
+  const hasContent = (key: string) => (cardsByDay.get(key)?.length ?? 0) > 0 || (notesByDay.get(key)?.length ?? 0) > 0;
+  const blocks = view === "month"
+    ? collapseEmptyWeeks(weeks, hasContent)
+    : weeks.map((days) => ({ kind: "week" as const, days }));
   return (
     <section className="flex-1 min-w-0 space-y-2" aria-label="Calendrier">
       <div className="flex flex-wrap items-center gap-2">
@@ -104,30 +129,41 @@ export default function SocialCalendar({
         <ToggleGroup
           type="single"
           size="sm"
+          value={display}
+          onValueChange={(v) => { if (v) onDisplayChange(v as CalendarDisplay); }}
+          className="ml-auto"
+          aria-label="Affichage"
+        >
+          <ToggleGroupItem value="visuals">Visuels</ToggleGroupItem>
+          <ToggleGroupItem value="list">Liste</ToggleGroupItem>
+        </ToggleGroup>
+        <ToggleGroup
+          type="single"
+          size="sm"
           value={view}
           onValueChange={(v) => { if (v) onViewChange(v as CalendarView); }}
-          className="ml-auto"
+          aria-label="Période"
         >
           <ToggleGroupItem value="month">Mois</ToggleGroupItem>
           <ToggleGroupItem value="week">Semaine</ToggleGroupItem>
         </ToggleGroup>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-label="Légende des statuts">
-          {DISPLAY_STATUS_ORDER.map((s) => (
-            <span key={s} className="flex items-center gap-1">
-              <span className={cn("h-2 w-2 rounded-full", STATUS_DOT_CLASSES[s])} />
-              {DISPLAY_STATUS_LABELS[s]}
-            </span>
-          ))}
-        </div>
       </div>
+      {summary}
+      {display === "list" ? (
+        <SocialListView weeks={weeks} cardsByDay={cardsByDay} channelsById={channelsById} onOpen={onOpen} />
+      ) : (
       <div className="overflow-x-auto">
         <div className="min-w-[44rem] border-r border-b rounded">
           <div className="grid grid-cols-7">
             {WEEKDAYS.map((d) => <div key={d} className="border-l px-1 py-1 text-xs font-medium text-muted-foreground">{d}</div>)}
           </div>
-          {weeks.map((week) => (
-            <div key={week[0].key} className="grid grid-cols-7">
-              {week.map((day) => (
+          {blocks.map((block) => block.kind === "empty" ? (
+            <div key={block.from} className="border-t border-l px-2 py-1.5 text-xs text-muted-foreground" data-testid="social-empty-weeks">
+              {rangeLabel(block.from, block.to)} · rien de prévu
+            </div>
+          ) : (
+            <div key={block.days[0].key} className="grid grid-cols-7">
+              {block.days.map((day, i) => (
                 <DayCell
                   key={day.key}
                   day={day}
@@ -140,12 +176,15 @@ export default function SocialCalendar({
                   onAddNote={onAddNote}
                   onOpenNote={onOpenNote}
                   tall={view === "week"}
+                  visuals
+                  weekend={i >= 5}
                 />
               ))}
             </div>
           ))}
         </div>
       </div>
+      )}
     </section>
   );
 }

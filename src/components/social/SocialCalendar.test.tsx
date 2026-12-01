@@ -108,10 +108,10 @@ describe("Calendrier des contenus sociaux", () => {
   it("place les datés sur leur jour de Paris et compte les non datés", () => {
     renderPage();
     expect(within(screen.getByTestId("day-2026-11-12")).getByText("Post du soir")).toBeInTheDocument();
-    expect(within(screen.getByTestId("day-2026-11-12")).getByText("23:30")).toBeInTheDocument();
     expect(within(screen.getByTestId("day-2026-11-13")).queryByText("Post du soir")).toBeNull();
     expect(screen.getByText("Non planifiés · 1")).toBeInTheDocument();
-    expect(screen.getByTestId("day-2026-11-20").textContent).toBe("20");
+    expect(screen.queryByTestId("day-2026-11-20")).toBeNull();
+    expect(screen.getAllByTestId("social-empty-weeks")[0]).toHaveTextContent("rien de prévu");
   });
 
   it("restreint la grille et Non planifiés aux réseaux sélectionnés, tous sans pastille", () => {
@@ -123,10 +123,8 @@ describe("Calendrier des contenus sociaux", () => {
     expect(screen.queryByText("Reel Instagram")).toBeNull();
     expect(screen.getByText("Post du soir")).toBeInTheDocument();
     expect(screen.getByText("Non planifiés · 1")).toBeInTheDocument();
-    expect(within(screen.getByTestId("social-card-brouillon")).queryByText("IN")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Instagram" }));
     expect(screen.getByText("Reel Instagram")).toBeInTheDocument();
-    expect(within(screen.getByTestId("social-card-brouillon")).getByText("IN")).toBeInTheDocument();
     fireEvent.click(linkedin);
     fireEvent.click(screen.getByRole("button", { name: "Instagram" }));
     expect(screen.getByText("Post du soir")).toBeInTheDocument();
@@ -155,7 +153,7 @@ describe("Calendrier des contenus sociaux", () => {
     expect(screen.getByText("Reel Instagram")).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByRole("group", { name: "Statut" })).getByRole("button", { name: "Programmé" }));
-    expect(screen.getByText("Non planifiés · 0")).toBeInTheDocument();
+    expect(screen.queryByText(/Non planifiés/)).toBeNull();
     expect(screen.getByText("Post du soir")).toBeInTheDocument();
 
     fireEvent.click(within(themesBar).getByRole("button", { name: "IA appliquée" }));
@@ -173,7 +171,7 @@ describe("Calendrier des contenus sociaux", () => {
     expect(screen.getByText("Non planifiés · 1")).toBeInTheDocument();
     expect(screen.getByTestId("social-card-pub")).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("group", { name: "Statut" })).getByRole("button", { name: "Programmé" }));
-    expect(screen.getByText("Non planifiés · 0")).toBeInTheDocument();
+    expect(screen.queryByText(/Non planifiés/)).toBeNull();
     expect(screen.queryByTestId("social-card-brouillon")).toBeNull();
     expect(screen.queryByTestId("social-card-pub")).toBeNull();
     expect(screen.getByTestId("social-card-prog")).toBeInTheDocument();
@@ -188,29 +186,13 @@ describe("Calendrier des contenus sociaux", () => {
     const { rerender } = renderPage();
     fireEvent.click(within(screen.getByRole("group", { name: "Expertise" })).getByRole("button", { name: "IA appliquée" }));
     expect(screen.queryByText("Reel Instagram")).toBeNull();
-    expect(screen.getByText("Non planifiés · 0")).toBeInTheDocument();
+    expect(screen.queryByText(/Non planifiés/)).toBeNull();
     h.themes = [];
     rerender(<MemoryRouter><TooltipProvider><SocialContentsPage /></TooltipProvider></MemoryRouter>);
     expect(screen.queryByRole("group", { name: "Expertise" })).toBeNull();
     expect(screen.getByText("Reel Instagram")).toBeInTheDocument();
     expect(screen.getByText("Post du soir")).toBeInTheDocument();
     expect(screen.getByText("Non planifiés · 1")).toBeInTheDocument();
-  });
-
-  it("borde la carte à la couleur de son thème, neutre sans thème", () => {
-    h.themes = [{ id: "ia", name: "IA appliquée", color: "#3b82f6" }];
-    h.dated = [{ ...group("soir", [post("soir", "li", "Post du soir", "2026-11-12T22:30:00.000Z")]), theme_id: "ia" }];
-    h.undated = [
-      { ...group("brouillon", [post("brouillon", "li", "Idée", null)]), theme_id: "ia" },
-      // Thème supprimé entre-temps : liseré neutre.
-      { ...group("orphelin", [post("orphelin", "li", "Orphelin", null)]), theme_id: "disparu" },
-      group("sans", [post("sans", "li", "Sans thème", null)]),
-    ];
-    renderPage();
-    expect(screen.getByTestId("social-card-soir")).toHaveStyle({ borderLeftColor: "#3b82f6" });
-    expect(screen.getByTestId("social-card-brouillon")).toHaveStyle({ borderLeftColor: "#3b82f6" });
-    expect(screen.getByTestId("social-card-orphelin").style.borderLeftColor).toBe("");
-    expect(screen.getByTestId("social-card-sans").style.borderLeftColor).toBe("");
   });
 
   it("n'affiche pas la famille Thème tant qu'aucun thème n'existe, et ouvre les réglages", () => {
@@ -220,30 +202,14 @@ describe("Calendrier des contenus sociaux", () => {
     expect(screen.getByTestId("settings")).toBeInTheDocument();
   });
 
-  it("affiche l'indicateur d'alerte sur une carte sans visuel, pas sur une carte complète", () => {
+  it("affiche la vignette « à faire » sur une carte sans visuel, pas sur une carte complète", () => {
     h.dated = [
       group("sans", [post("sans", "li", "Sans visuel", "2026-11-12T08:00:00.000Z")]),
       group("avec", [{ ...post("avec", "li", "Avec visuel", "2026-11-13T08:00:00.000Z"), media_id: "m" }]),
     ];
     renderPage();
-    expect(within(screen.getByTestId("social-card-sans")).getByRole("img", { name: "1 alerte : LinkedIn Romain : Visuel manquant" })).toBeInTheDocument();
-    expect(within(screen.getByTestId("social-card-avec")).queryByTestId("social-alert-indicator")).toBeNull();
-    expect(within(screen.getByTestId("social-card-brouillon")).getByRole("img", { name: /^2 alertes/ })).toBeInTheDocument();
-  });
-
-  it("applique la limite du canal : texte trop long malgré le visuel, deux alertes cumulées sur une déclinaison", () => {
-    h.instagramLimit = 5;
-    h.dated = [
-      group("long", [{ ...post("long", "in", "Bien trop long", "2026-11-12T08:00:00.000Z"), media_id: "m" }]),
-      group("double", [post("double", "in", "Encore trop long", "2026-11-13T08:00:00.000Z")]),
-    ];
-    renderPage();
-    const long = within(screen.getByTestId("social-card-long")).getByTestId("social-alert-indicator");
-    expect(long).toHaveAttribute("aria-label", "1 alerte : Instagram : Texte trop long : 14 / 5 (+9)");
-    expect(long).toHaveAttribute("tabindex", "0");
-    expect(within(screen.getByTestId("social-card-double")).getByRole("img", {
-      name: "2 alertes : Instagram : Visuel manquant, Texte trop long : 16 / 5 (+11)",
-    })).toBeInTheDocument();
+    expect(within(screen.getByTestId("social-card-sans")).getByTestId("social-tile-missing")).toHaveTextContent("à faire");
+    expect(within(screen.getByTestId("social-card-avec")).queryByTestId("social-tile-missing")).toBeNull();
   });
 
   it("n'affiche pas d'alerte pour une déclinaison publiée sans visuel", () => {
@@ -350,11 +316,9 @@ describe("Calendrier des contenus sociaux", () => {
       expect(noteEl).toHaveTextContent("Lancement AI4Product");
       expect(noteEl.compareDocumentPosition(within(day).getByTestId("social-card-soir")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const card = within(day).getByTestId("social-card-soir");
-      // Mêmes sélecteurs que la carte, qui elle porte pastille de statut et badge canal.
-      expect(within(card).getByRole("img", { name: "Programmé" })).toBeInTheDocument();
-      expect(within(card).getByText("LI")).toBeInTheDocument();
+      expect(within(card).getByRole("img", { name: "LinkedIn Romain" })).toBeInTheDocument();
       expect(within(noteEl).queryByRole("img", { name: /Brouillon|Programmé|Publié/ })).toBeNull();
-      expect(within(noteEl).queryByText("LI")).toBeNull();
+      expect(within(noteEl).queryByRole("img", { name: "LinkedIn Romain" })).toBeNull();
       expect(noteEl.querySelector(".rounded-full")).toBeNull();
       expect(noteEl.style.backgroundColor).not.toBe("");
     });
@@ -378,7 +342,7 @@ describe("Calendrier des contenus sociaux", () => {
       expect(screen.queryByText("Post du soir")).toBeNull();
       expect(screen.getByTestId("social-note-n1")).toBeInTheDocument();
       expect(screen.getByTestId("social-note-n2")).toBeInTheDocument();
-      expect(screen.getByText("Non planifiés · 0")).toBeInTheDocument();
+      expect(screen.queryByText(/Non planifiés/)).toBeNull();
     });
 
     it("ouvre le formulaire d'ajout depuis un jour, et d'édition au clic sur une note", () => {

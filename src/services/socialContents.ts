@@ -42,6 +42,8 @@ export interface SocialPost {
   /** Lien Canva : le fichier sera importé par le traitement Claude. */
   canva_url?: string | null;
   canva_design_id?: string | null;
+  /** Visuel de couverture (image 1), lu pour les vignettes. */
+  cover?: { file_url: string | null; mime_type: string | null } | null;
 }
 
 export interface SocialTheme {
@@ -451,7 +453,7 @@ const GROUP_SELECT = "id, format, sync, theme_id, created_by, created_at, update
   + "internal_notes, check_text_ready, check_visual_ready, check_links_checked, check_proofread, validated_at, validated_by, origin, "
   + "theme_links:social_content_group_themes(theme_id), "
   + "sources:social_content_sources(id, position, url, label, content_card_id, content_card:content_cards(id, title)), "
-  + "posts:social_posts(id, group_id, channel_id, text, scheduled_at, publication_status, media_id, canva_url, canva_design_id)";
+  + "posts:social_posts(id, group_id, channel_id, text, scheduled_at, publication_status, media_id, canva_url, canva_design_id, cover:media(file_url, mime_type))";
 
 export async function listChannels(): Promise<SocialChannel[]> {
   const { data, error } = await db
@@ -949,4 +951,46 @@ export async function setPostMedia(postId: string, mediaIds: string[]): Promise<
   const { data, error } = await db.rpc("set_social_post_media", { p_post_id: postId, p_media_ids: mediaIds });
   if (error) throw error;
   return (data ?? []) as string[];
+}
+
+/** Titre sans préfixe réseau (« LinkedIn page : », « Instagram : »…), redondant avec les pastilles. */
+export function stripChannelPrefix(title: string): string {
+  const stripped = title.replace(/^\s*(linkedin|instagram|insta|facebook|fb)\b[^:\n]{0,30}:\s*/i, "");
+  return stripped.trim() || title.trim();
+}
+
+/** Une publication demande une action : alerte (dont visuel manquant) ou contenu à valider. */
+export function cardNeedsAction(card: Pick<CalendarCard, "alerts" | "group">): "alert" | "to_validate" | null {
+  if (card.alerts.length > 0) return "alert";
+  return preparationState(card.group) === "to_validate" ? "to_validate" : null;
+}
+
+/** Synthèse du mois affiché : publications, à traiter (alerte), dernière date prévue. */
+export function monthSummary(byDay: ReadonlyMap<string, Pick<CalendarCard, "alerts">[]>, monthPrefix: string) {
+  let count = 0; let alerts = 0; let lastDay: string | null = null;
+  for (const [day, cards] of byDay) {
+    if (!day.startsWith(monthPrefix) || cards.length === 0) continue;
+    count += cards.length;
+    alerts += cards.filter((c) => c.alerts.length > 0).length;
+    if (!lastDay || day > lastDay) lastDay = day;
+  }
+  return { count, alerts, lastDay };
+}
+
+/** Semaines consécutives sans publication ni note regroupées en un seul bloc replié. */
+export type WeekBlock = { kind: "week"; days: CalendarDay[] } | { kind: "empty"; from: string; to: string };
+export function collapseEmptyWeeks(
+  weeks: CalendarDay[][],
+  hasContent: (dayKey: string) => boolean,
+): WeekBlock[] {
+  const blocks: WeekBlock[] = [];
+  for (const week of weeks) {
+    const days = week.filter((d) => d.inMonth);
+    const scope = days.length > 0 ? days : week;
+    if (week.some((d) => hasContent(d.key))) { blocks.push({ kind: "week", days: week }); continue; }
+    const last = blocks[blocks.length - 1];
+    if (last?.kind === "empty") last.to = scope[scope.length - 1].key;
+    else blocks.push({ kind: "empty", from: scope[0].key, to: scope[scope.length - 1].key });
+  }
+  return blocks;
 }

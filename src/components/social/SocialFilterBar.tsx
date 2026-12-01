@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
   DISPLAY_STATUS_LABELS,
@@ -58,6 +61,17 @@ export default function SocialFilterBar({ themes, channels, filters, onChange }:
   const practical = filters.practical ?? new Set<SocialPracticalFilter>();
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="social-filter-bar">
+      <Family label="Réseau">
+        {channels.map((c) => (
+          <Chip
+            key={c.id}
+            pressed={filters.channelIds.has(c.id)}
+            onClick={() => onChange({ ...filters, channelIds: toggled(filters.channelIds, c.id) })}
+          >
+            {c.name}
+          </Chip>
+        ))}
+      </Family>
       {themes.length > 0 && (
         <Family label="Expertise">
           {themes.map((t) => (
@@ -72,17 +86,6 @@ export default function SocialFilterBar({ themes, channels, filters, onChange }:
           ))}
         </Family>
       )}
-      <Family label="Réseau">
-        {channels.map((c) => (
-          <Chip
-            key={c.id}
-            pressed={filters.channelIds.has(c.id)}
-            onClick={() => onChange({ ...filters, channelIds: toggled(filters.channelIds, c.id) })}
-          >
-            {c.name}
-          </Chip>
-        ))}
-      </Family>
       <Family label="Statut">
         {DISPLAY_STATUS_ORDER.map((s: SocialPublicationStatus) => (
           <Chip
@@ -95,6 +98,14 @@ export default function SocialFilterBar({ themes, channels, filters, onChange }:
           </Chip>
         ))}
       </Family>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm" className="h-7 gap-1 text-xs">
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Filtrer
+            {categories.size + practical.size > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{categories.size + practical.size}</span>}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 space-y-3">
       <Family label="Catégorie">
         {(Object.keys(EDITORIAL_CATEGORY_LABELS) as SocialEditorialCategory[]).map((c) => (
           <Chip
@@ -117,6 +128,8 @@ export default function SocialFilterBar({ themes, channels, filters, onChange }:
           </Chip>
         ))}
       </Family>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
