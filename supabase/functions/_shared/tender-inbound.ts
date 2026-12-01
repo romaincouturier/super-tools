@@ -18,7 +18,7 @@
  */
 
 import { parseEmailAddress } from "./email-address.ts";
-import { dedupKey, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { awsCourierRef, dedupKey, isAwsCourier, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
 import { ingestTenderEmailNotices, parseTenderEmailNotices } from "./tender-email-notices.ts";
 
 export interface InboundAddresses {
@@ -109,6 +109,13 @@ export async function routeTenderEmail(
     return { routed: false, source: null, created: false, reason: null };
   }
 
+  // Un courrier AWS concerne un avis déjà connu : jamais une ligne à décider.
+  if (isAwsCourier(email.subject)) {
+    const cardId = await attachAwsCourier(supabase, email);
+    return { routed: true, source, created: false,
+      reason: cardId ? `courrier AWS ajouté à la carte ${cardId}` : "courrier AWS ignoré" };
+  }
+
   // Les exclusions portent sur chaque avis, jamais sur tout le digest.
   if (parseTenderEmailNotices(email.body).length >= 2) {
     const ingest = await ingestTenderEmailNotices(supabase, { ...email, body: email.body ?? "", source });
@@ -172,4 +179,33 @@ export async function routeTenderEmail(
   }
 
   return { routed: true, source, created: true, reason: null };
+}
+
+/**
+ * Ajoute un courrier AWS en commentaire sur la carte CRM de l'AO cité, si un
+ * avis rattaché à une carte porte cette référence. Idempotent par message.
+ */
+async function attachAwsCourier(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  email: { messageId: string; subject: string | null; body: string | null },
+): Promise<string | null> {
+  const ref = awsCourierRef(email.subject);
+  if (!ref) return null;
+  const { data } = await supabase
+    .from("tender_opportunities")
+    .select("crm_card_id, source_ref, objet, url_avis, raw")
+    .not("crm_card_id", "is", null)
+    .limit(500);
+  const hit = ((data ?? []) as Array<Record<string, unknown>>).find((t) =>
+    !isAwsCourier(t.objet as string) &&
+    [t.source_ref, t.objet, t.url_avis, JSON.stringify(t.raw ?? "")].some((v) => typeof v === "string" && v.includes(ref))
+  );
+  if (!hit) return null;
+  const content = `${email.subject ?? "Courrier AWS"}\n\n${(email.body ?? "").trim().slice(0, 4000)}`;
+  const { error } = await supabase.from("crm_comments").upsert(
+    { card_id: hit.crm_card_id, author_email: "aws@inbound.supertilt.fr", content, import_key: `aws-courier:${email.messageId}` },
+    { onConflict: "import_key", ignoreDuplicates: true },
+  );
+  return error ? null : hit.crm_card_id as string;
 }

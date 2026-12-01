@@ -136,7 +136,7 @@ describe("listPendingTenders", () => {
   it("filtre comme l'écran CRM et plafonne à 100", async () => {
     const { client } = makeSupabase({
       tender_opportunities: (ops) =>
-        ops.some((o) => o.method === "eq")
+        ops.some((o) => o.method === "in" && o.args[0] === "nature")
           ? { data: [], error: null }
           : { data: [TENDER], error: null, count: 1 },
       crm_cards: () => ({ data: [], error: null }),
@@ -151,7 +151,7 @@ describe("listPendingTenders", () => {
   it("signale la troncature quand le total dépasse la page", async () => {
     const { client } = makeSupabase({
       tender_opportunities: (ops) =>
-        ops.some((o) => o.method === "eq")
+        ops.some((o) => o.method === "in" && o.args[0] === "nature")
           ? { data: [], error: null }
           : { data: [TENDER], error: null, count: 42 },
       crm_cards: () => ({ data: [], error: null }),
@@ -164,7 +164,7 @@ describe("listPendingTenders", () => {
   it("attache l'historique CRM et le titulaire sortant du même acheteur", async () => {
     const { client } = makeSupabase({
       tender_opportunities: (ops) =>
-        ops.some((o) => o.method === "eq")
+        ops.some((o) => o.method === "in" && o.args[0] === "nature")
           ? {
             data: [{
               id: "a1",

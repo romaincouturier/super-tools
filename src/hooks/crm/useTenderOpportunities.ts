@@ -8,6 +8,7 @@
  *
  * Voir docs/marches-publics.md.
  */
+import { AWARD_NATURES, AWARD_NATURES_FILTER } from "../../../supabase/functions/_shared/tender-natures";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCrmMutation } from "./useCrmMutation";
@@ -61,7 +62,7 @@ export const useTenderOpportunities = (status: "open" | "decided" = "open") => {
         // Un avis d'attribution ne se décide pas : il est ingéré pour dire qui
         // est le titulaire sortant. Le laisser dans la file de décision ajoute
         // un tiers de lignes sur lesquelles il n'y a rien à faire.
-        .neq("nature", "ATTRIBUTION");
+        .not("nature", "in", AWARD_NATURES_FILTER);
 
       query = status === "open"
         ? query
@@ -108,7 +109,7 @@ export const useTenderOpportunities = (status: "open" | "decided" = "open") => {
           supabase
             .from("tender_opportunities")
             .select("id, objet, acheteur, decision, dateparution, url_avis")
-            .eq("nature", "ATTRIBUTION")
+            .in("nature", [...AWARD_NATURES])
             .in("acheteur", buyers)
             .order("dateparution", { ascending: false })
             .limit(100),

@@ -14,6 +14,8 @@
 // deno-lint-ignore no-explicit-any
 type Supabase = any;
 
+import { AWARD_NATURES, AWARD_NATURES_FILTER } from "./tender-natures.ts";
+
 /** Liste fermée, identique à `src/types/tenders.ts`. */
 export const TENDER_NO_GO_REASONS = [
   "hors_domaine",
@@ -175,7 +177,7 @@ export async function listPendingTenders(
     .from("tender_opportunities")
     .select("*", { count: "exact" })
     .is("duplicate_of", null)
-    .neq("nature", "ATTRIBUTION")
+    .not("nature", "in", AWARD_NATURES_FILTER)
     .in("status", OPEN_STATUSES)
     .or(`datelimitereponse.is.null,datelimitereponse.gte.${new Date().toISOString()}`)
     // Les avis sans date limite passent EN PREMIER : une échéance inconnue
@@ -203,7 +205,7 @@ export async function listPendingTenders(
       supabase
         .from("tender_opportunities")
         .select("id, objet, acheteur, decision, dateparution, url_avis")
-        .eq("nature", "ATTRIBUTION")
+        .in("nature", [...AWARD_NATURES])
         .in("acheteur", buyers)
         .order("dateparution", { ascending: false })
         .limit(100),

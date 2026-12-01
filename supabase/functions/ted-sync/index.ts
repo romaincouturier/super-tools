@@ -16,6 +16,8 @@ import {
 } from "../_shared/ted.ts";
 import {
   dedupKey,
+  FOREIGN_NO_GO_DETAIL,
+  foreignTenderKept,
   loadTenderFilterConfig,
   matchTender,
   parseSettingList,
@@ -232,12 +234,18 @@ serve(async (req) => {
         continue;
       }
 
+      // Avis étranger retenu sur un mot-clé hors objet : écarté d'office.
+      const foreignNoGo = !foreignTenderKept(
+        { country: tender.code_departement[0], objet: tender.objet, cpvCodes: tender.cpv_codes },
+        config,
+      );
+
       // Même fonction SQL que le BOAMP : un upsert PostgREST réécrirait
       // `status` et ferait revenir chaque matin les avis déjà écartés.
-      const { error } = await supabase.rpc("upsert_tender_opportunity", {
+      const { data: upsertedId, error } = await supabase.rpc("upsert_tender_opportunity", {
         p_source: tender.source,
         p_source_ref: tender.source_ref,
-        p_initial_status: "to_review",
+        p_initial_status: foreignNoGo ? "no_go" : "to_review",
         p_payload: {
           url_avis: tender.url_avis,
           objet: tender.objet,
@@ -261,6 +269,12 @@ serve(async (req) => {
         failed++;
         parseErrors.push(`${tender.source_ref} : ${error.message}`);
         continue;
+      }
+      if (foreignNoGo && upsertedId) {
+        // Seulement une ligne créée à l'instant : une décision humaine n'est jamais écrasée.
+        await supabase.from("tender_opportunities")
+          .update({ no_go_reason: "geographie", no_go_detail: FOREIGN_NO_GO_DETAIL })
+          .eq("id", upsertedId).eq("status", "no_go").is("no_go_reason", null);
       }
       if (tender.parse_error) parseErrors.push(`${tender.source_ref} : ${tender.parse_error}`);
       kept++;

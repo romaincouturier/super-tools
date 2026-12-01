@@ -123,3 +123,34 @@ export function daysUntil(deadline: string | null | undefined, now = new Date())
   if (Number.isNaN(d.getTime())) return null;
   return Math.ceil((d.getTime() - now.getTime()) / 86_400_000);
 }
+
+// ── Courriers AWS ─────────────────────────────────────────────
+
+/** « Courrier AWS N°xx - Avis : <réf> - … » : un courrier sur un avis, pas un avis. */
+export function isAwsCourier(subject: string | null | undefined): boolean {
+  return /^\s*courrier aws\b/i.test(subject ?? "");
+}
+
+/** Référence d'avis citée par un courrier AWS, ou null. */
+export function awsCourierRef(subject: string | null | undefined): string | null {
+  const m = /avis\s*:\s*([^\s]+)\s*(?:-|$)/i.exec(subject ?? "");
+  return m ? m[1].trim() : null;
+}
+
+// ── Avis TED étrangers ────────────────────────────────────────
+
+export const FOREIGN_NO_GO_DETAIL = "Filtré automatiquement : avis étranger, mot-clé hors objet";
+
+/**
+ * Un avis hors France n'est gardé que si un mot-clé est dans son objet ou si
+ * un de ses CPV fait partie des CPV suivis (`tender_cpv_codes`).
+ */
+export function foreignTenderKept(
+  input: { country: string | null | undefined; objet?: string | null; cpvCodes?: string[] },
+  config: { cpvCodes: string[]; keywords: string[] },
+): boolean {
+  if (!input.country || input.country.toUpperCase() === "FRA") return true;
+  if ((input.cpvCodes ?? []).some((c) => config.cpvCodes.includes(c))) return true;
+  const objet = normalizeText(input.objet);
+  return config.keywords.some((w) => w && objet.includes(normalizeText(w)));
+}

@@ -10,7 +10,7 @@
  * peut les filtrer comme ceux du BOAMP.
  */
 
-import { dedupKey, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { dedupKey, isAwsCourier, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
 
 export interface ParsedNotice {
   reference: string | null;
@@ -133,6 +133,8 @@ export async function ingestTenderEmailNotices(
   },
 ): Promise<IngestResult> {
   const result: IngestResult = { notices: 0, created: 0, skipped: 0, placeholderRemoved: false };
+  // Un courrier AWS n'est pas un avis : rien à créer ni à compléter.
+  if (isAwsCourier(email.subject)) return result;
 
   const { data: existing } = await supabase
     .from("tender_opportunities")
