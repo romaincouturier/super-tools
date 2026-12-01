@@ -95,7 +95,10 @@ export function useSaveSocialGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: saveGroupWithPosts,
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEY });
+      qc.invalidateQueries({ queryKey: ["social-post-media"] });
+    },
   });
 }
 
