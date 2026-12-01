@@ -36,6 +36,8 @@ export function useEntityTranscripts(entity: TranscriptEntity, entityId: string 
       if (error) throw error;
       return (data || []) as EntityTranscriptLink[];
     },
+    refetchInterval: (query) =>
+      query.state.data?.some((l) => l.transcript?.status === "processing") ? 10_000 : false,
   });
 }
 
