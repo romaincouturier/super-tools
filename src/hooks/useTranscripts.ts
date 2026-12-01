@@ -107,6 +107,8 @@ export function useTranscriptsPage({
       if (error) throw error;
       return { rows: (data ?? []) as TranscriptListItem[], total: count ?? 0 };
     },
+    refetchInterval: (query) =>
+      query.state.data?.rows.some((r) => r.status === "processing") ? 10_000 : false,
   });
 }
 
@@ -130,6 +132,7 @@ export function useTranscriptCounts(source?: TranscriptSource | "") {
       ]);
       return { total, ready, processing, trashed };
     },
+    refetchInterval: (query) => ((query.state.data?.processing ?? 0) > 0 ? 10_000 : false),
   });
 }
 
@@ -173,6 +176,8 @@ export function useTranscripts({ search, source, status, trashed }: UseTranscrip
       rows.sort((a, b) => meetingDate(b) - meetingDate(a));
       return rows;
     },
+    refetchInterval: (query) =>
+      query.state.data?.some((r) => r.status === "processing") ? 10_000 : false,
   });
 }
 
@@ -189,6 +194,7 @@ export function useTranscript(id: string | null) {
       if (error) throw error;
       return data as Transcript;
     },
+    refetchInterval: (query) => (query.state.data?.status === "processing" ? 10_000 : false),
   });
 }
 
