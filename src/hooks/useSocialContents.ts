@@ -146,7 +146,10 @@ export function useUpdatePublishedSocialPost() {
   return useMutation({
     mutationFn: ({ postId, text, mediaId }: { postId: string; text: string; mediaId: string | null }) =>
       updatePublishedPost(postId, text, mediaId),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: KEY });
+      qc.invalidateQueries({ queryKey: ["social-post-media"] });
+    },
   });
 }
 
