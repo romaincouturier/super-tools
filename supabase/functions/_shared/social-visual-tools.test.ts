@@ -56,7 +56,16 @@ function fakeDb() {
       if (op.kind === "update") {
         const patch = op.patch;
         const hit = rows();
-        hit.forEach((r) => Object.assign(r, patch));
+        hit.forEach((r) => {
+          const oldUrl = r.canva_url;
+          Object.assign(r, patch);
+          // Trigger actif : un changement de lien court efface même un ID inclus dans l'UPDATE.
+          if (table === "social_posts" && "canva_url" in patch && r.canva_url !== oldUrl) {
+            r.canva_design_id = typeof r.canva_url === "string"
+              ? r.canva_url.match(/\/design\/(D[A-Za-z0-9_-]+)/)?.[1] ?? null
+              : null;
+          }
+        });
         return hit;
       }
       return rows();
@@ -89,7 +98,8 @@ function fakeDb() {
     if (name !== "set_social_post_media") throw new Error(name);
     tables.social_post_media = tables.social_post_media.filter((r) => r.post_id !== args.p_post_id);
     args.p_media_ids.forEach((m, i) => tables.social_post_media.push({ id: `l${++seq}`, post_id: args.p_post_id, media_id: m, position: i + 1 }));
-    const post = tables.social_posts.find((r) => r.id === args.p_post_id)!;
+    const post = tables.social_posts.find((r) => r.id === args.p_post_id);
+    if (!post) throw new Error("Déclinaison introuvable");
     post.media_id = args.p_media_ids[0] ?? null;
     return { data: args.p_media_ids, error: null };
   };
@@ -145,6 +155,41 @@ describe("needsCanvaImport", () => {
   it("lien changé", () => expect(needsCanvaImport({ ...base, media_id: "m", media_source_ref: "canva:DAH0" })).toBe("link_changed"));
   it("fichier Médiathèque sans origine Canva : rien", () => expect(needsCanvaImport({ ...base, media_id: "m" })).toBeNull());
   it("sans lien : rien", () => expect(needsCanvaImport({ ...base, canva_url: null })).toBeNull());
+});
+
+describe("attachSocialVisual : conservation de l'ID après canva_url", () => {
+  it.each(["source_url", "source_urls"] as const)("%s conserve l'ID fourni sur un lien court nouveau", async (kind) => {
+    const { db, tables } = fakeDb();
+    const source = kind === "source_url" ? { source_url: URL_OK } : { source_urls: [URL_OK, URL_OK] };
+    await attachSocialVisual(db, { post_id: POST, ...source, canva_design_id: "DAHcZwXFVSk", canva_url: "https://www.canva.com/d/short-link" }, null, () => {}, fetchPng(1));
+    expect(tables.social_posts[0].canva_design_id).toBe("DAHcZwXFVSk");
+    expect(needsCanvaImport({ ...tables.social_posts[0], media_source_ref: tables.media[0].source_ref } as Parameters<typeof needsCanvaImport>[0])).toBeNull();
+  });
+
+  it.each(["source_url", "source_urls"] as const)("%s conserve aussi l'ID déjà présent lors du changement de lien", async (kind) => {
+    const { db, tables } = fakeDb();
+    tables.social_posts[0].canva_design_id = "DAHcZwXFVSk";
+    tables.social_posts[0].canva_url = "https://www.canva.com/d/old-link";
+    const source = kind === "source_url" ? { source_url: URL_OK } : { source_urls: [URL_OK] };
+    await attachSocialVisual(db, { post_id: POST, ...source, canva_design_id: "DAHcZwXFVSk", canva_url: "https://www.canva.com/d/new-link" }, null, () => {}, fetchPng(1));
+    expect(tables.social_posts[0].canva_design_id).toBe("DAHcZwXFVSk");
+  });
+
+  it("remplace un ancien ID par l'ID explicitement fourni", async () => {
+    const { db, tables } = fakeDb();
+    tables.social_posts[0].canva_design_id = "DAHold";
+    tables.social_posts[0].canva_url = "https://www.canva.com/d/unchanged";
+    await attachSocialVisual(db, { post_id: POST, source_urls: [URL_OK], canva_design_id: "DAHnew", canva_url: "https://www.canva.com/d/unchanged" }, null, () => {}, fetchPng(1));
+    expect(tables.social_posts[0].canva_design_id).toBe("DAHnew");
+  });
+
+  it("sans ID explicite, un nouveau lien court ne conserve pas l'ancien ID", async () => {
+    const { db, tables } = fakeDb();
+    tables.social_posts[0].canva_design_id = "DAHold";
+    tables.social_posts[0].canva_url = "https://www.canva.com/d/old";
+    await attachSocialVisual(db, { post_id: POST, source_urls: [URL_OK], canva_url: "https://www.canva.com/d/new" }, null, () => {}, fetchPng(1));
+    expect(tables.social_posts[0].canva_design_id).toBeNull();
+  });
 });
 
 describe("attachSocialVisual : carrousel (source_urls)", () => {

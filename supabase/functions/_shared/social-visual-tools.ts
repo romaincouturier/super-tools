@@ -178,6 +178,19 @@ function canvaUrlInput(raw: string | undefined): string | null {
   return parsed.url;
 }
 
+async function updateVisualPost(supabase: Db, postId: string, patch: Record<string, string>, designId: string | null): Promise<void> {
+  // Le trigger du lien court efface l'ID, même inclus dans la même écriture.
+  // L'ID explicitement fourni est donc toujours écrit après canva_url.
+  const patches = [patch, ...(designId ? [{ canva_design_id: designId }] : [])];
+  for (const fields of patches) {
+    if (!Object.keys(fields).length) continue;
+    const { data, error } = await supabase.from("social_posts").update(fields)
+      .eq("id", postId).neq("publication_status", "published").select("id");
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error("Déclinaison publiée entre-temps : visuels non rattachés");
+  }
+}
+
 export interface AttachSocialVisualInput {
   post_id: string;
   source_url?: string;
@@ -228,7 +241,6 @@ export async function attachSocialVisual(
   for (const u of urls) files.push(await download(u, fetchFn));
 
   const patch: Record<string, string> = {};
-  if (designId && !post.canva_design_id) patch.canva_design_id = designId;
   if (canvaUrl) patch.canva_url = canvaUrl;
 
   if (many == null) {
@@ -239,11 +251,7 @@ export async function attachSocialVisual(
     const stored = await storeVisual(supabase, postId, files[0], decision, sourceRef, name, userId);
     // Même chemin que l'enregistrement d'un contenu non publié : UPDATE de media_id,
     // les triggers recopient sur les déclinaisons synchronisées et placent l'image en n°1.
-    const { data: updated, error: updErr } = await supabase
-      .from("social_posts").update({ media_id: stored.media.id, ...patch })
-      .eq("id", postId).neq("publication_status", "published").select("id");
-    if (updErr) throw new Error(updErr.message);
-    if (!updated?.length) throw new Error("Déclinaison publiée entre-temps : visuel non rattaché");
+    await updateVisualPost(supabase, postId, { media_id: stored.media.id, ...patch }, designId);
     await audit(`attach_social_visual sur social_post ${postId}: media ${stored.media.id} (${stored.mime}, ${stored.size} octets, réutilisé=${stored.reused}, remplacé=${stored.replaced}${sourceRef ? `, ${sourceRef}` : ""})`);
     return JSON.stringify({
       media_id: stored.media.id,
@@ -279,12 +287,7 @@ export async function attachSocialVisual(
     stored.push(s);
   }
 
-  if (Object.keys(patch).length) {
-    const { data: updated, error: updErr } = await supabase
-      .from("social_posts").update(patch).eq("id", postId).neq("publication_status", "published").select("id");
-    if (updErr) throw new Error(updErr.message);
-    if (!updated?.length) throw new Error("Déclinaison publiée entre-temps : visuels non rattachés");
-  }
+  await updateVisualPost(supabase, postId, patch, designId);
   const ids = stored.map((s) => s.media.id);
   const { error: rpcErr } = await supabase.rpc("set_social_post_media", { p_post_id: postId, p_media_ids: ids });
   if (rpcErr) throw new Error(rpcErr.message);

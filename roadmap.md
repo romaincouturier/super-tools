@@ -1,5 +1,11 @@
 # Roadmap
 
+## ST-2026-0275 : conservation de l’identifiant Canva (2026-12-01)
+- [x] Cause confirmée : le trigger efface l’ID fourni avec un lien court modifié ; l’outil n’écrivait pas l’ID déjà présent. Écriture explicite systématique après canva_url, imports simples/carrousels : cinq régressions reproduites puis corrigées, 39 tests et 103 contrôles OK, compilation automatique OK.
+- [x] Six identifiants absents restaurés depuis les références cohérentes de toutes les images, six traces activity_logs ; sept posts relus sans motif link_changed. Empreintes des autres champs des posts, des médias et de leurs associations inchangées. Aucun fichier, donnée existante, trigger, droit, email ou cron supprimé/modifié.
+- [x] mcp-server 1.20.1 déployé seul ; manifeste SDK parallèle inchangé (25 outils) extrait, aucun service activé. Impact sécurité : authentification, RLS et refus des variantes publiées conservés.
+- [ ] Appel MCP hébergé authentifié : tentative list_social_posts_to_import refusée 401 unauthorized, aucun jeton de session MCP disponible ; contrôle de la liste effectué sur les données hébergées et les tests, pas depuis le client externe. Aucun import de visuel supplémentaire lancé.
+
 ## Contrat DIST-2026-003 : tâche et copie signée (2026-11-30)
 - [x] Contrôle de la tâche « fiche produit » : absente malgré la finalisation ; recréation datée du 30/11 pour Emmanuelle avec trace, sans email.
 - [x] Journal des emails : une copie signée acceptée à 14:09:09 UTC, trois destinataires directs, aucune copie cachée générale ; salutation historique « Bonjour Stauder Céline » conservée, aucun renvoi.
