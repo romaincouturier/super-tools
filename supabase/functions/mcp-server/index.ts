@@ -2710,7 +2710,7 @@ async function callTool(
     }
     case "create_project_action": {
       try {
-        return textResult(await createProjectAction(supabase, args as Record<string, unknown>, log));
+        return textResult(await createProjectAction(supabase, args as Record<string, unknown>, log, await getAllowedUserId(supabase)));
       } catch (e) {
         return textResult(`Action creation error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
@@ -3197,7 +3197,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.20.1" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.20.2" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }

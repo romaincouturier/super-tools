@@ -84,7 +84,9 @@ export async function createProjectAction(
   supabase: Supabase,
   input: Record<string, unknown>,
   audit: AuditFn,
+  userId: string | null,
 ): Promise<string> {
+  if (!userId) throw new Error("Utilisateur MCP introuvable : impossible de renseigner le propriétaire de l'action");
   const board = checkBoard(input.board);
   const title = String(input.title ?? "").trim();
   if (!title) throw new Error("title ne peut pas être vide");
@@ -113,6 +115,7 @@ export async function createProjectAction(
       deadline: input.deadline ?? null,
       column_id: column.id,
       position,
+      user_id: userId,
     })
     .select(ACTION_COLUMNS)
     .single();

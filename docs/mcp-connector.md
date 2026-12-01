@@ -381,4 +381,6 @@ ORDER BY created_at DESC;
 - Lien Canva côté écran : champ « Lien Canva » par déclinaison (https sur canva.com, chemin /design/ ou /d/), contrôlé aussi par le trigger `social_posts_canva_link` qui extrait `canva_design_id` de /design/<ID>/ ; propagé aux déclinaisons synchronisées comme le visuel. États : « Visuel manquant » (ni lien ni fichier, alerte), « Visuel à importer » (lien sans fichier, badge neutre), visuel présent.
 - `query_database` peut lire `social_posts`, `social_content_groups`, `social_channels` ; `media.source_ref` est documenté.
 - Série d'images (`social_post_media`, position 1..n) : `social_posts.media_id` reste la couverture = image 1. Changer la couverture par un autre chemin remplace l'image 1 (ou remonte l'image si elle est déjà dans la série) ; la retirer vide la série (trigger `social_posts_sync_media_list`). Écran : aperçu ordonné, ajout, retrait et réordonnancement par déclinaison enregistrée.
-- Version du serveur : 1.20.0.
+- Version du serveur : 1.20.2.
+  - 1.20.2 : `create_project_action` renseigne `user_id` (propriétaire de l'action) avec l'utilisateur autorisé du MCP, comme l'écran le fait avec l'utilisateur connecté ; corrige l'erreur « null value in column "user_id" ». `assigned_to` reste résolu vers le nom canonique d'un utilisateur existant.
+  - 1.20.1 : `attach_social_visual` conserve `canva_design_id` écrit avec `canva_url`.
