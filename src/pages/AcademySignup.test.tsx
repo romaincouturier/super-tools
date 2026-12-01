@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import AcademySignup from "./AcademySignup";
-import { AcademyAccountExistsError } from "@/services/academyAccount";
+import { AcademyAccountExistsError, AcademyAccountValidationError } from "@/services/academyAccount";
 
 const h = vi.hoisted(() => ({ create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn() }));
 vi.mock("@/hooks/useAcademyAccount", () => ({ useAcademyAccount: () => ({ mutateAsync: h.create, isPending: false }) }));
@@ -30,6 +30,23 @@ describe("Orientation Academy après inscription", () => {
     h.signIn.mockResolvedValue(undefined);
     h.refresh.mockResolvedValue(undefined);
     h.existing.mockResolvedValue(true);
+  });
+
+  it.each(["weak_password", "invalid_email"] as const)("un refus %s conserve la saisie et autorise une nouvelle tentative sans connexion ni toast", async (code) => {
+    h.create.mockRejectedValueOnce(new AcademyAccountValidationError(code));
+    start();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Créer mon compte" })).toBeEnabled());
+    expect(screen.queryByTestId("destination")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Prénom")).toHaveValue("Marie");
+    expect(screen.getByLabelText("Nom")).toHaveValue("Leurent");
+    expect(screen.getByLabelText("Adresse email")).toHaveValue("marie.leurent@orange.fr");
+    expect(screen.getByLabelText("Mot de passe")).toHaveValue("TestPassword123!");
+    expect(h.signIn).not.toHaveBeenCalled();
+    expect(h.toast).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(code === "weak_password" ? "Mot de passe" : "Adresse email"), { target: { value: code === "weak_password" ? "AnotherTest123!" : "other@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Créer mon compte" }));
+    expect(await screen.findByTestId("destination")).toHaveTextContent("/espace-apprenant");
+    expect(h.create).toHaveBeenCalledTimes(2);
   });
 
   it("une inscription existante ouvre l'espace sans ajout d'une formation gratuite", async () => {

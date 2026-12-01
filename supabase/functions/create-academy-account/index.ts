@@ -13,6 +13,22 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function validationError(error: unknown): Response | null {
+  const authError = error as { name?: string; code?: string; message?: string } | null;
+  const message = authError?.message?.toLowerCase() ?? "";
+  const code = authError?.code ?? "";
+  if (authError?.name === "AuthWeakPasswordError" || code === "weak_password" || message.includes("password") && /weak|easy to guess|at least|too short|too long|invalid|characters|length/.test(message)) {
+    return createErrorResponse("weak_password", 400);
+  }
+  if (["email_exists", "user_already_exists"].includes(code) || /already|registered|exists/.test(message)) {
+    return createErrorResponse("already_exists", 409);
+  }
+  if (code === "email_address_invalid" || message.includes("email") && /invalid|validate/.test(message)) {
+    return createErrorResponse("invalid_email", 400);
+  }
+  return null;
+}
+
 serve(async (req) => {
   const preflight = handleCorsPreflightIfNeeded(req);
   if (preflight) return preflight;
@@ -32,9 +48,9 @@ serve(async (req) => {
     const firstName = body.firstName?.trim() ?? "";
     const lastName = body.lastName?.trim() ?? "";
 
-    if (!isValidEmail(email) || password.length < 8 || !firstName || !lastName) {
-      return createErrorResponse("Veuillez renseigner tous les champs avec un mot de passe d'au moins 8 caractères.", 400);
-    }
+    if (!isValidEmail(email)) return createErrorResponse("invalid_email", 400);
+    if (password.length < 8) return createErrorResponse("weak_password", 400);
+    if (!firstName || !lastName) return createErrorResponse("Veuillez renseigner votre prénom et votre nom.", 400);
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -54,10 +70,8 @@ serve(async (req) => {
     });
 
     if (createError) {
-      const message = createError.message.toLowerCase();
-      if (message.includes("already") || message.includes("registered") || message.includes("exists")) {
-        return createErrorResponse("already_exists", 409);
-      }
+      const expected = validationError(createError);
+      if (expected) return expected;
       return createErrorResponse(createError.message, 500, { cause: createError, fn: "create-academy-account" });
     }
 
@@ -81,6 +95,8 @@ serve(async (req) => {
 
     return createJsonResponse({ success: true, email });
   } catch (error) {
+    const expected = validationError(error);
+    if (expected) return expected;
     return createErrorResponse(error instanceof Error ? error.message : "Erreur inconnue", 500, {
       cause: error,
       fn: "create-academy-account",

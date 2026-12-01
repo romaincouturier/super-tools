@@ -15,6 +15,19 @@ export class AcademyAccountExistsError extends Error {
   }
 }
 
+export class AcademyAccountValidationError extends Error {
+  constructor(public readonly code: "weak_password" | "invalid_email") {
+    super(code === "weak_password"
+      ? "Ce mot de passe est trop courant ou ne respecte pas les règles de sécurité. Choisissez-en un autre, par exemple une phrase de plusieurs mots avec une majuscule, un chiffre et un symbole."
+      : "Cette adresse email ne semble pas valide. Vérifiez-la et réessayez.");
+    this.name = "AcademyAccountValidationError";
+  }
+}
+
+export function isExpectedAcademyAccountError(error: unknown): boolean {
+  return error instanceof AcademyAccountExistsError || error instanceof AcademyAccountValidationError;
+}
+
 export async function createAcademyAccount(input: CreateAcademyAccountInput) {
   try {
     return await invokeEdge<{ success: boolean; email: string }>("create-academy-account", input);
@@ -22,6 +35,12 @@ export async function createAcademyAccount(input: CreateAcademyAccountInput) {
     const response = (error as { context?: Response } | null)?.context;
     if (response instanceof Response && response.status === 409) {
       throw new AcademyAccountExistsError();
+    }
+    if (response instanceof Response && response.status === 400) {
+      const body = await response.clone().json().catch(() => null) as { error?: string } | null;
+      if (body?.error === "weak_password" || body?.error === "invalid_email") {
+        throw new AcademyAccountValidationError(body.error);
+      }
     }
     throw error;
   }

@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/react";
 import { AppErrorFallback } from "@/components/AppErrorFallback";
 import { useSentryInit } from "@/hooks/useSentryInit";
 import { reportHandledError } from "@/lib/sentry";
+import { isExpectedAcademyAccountError } from "@/services/academyAccount";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -171,6 +172,7 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
       if (isTransientSchemaCacheError(error)) return;
+      if (isExpectedAcademyAccountError(error)) return;
       reportHandledError(error, { mutationKey: mutation.options.mutationKey });
     },
   }),

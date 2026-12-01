@@ -1,5 +1,11 @@
 # Roadmap
 
+## Création de compte Academy : erreurs de validation (2026-12-01)
+- [x] Réponses 400 mot de passe/email, doublons 409 et exclusion ciblée des seules erreurs Academy attendues de Sentry ; les vraies pannes restent signalées, protections inchangées.
+- [x] Messages français sous les champs, règles visibles et saisies conservées ; 27 tests et 103 contrôles OK, compilation automatique OK. Formulaire vérifié au navigateur avec refus 400 simulés, quatre champs conservés et bouton réactivé.
+- [x] create-academy-account seule déployée ; appels hébergés email invalide / mot de passe court vérifiés en 400 invalid_email / weak_password. Aucun compte réel, email, droit ou leçon modifié ; refus HIBP réel non provoqué, front à publier.
+- [ ] Autres formulaires relus : récupération/définition via useAuthActions, inscription SaaS, réinitialisation historique, changement obligatoire affichent encore des erreurs auth brutes ; correction hors périmètre soumise à accord de Romain.
+
 ## ST-2026-0275 : conservation de l’identifiant Canva (2026-12-01)
 - [x] Cause confirmée : le trigger efface l’ID fourni avec un lien court modifié ; l’outil n’écrivait pas l’ID déjà présent. Écriture explicite systématique après canva_url, imports simples/carrousels : cinq régressions reproduites puis corrigées, 39 tests et 103 contrôles OK, compilation automatique OK.
 - [x] Six identifiants absents restaurés depuis les références cohérentes de toutes les images, six traces activity_logs ; sept posts relus sans motif link_changed. Empreintes des autres champs des posts, des médias et de leurs associations inchangées. Aucun fichier, donnée existante, trigger, droit, email ou cron supprimé/modifié.

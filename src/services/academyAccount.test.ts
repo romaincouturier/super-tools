@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AcademyAccountExistsError, createAcademyAccount, hasExistingAcademyEnrollment } from "./academyAccount";
+import { AcademyAccountExistsError, AcademyAccountValidationError, isExpectedAcademyAccountError, createAcademyAccount, hasExistingAcademyEnrollment } from "./academyAccount";
 
 const h = vi.hoisted(() => ({ invoke: vi.fn(), getUser: vi.fn(), from: vi.fn(), limit: vi.fn(), eq: vi.fn(), statuses: vi.fn() }));
 vi.mock("@/lib/invokeEdge", () => ({ invokeEdge: h.invoke }));
@@ -19,6 +19,23 @@ describe("Compte Academy", () => {
     h.invoke.mockRejectedValue({ context: new Response('{"error":"already_exists"}', { status: 409 }) });
     await expect(createAcademyAccount({ email: "marie.leurent@orange.fr", password: "not-used", firstName: "Marie", lastName: "Leurent" })).rejects.toBeInstanceOf(AcademyAccountExistsError);
     expect(h.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["weak_password", "invalid_email"] as const)("traduit le refus 400 %s et le classe comme attendu", async (code) => {
+    h.invoke.mockRejectedValue({ context: new Response(JSON.stringify({ error: code }), { status: 400 }) });
+    const error = await createAcademyAccount({ email: "test@example.com", password: "not-used", firstName: "Test", lastName: "Test" }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(AcademyAccountValidationError);
+    expect(error.code).toBe(code);
+    expect(isExpectedAcademyAccountError(error)).toBe(true);
+  });
+
+  it("ne masque pas une panne ni une validation inconnue", async () => {
+    const error = { context: new Response('{"error":"unavailable"}', { status: 500 }) };
+    h.invoke.mockRejectedValue(error);
+    await expect(createAcademyAccount({ email: "test@example.com", password: "not-used", firstName: "Test", lastName: "Test" })).rejects.toBe(error);
+    expect(isExpectedAcademyAccountError(error)).toBe(false);
+    expect(isExpectedAcademyAccountError(new Error("Database unavailable"))).toBe(false);
+    expect(isExpectedAcademyAccountError(new AcademyAccountExistsError())).toBe(true);
   });
 
   it("l'inscription active est cherchée uniquement pour l'identité authentifiée", async () => {
