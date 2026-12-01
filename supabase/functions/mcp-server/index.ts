@@ -1154,7 +1154,7 @@ const MCP_TOOLS = [
   {
     name: "list_unassigned_transcripts",
     description:
-      "List ready transcripts not yet assigned to any opportunity, mission, event or e-learning lesson, most recent first: id, title, date, source, summary excerpt. Use it to find which call belongs where, then assign_transcript.",
+      "List ready transcripts not yet assigned to any opportunity, mission, event, Réseau contact, training or e-learning lesson, most recent first: id, title, date, source, summary excerpt. Use it to find which call belongs where, then assign_transcript.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1168,13 +1168,13 @@ const MCP_TOOLS = [
   {
     name: "assign_transcript",
     description:
-      "Assign a transcript to a CRM opportunity (link), to an event (link), to a mission (creates a mission page from the transcript, like the app does) or to a Réseau contact (network_contact: link + 'meeting' interaction with the summary and transcript link, updates last_contact_date to the meeting date). If the transcript is already assigned elsewhere, nothing is done and current assignments are returned: confirm with the user, then retry with allow_multiple=true.",
+      "Assign a transcript to a CRM opportunity (link), to an event (link), to a mission (creates a mission page from the transcript, like the app does) or to a Réseau contact (network_contact: link + 'meeting' interaction with the summary and transcript link, updates last_contact_date to the meeting date) or to a training (training: link in training_transcripts, logged in activity_logs). If the transcript is already assigned elsewhere, nothing is done and current assignments are returned: confirm with the user, then retry with allow_multiple=true.",
     inputSchema: {
       type: "object",
       properties: {
         transcript_id: { type: "string" },
-        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact"] },
-        target_id: { type: "string", description: "crm_cards id, missions id, events id or network_contacts id" },
+        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact", "training"] },
+        target_id: { type: "string", description: "crm_cards id, missions id, events id, network_contacts id or trainings id" },
         allow_multiple: { type: "boolean", description: "Keep existing assignments and add this one. Default false." },
       },
       required: ["transcript_id", "target_type", "target_id"],
@@ -3193,7 +3193,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.18.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.19.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }

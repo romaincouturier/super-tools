@@ -10,11 +10,12 @@
  */
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { linkTranscriptToNetworkContact } from "./network-tools.ts";
+import { linkTranscriptToTraining } from "./training-transcripts.ts";
 
 type Supabase = SupabaseClient;
 type Assignment = { transcript_id: string; kind: string; entity_id: string; label: string };
 
-export const TRANSCRIPT_TARGETS = ["opportunity", "mission", "event", "network_contact"] as const;
+export const TRANSCRIPT_TARGETS = ["opportunity", "mission", "event", "network_contact", "training"] as const;
 export type TranscriptTarget = typeof TRANSCRIPT_TARGETS[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -156,6 +157,11 @@ export async function assignTranscript(
     return { status: "assigned", transcript: title, network_contact: res.contact, interaction_id: res.interaction_id, meeting_date: res.meeting_date, previous_assignments: elsewhere };
   }
 
+  if (target === "training") {
+    const res = await linkTranscriptToTraining(supabase, ctx.ownerId ?? null, targetId, transcriptId);
+    return { status: "assigned", transcript: title, training: res.training, link_id: res.link_id, previous_assignments: elsewhere };
+  }
+
   if (target === "event") {
     const { data: ev, error: eErr } = await supabase.from("events").select("id, title, event_date").eq("id", targetId).maybeSingle();
     if (eErr) throw new Error(eErr.message);
@@ -202,6 +208,7 @@ export async function unassignTranscript(
   const transcriptId = requireUuid(args.transcript_id, "transcript_id");
   const target = requireTarget(args.target_type);
   const targetId = requireUuid(args.target_id, "target_id");
+  if (target === "training") throw new Error("Unassigning a training is not supported");
   const res = target === "opportunity"
     ? await supabase.from("crm_card_transcripts").delete().eq("card_id", targetId).eq("transcript_id", transcriptId).select("id")
     : target === "network_contact"
