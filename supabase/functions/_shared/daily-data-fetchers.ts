@@ -1541,20 +1541,9 @@ export async function fetchLmsCommunityPending(supabase: SupabaseClient): Promis
   const allPosts = (posts ?? []) as any[];
   if (allPosts.length === 0) return [];
 
-  const postIds = allPosts.map((p) => p.id);
-  const staffReplied = new Set<string>();
-  const { data: staffComments } = await supabase
-    .from("practice_post_comments")
-    .select("post_id")
-    .in("post_id", postIds)
-    .eq("is_staff_reply", true);
-  for (const c of (staffComments ?? []) as any[]) {
-    if (c.post_id) staffReplied.add(c.post_id);
-  }
-
   const pendingByCourse = new Map<string, number>();
   for (const p of allPosts) {
-    if (!p.is_staff_treated && !staffReplied.has(p.id)) {
+    if (!p.is_staff_treated) {
       pendingByCourse.set(p.course_id, (pendingByCourse.get(p.course_id) ?? 0) + 1);
     }
   }
