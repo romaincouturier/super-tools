@@ -740,17 +740,8 @@ export function useCreatePracticeComment(
         .single();
       if (error) throw error;
 
-      // Staff comment counts as treatment: auto-mark the post as treated so
-      // it disappears from the "À traiter" filter without an extra click.
-      if (isAdmin) {
-        db
-          .from("practice_posts")
-          .update({ is_staff_treated: true })
-          .eq("id", postId)
-          .then(({ error: e }: { error: unknown }) => {
-            if (e) console.warn("auto mark treated failed:", e);
-          });
-      }
+      // A staff comment never marks the post as treated: only "Marquer traité"
+      // or a staff reaction removes it from the "À traiter" filter.
 
       // Fire-and-forget: notify the post author (respects email_notif_work_comment)
       supabase.functions

@@ -75,21 +75,10 @@ function useCommunityList() {
         .in("course_id", courseIds)
         .not("deposit_id", "is", null);
 
-      const allPostIds: string[] = (allPosts || []).map((p: any) => p.id);
-
-      let postsWithStaffReply = new Set<string>();
-      if (allPostIds.length > 0) {
-        const { data: staffComments } = await (supabase as any)
-          .from("practice_post_comments")
-          .select("post_id")
-          .in("post_id", allPostIds)
-          .eq("is_staff_reply", true);
-        (staffComments || []).forEach((c: any) => postsWithStaffReply.add(c.post_id));
-      }
 
       const pendingMap = new Map<string, number>();
       (allPosts || []).forEach((p: any) => {
-        if (!p.is_staff_treated && !postsWithStaffReply.has(p.id)) {
+        if (!p.is_staff_treated) {
           pendingMap.set(p.course_id, (pendingMap.get(p.course_id) ?? 0) + 1);
         }
       });
