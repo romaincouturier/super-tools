@@ -92,6 +92,12 @@ export default function SocialContentsPage() {
   );
 
   const channelsById = useMemo(() => new Map(channels.map((c) => [c.id, c])), [channels]);
+  const channelsInPeriod = useMemo(() => {
+    const used = new Set(dated.flatMap((g) => g.posts
+      .filter((p) => p.scheduled_at && p.scheduled_at >= fromIso && p.scheduled_at < toIso)
+      .map((p) => p.channel_id)));
+    return channels.filter((c) => used.has(c.id) || filters.channelIds.has(c.id));
+  }, [dated, channels, fromIso, toIso, filters.channelIds]);
   const themesById = useMemo(() => new Map(themes.map((t) => [t.id, t])), [themes]);
   const { undated, byDay } = useMemo(
     () => applySocialFilters(
@@ -165,7 +171,7 @@ export default function SocialContentsPage() {
             <TabsTrigger value="previews" disabled>Aperçus</TabsTrigger>
           </TabsList>
         </Tabs>
-        <SocialFilterBar themes={themes} channels={channels} filters={filters} onChange={setFilters} />
+        <SocialFilterBar themes={themes} channels={channelsInPeriod} filters={filters} onChange={setFilters} />
         {failed ? (
           <div className="flex flex-col items-center gap-3 py-10 text-sm text-muted-foreground" role="alert">
             <p>Impossible de charger le calendrier.</p>

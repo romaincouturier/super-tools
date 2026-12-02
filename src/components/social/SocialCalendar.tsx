@@ -3,7 +3,11 @@ import { useDroppable } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, StickyNote } from "lucide-react";
 import CalendarNote from "@/components/social/CalendarNote";
 import SocialListView from "@/components/social/SocialListView";
-import VisualTile from "@/components/social/VisualTile";
+import VisualTile, { useTileTitle } from "@/components/social/VisualTile";
+import { cardChannels } from "@/components/social/ChannelIcons";
+import { STATUS_DOT_CLASSES } from "@/components/social/ContentCard";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useState } from "react";
 import ContentCard from "@/components/social/ContentCard";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -54,6 +58,45 @@ interface SocialCalendarProps {
   onOpenNote: (note: SocialCalendarNote) => void;
 }
 
+function MoreTitle({ card }: { card: CalendarCard }) {
+  return <span className="truncate">{useTileTitle(card)}</span>;
+}
+
+function MoreCards({ cards, channelsById, onOpen }: { cards: CalendarCard[]; channelsById: Map<string, SocialChannel>; onOpen: (groupId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${cards.length} autres publications`}
+          onMouseEnter={() => setOpen(true)}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute bottom-5 left-1 rounded-full bg-foreground px-1.5 text-[11px] font-semibold leading-5 text-background shadow"
+        >
+          +{cards.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 space-y-1 p-2" onMouseLeave={() => setOpen(false)}>
+        {cards.map((card) => (
+          <button
+            key={card.group.id}
+            type="button"
+            onClick={() => { setOpen(false); onOpen(card.group.id); }}
+            className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
+          >
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_CLASSES[card.status])} aria-hidden="true" />
+            <MoreTitle card={card} />
+            <span className="ml-auto shrink-0 text-[10px] font-bold text-muted-foreground">
+              {cardChannels(card.posts, channelsById).map((c) => c.abbreviation).join(" ")}
+            </span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen, onAddNote, onOpenNote, tall, visuals, weekend }: {
   day: CalendarDay;
   isToday: boolean;
@@ -75,7 +118,7 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
       data-testid={`day-${day.key}`}
       className={cn(
         "group border-t border-l p-1 space-y-1 min-w-0",
-        tall ? "min-h-[16rem]" : "min-h-[6.5rem]",
+        visuals && !tall ? "h-[13.5rem] overflow-hidden" : tall ? "min-h-[16rem]" : "min-h-[6.5rem]",
         !day.inMonth && "bg-muted/40 text-muted-foreground",
         visuals && weekend && day.inMonth && "bg-muted/20",
         isOver && "bg-primary/10",
@@ -103,9 +146,16 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
       </div>
       {notes.map((note) => <CalendarNote key={note.id} note={note} onOpen={onOpenNote} />)}
       {visuals ? (
-        <div className="grid grid-cols-1 gap-1.5">
-          {cards.map((card) => <VisualTile key={card.group.id} card={card} channelsById={channelsById} onOpen={onOpen} />)}
-        </div>
+        tall ? (
+          <div className="grid grid-cols-1 gap-1.5">
+            {cards.map((card) => <VisualTile key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
+          </div>
+        ) : cards.length > 0 && (
+          <div className="relative">
+            <VisualTile card={cards[0]} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />
+            {cards.length > 1 && <MoreCards cards={cards.slice(1)} channelsById={channelsById} onOpen={onOpen} />}
+          </div>
+        )
       ) : cards.map((card) => <ContentCard key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
     </div>
   );

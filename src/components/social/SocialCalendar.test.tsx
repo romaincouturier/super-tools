@@ -202,13 +202,13 @@ describe("Calendrier des contenus sociaux", () => {
     expect(screen.getByTestId("settings")).toBeInTheDocument();
   });
 
-  it("affiche la vignette « à faire » sur une carte sans visuel, pas sur une carte complète", () => {
+  it("affiche la vignette sans visuel avec le titre sur une carte sans visuel, pas sur une carte complète", () => {
     h.dated = [
       group("sans", [post("sans", "li", "Sans visuel", "2026-11-12T08:00:00.000Z")]),
       group("avec", [{ ...post("avec", "li", "Avec visuel", "2026-11-13T08:00:00.000Z"), media_id: "m" }]),
     ];
     renderPage();
-    expect(within(screen.getByTestId("social-card-sans")).getByTestId("social-tile-missing")).toHaveTextContent("à faire");
+    expect(within(screen.getByTestId("social-card-sans")).getByTestId("social-tile-missing")).toHaveTextContent("Sans visuel");
     expect(within(screen.getByTestId("social-card-avec")).queryByTestId("social-tile-missing")).toBeNull();
   });
 
