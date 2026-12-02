@@ -135,6 +135,12 @@ export function reportHandledError(err: unknown, extra?: Record<string, unknown>
   }
   if (typeof err === "object" && err !== null) {
     if (alreadyCaptured.has(err)) return;
+    // Refus métier attendu du contrôle de location : affiché à l'utilisateur, pas un bug.
+    const m = (err as Record<string, unknown>).message;
+    if (typeof m === "string" && m.startsWith("Contrat de location non signé")) {
+      Sentry.addBreadcrumb({ category: "handled-error", message: m, level: "warning" });
+      return;
+    }
     alreadyCaptured.add(err);
     // Plain objects (e.g. PostgrestError { code, details, hint, message })
     // captured as-is produce no stacktrace in Sentry — wrap them into a real

@@ -58,6 +58,17 @@ describe("reportHandledError", () => {
     });
   });
 
+  it("un refus « Contrat de location non signé » de la base n'est pas envoyé à Sentry", () => {
+    reportHandledError({ code: "P0001", message: "Contrat de location non signé : le jeu ne peut pas être remis ni expédié" });
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(Sentry.addBreadcrumb).toHaveBeenCalledTimes(1);
+  });
+
+  it("une autre erreur P0001 de la base reste envoyée à Sentry", () => {
+    reportHandledError({ code: "P0001", message: "Autre erreur" });
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
   it("ignore null/undefined", () => {
     reportHandledError(null);
     reportHandledError(undefined);

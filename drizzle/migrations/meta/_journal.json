@@ -631,6 +631,13 @@
       "when": 1796117294044,
       "tag": "0089_social_post_media_write_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796228651227,
+      "tag": "0090_location_guard_security_definer",
+      "breakpoints": true
     }
   ]
 }
