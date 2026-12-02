@@ -18,7 +18,7 @@
  */
 
 import { parseEmailAddress } from "./email-address.ts";
-import { awsCourierRef, dedupKey, isAwsCourier, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { awsCourierRef, dedupKey, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
 import { ingestTenderEmailNotices, parseTenderEmailNotices } from "./tender-email-notices.ts";
 
 export interface InboundAddresses {
@@ -114,6 +114,12 @@ export async function routeTenderEmail(
     const cardId = await attachAwsCourier(supabase, email);
     return { routed: true, source, created: false,
       reason: cardId ? `courrier AWS ajouté à la carte ${cardId}` : "courrier AWS ignoré" };
+  }
+
+  // Accusés/confirmations de dépôt, et alertes génériques sans avis reconnu.
+  if (isAwsAcknowledgement(email.subject) ||
+      (isAwsGenericAlert(email.subject) && parseTenderEmailNotices(email.body).length === 0)) {
+    return { routed: true, source, created: false, reason: "mail AWS hors avis ignoré" };
   }
 
   // Les exclusions portent sur chaque avis, jamais sur tout le digest.

@@ -131,6 +131,17 @@ export function isAwsCourier(subject: string | null | undefined): boolean {
   return /^\s*courrier aws\b/i.test(subject ?? "");
 }
 
+/** Accusé, confirmation de dépôt ou alerte générique AWS : jamais un avis. */
+export function isAwsAcknowledgement(subject: string | null | undefined): boolean {
+  const s = (subject ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /confirmation\s+de\s+dep[oô]t|accuse\s+de\s+reception|accuse\s+reception/.test(s);
+}
+
+/** « AW Solutions - ALERTE SUR APPEL D'OFFRE » : alerte générique sans avis. */
+export function isAwsGenericAlert(subject: string | null | undefined): boolean {
+  return /^\s*aw\s*solutions\b.*\balerte\b/i.test(subject ?? "");
+}
+
 /** Référence d'avis citée par un courrier AWS, ou null. */
 export function awsCourierRef(subject: string | null | undefined): string | null {
   const m = /avis\s*:\s*([^\s]+)\s*(?:-|$)/i.exec(subject ?? "");

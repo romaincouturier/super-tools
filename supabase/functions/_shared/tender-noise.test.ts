@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awsCourierRef, foreignTenderKept, isAwsCourier } from "./tender-tools";
+import { awsCourierRef, foreignTenderKept, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert } from "./tender-tools";
 import { isAwardNature } from "./tender-natures";
 
 const config = { cpvCodes: ["80532000", "79311300"], keywords: ["facilitation", "co-design", "intelligence artificielle générative"] };
@@ -12,6 +12,25 @@ describe("courriers AWS", () => {
   });
   it("ne prend pas une alerte ordinaire pour un courrier", () => {
     expect(isAwsCourier("Alerte AWS : 3 nouveaux avis")).toBe(false);
+  });
+});
+
+describe("mails AWS hors avis", () => {
+  it("reconnaît une confirmation de dépôt", () => {
+    expect(isAwsAcknowledgement("AW Solutions - Confirmation de dépot.")).toBe(true);
+    expect(isAwsAcknowledgement("AW Solutions - Confirmation de dépôt")).toBe(true);
+  });
+  it("reconnaît un accusé de réception", () => {
+    expect(isAwsAcknowledgement("Accusé de réception de votre pli")).toBe(true);
+  });
+  it("reconnaît une alerte générique", () => {
+    expect(isAwsGenericAlert("AW Solutions - ALERTE SUR APPEL D'OFFRE")).toBe(true);
+  });
+  it("ne prend pas un vrai avis pour un mail hors avis", () => {
+    const objet = "Prestations de coaching pour les managers";
+    expect(isAwsAcknowledgement(objet)).toBe(false);
+    expect(isAwsGenericAlert(objet)).toBe(false);
+    expect(isAwsCourier(objet)).toBe(false);
   });
 });
 
