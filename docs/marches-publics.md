@@ -9,6 +9,54 @@ Dernière mise à jour : 03/08/2026 (après livraison).
 
 ---
 
+## Diagnostic BOAMP / PLACE du 02/12/2026
+
+Règle vérifiée : les avis retenus doivent pouvoir être rattrapés sans doublons
+et sans remettre en revue les décisions humaines ; l’absence de nouvel avis
+n’est pas, à elle seule, la preuve d’une panne d’import.
+
+- Deux appels à `boamp-sync` déployée, avec `since: "2026-11-26"`, répondent
+  HTTP 200 en 10,26 s puis 9,70 s : 63 enregistrements, 2 retenus, 19 exclus,
+  42 sans correspondance, aucun échec ni troncature. Le contrat API, le mapping
+  et l’export sans pagination fonctionnent sur cette fenêtre.
+- Aucun avis ne passe les filtres configurés entre le 27/11 et le 01/12.
+  Les seuls retenus sont `26-114369` (26/11, déjà présent et toujours No Go)
+  et `26-116108` (02/12, nouveau, Grand Avignon). La base passe de 76 à 77 BOAMP ;
+  le second appel ne crée rien de plus, aucune référence BOAMP en double.
+- À 07:15 le 02/12, `net._http_response` confirme deux délais de 5 s dépassés
+  (dont un au DNS) et un HTTP 503. Ces réponses ne permettent pas d’identifier
+  lequel de ces appels est BOAMP ; les logs historiques de BOAMP sont absents.
+  Un appel manuel dure néanmoins près de deux fois le délai HTTP historique.
+- Le job historique `boamp-sync-daily` (83) a été décalé de 07:15 à 07:23 UTC
+  (08:23 Paris ce jour), toujours quotidien et actif. Son callback et ses
+  identifiants sont conservés. **Le délai de 5 s n’a pas été augmenté** : les
+  outils disponibles ne permettent pas cette modification du callback non
+  géré, et les règles de la plateforme interdisent de le réécrire en SQL.
+  Le prochain passage automatique reste à vérifier ; le décalage seul ne
+  garantit pas la disparition des échecs réseau.
+- PLACE repose sur `resend-inbound-webhook` → `_shared/tender-inbound.ts`,
+  avec routage par destinataire d’enveloppe. Les 159 emails conservés sont
+  tous adressés à `marches@inbound.supertilt.fr` : 158 AWS, un test de Romain.
+  Aucun email PLACE reçu n’a été trouvé. L’unique avis PLACE du 17/11 n’a pas
+  de `source_email_id` et provient de la reprise manuelle documentée.
+
+Périmètre relu, sans autre modification :
+
+| Parcours | Vérification |
+|---|---|
+| Import BOAMP quotidien et manuel | Code relu ; deux appels réels réussis ; transport quotidien encore limité à 5 s. |
+| TED et relais `tender-sync-managed` | Code relu ; écritures via le même upsert, pagination contrôlée ; dernier import en base le 02/12 à 07:30 UTC. Aucun nouvel appel TED lancé. |
+| Alertes PLACE/AWS et éclatement des digests | Webhook, routage et insertion relus ; aucune réception PLACE dans la base conservée. |
+| `upsert_tender_opportunity`, `link_tender_duplicates` | Définitions hébergées relues ; conflit source/référence et décisions conservées ; aucun doublon créé lors des appels BOAMP. |
+| Liste CRM `useTenderOpportunities` | Code relu : réactualisation au montage/focus, doublons et attributions exclus ; ne collecte aucun avis. |
+| Santé du flux et alertes quotidiennes | `tender-health.ts` et collecteurs `daily-data-fetchers.ts` relus : âge du dernier nouvel avis, pas un journal de succès du cron. Aucun rappel ni email déclenché. |
+
+41 tests existants BOAMP/filtrage/routage et 103 contrôles de règles réussis.
+Aucun code applicatif, filtre, droit, email ou autre cron modifié ; aucun
+déploiement nécessaire.
+
+---
+
 ## 1. Objectif
 
 Surveiller en continu les marchés publics du domaine SuperTilt (facilitation

@@ -1,5 +1,12 @@
 # Roadmap
 
+## Diagnostic BOAMP et PLACE (2026-12-02)
+- [x] Appel manuel depuis le 26/11 : HTTP 200 en 10,26 s, 63 avis lus, deux retenus sans erreur ; un nouveau BOAMP créé et l’avis du 26/11 mis à jour sans changer son No Go.
+- [x] boamp-sync-daily décalé seul à 07:23 UTC, actif et relu ; authentification et contenu du callback historique conservés.
+- [x] Aucun avis retenu du 27/11 au 01/12 avec les filtres actuels ; seconde exécution sans nouvel ajout, 77 BOAMP et zéro référence en double. PLACE : zéro email reçu identifié dans les 159 emails conservés (158 AWS, un test) ; avis du 17/11 importé manuellement sans source_email_id.
+- [x] 41 tests existants et 103 contrôles OK ; parcours BOAMP/TED, routage mail, upsert/dédoublonnage, liste CRM et santé/alertes relus ; aucun code, filtre, droit, email ou autre cron changé. Résultats et limites dans docs/marches-publics.md.
+- [ ] Augmentation du délai HTTP historique : les outils de planification ne prennent pas en charge sa modification ; aucune réécriture SQL du callback ni migration d’authentification autorisée par les règles de la plateforme.
+
 ## Création de compte Academy : erreurs de validation (2026-12-01)
 - [x] Réponses 400 mot de passe/email, doublons 409 et exclusion ciblée des seules erreurs Academy attendues de Sentry ; les vraies pannes restent signalées, protections inchangées.
 - [x] Messages français sous les champs, règles visibles et saisies conservées ; 27 tests et 103 contrôles OK, compilation automatique OK. Formulaire vérifié au navigateur avec refus 400 simulés, quatre champs conservés et bouton réactivé.
