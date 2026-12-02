@@ -384,7 +384,7 @@ describe("SocialComposerDialog : détail, marquage publié et suppression (story
     };
     render(<SocialComposerDialog open onOpenChange={vi.fn()} groupId="g1" />);
     expect(screen.getByText("Modifier le contenu")).toBeInTheDocument();
-    expect(screen.getAllByRole("checkbox").map((c) => c.getAttribute("data-state"))).toEqual(["checked", "checked"]);
+    expect(screen.getAllByRole("checkbox").filter((c) => c.id !== "social-same-date").map((c) => c.getAttribute("data-state"))).toEqual(["checked", "checked"]);
     expect(screen.getByLabelText("Texte")).toHaveValue("Bonjour");
     expect(screen.getByTestId("social-visual-thumb")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Classement/ }));

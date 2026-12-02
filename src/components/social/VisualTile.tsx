@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { FileText, ImageOff } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,13 +17,9 @@ interface VisualTileProps {
   channelsById: Map<string, SocialChannel>;
   themesById?: ReadonlyMap<string, SocialTheme>;
   onOpen: (groupId: string) => void;
+  /** Accroché au coin bas-droit de la vignette (badge « +N »). */
+  overlay?: ReactNode;
 }
-
-const STATUS_RING: Record<string, string> = {
-  unscheduled: "ring-muted-foreground/50",
-  scheduled: "ring-blue-500",
-  published: "ring-green-600",
-};
 
 export function useTileTitle(card: CalendarCard) {
   const { isDemoMode } = useDemoMode();
@@ -31,9 +28,9 @@ export function useTileTitle(card: CalendarCard) {
 }
 
 /** Vignette au format du visuel (4:5 post, 9:16 story), sans recadrage, statut, expertise et réseaux visibles. */
-export default function VisualTile({ card, channelsById, themesById, onOpen }: VisualTileProps) {
+export default function VisualTile({ card, channelsById, themesById, onOpen, overlay }: VisualTileProps) {
   const published = card.group.posts.length > 0 && card.group.posts.every((p) => p.publication_status === "published");
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.group.id, data: { card }, disabled: published });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `${card.group.id}@${card.scheduledAt ?? ""}`, data: { card }, disabled: published });
   const title = useTileTitle(card);
   const withMedia = card.posts.find((p) => p.media_id);
   const cover = withMedia ? (withMedia.cover ?? { file_url: null, mime_type: null }) : null;
@@ -58,9 +55,10 @@ export default function VisualTile({ card, channelsById, themesById, onOpen }: V
       }}
       className={cn("min-w-0 space-y-0.5", published ? "cursor-pointer" : "cursor-grab active:cursor-grabbing", isDragging && "opacity-50")}
     >
-      <div className="flex h-36 w-full justify-center rounded-md bg-muted/60">
+      <div className="flex h-[10.5rem] w-full justify-center rounded-md bg-muted/60">
+        <div className="relative h-full">
         <div
-          className={cn("relative h-full overflow-hidden rounded-md ring-2", vertical ? "aspect-[9/16]" : "aspect-[4/5]", STATUS_RING[card.status])}
+          className={cn("relative h-full overflow-hidden rounded-md border border-border", vertical ? "aspect-[9/16]" : "aspect-[4/5]")}
           data-status={card.status}
         >
           {cover?.file_url && !isPdf ? (
@@ -77,7 +75,7 @@ export default function VisualTile({ card, channelsById, themesById, onOpen }: V
             </div>
           )}
           <span
-            className={cn("absolute left-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background", STATUS_DOT_CLASSES[card.status])}
+            className={cn("absolute left-1 top-1 h-3.5 w-3.5 rounded-full border-2 border-white shadow", STATUS_DOT_CLASSES[card.status])}
             role="img"
             aria-label={DISPLAY_STATUS_LABELS[card.status]}
             title={DISPLAY_STATUS_LABELS[card.status]}
@@ -102,6 +100,8 @@ export default function VisualTile({ card, channelsById, themesById, onOpen }: V
               </Tooltip>
             ))}
           </div>
+        </div>
+        {overlay}
         </div>
       </div>
       {cover && <p className="truncate text-[11px] leading-tight">{title}</p>}

@@ -68,7 +68,7 @@ export default function SocialContentsPage() {
   const [filters, setFilters] = useState<SocialFilters>(emptySocialFilters);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [noteForm, setNoteForm] = useState<NoteFormTarget | null>(null);
-  const [composer, setComposer] = useState<{ open: boolean; groupId: string | null }>({ open: false, groupId: null });
+  const [composer, setComposer] = useState<{ open: boolean; groupId: string | null; seq: number }>({ open: false, groupId: null, seq: 0 });
 
   const weeks = useMemo(() => (view === "month" ? buildMonthGrid(anchor) : [buildWeekGrid(anchor)]), [view, anchor]);
   const firstDay = weeks[0][0].key;
@@ -112,7 +112,8 @@ export default function SocialContentsPage() {
     ? monthTitle(anchor)
     : `Semaine du ${shortDay(firstDay)} au ${shortDay(lastDay)} ${lastDay.slice(0, 4)}`;
 
-  const openComposer = (groupId: string | null) => setComposer({ open: true, groupId });
+  // Nouvelle instance à chaque ouverture : aucun état d'un contenu précédent ne subsiste.
+  const openComposer = (groupId: string | null) => setComposer((c) => ({ open: true, groupId, seq: c.seq + 1 }));
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     const overId = over ? String(over.id) : "";
@@ -132,8 +133,15 @@ export default function SocialContentsPage() {
     }
     const scheduledAt = moveKeepingTime(card.scheduledAt, overId.slice(DAY_DROP_PREFIX.length));
     if (card.scheduledAt && Date.parse(scheduledAt) === Date.parse(card.scheduledAt)) return;
+    const pending = card.group.posts.filter((p) => p.publication_status !== "published");
+    const own = card.posts.filter((p) => p.publication_status !== "published").map((p) => p.id);
+    if (own.length === 0) {
+      toastError(toast, PUBLISHED_NOT_MOVABLE_MESSAGE);
+      return;
+    }
+    const partial = own.length < pending.length;
     setDate.mutate(
-      { groupId: card.group.id, scheduledAt },
+      { groupId: card.group.id, scheduledAt, ...(partial ? { postIds: own } : {}) },
       { onError: (e) => toastError(toast, e) },
     );
   };
@@ -239,6 +247,7 @@ export default function SocialContentsPage() {
         )}
       </div>
       <SocialComposerDialog
+        key={composer.seq}
         open={composer.open}
         onOpenChange={(open) => setComposer((c) => ({ ...c, open }))}
         groupId={composer.groupId}

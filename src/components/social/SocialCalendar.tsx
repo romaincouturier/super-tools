@@ -64,7 +64,10 @@ function MoreTitle({ card }: { card: CalendarCard }) {
 
 function MoreCards({ cards, channelsById, onOpen }: { cards: CalendarCard[]; channelsById: Map<string, SocialChannel>; onOpen: (groupId: string) => void }) {
   const [open, setOpen] = useState(false);
+  // Rendu dans la vignette : les événements (portail compris) ne doivent pas l'ouvrir ni la déplacer.
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   return (
+    <span onClick={stop} onPointerDown={stop} onKeyDown={stop}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
@@ -72,7 +75,7 @@ function MoreCards({ cards, channelsById, onOpen }: { cards: CalendarCard[]; cha
           aria-label={`${cards.length} autres publications`}
           onMouseEnter={() => setOpen(true)}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-5 left-1 rounded-full bg-foreground px-1.5 text-[11px] font-semibold leading-5 text-background shadow"
+          className="absolute -bottom-1.5 -right-1.5 z-10 rounded-full bg-foreground px-1.5 text-[11px] font-semibold leading-5 text-background shadow ring-2 ring-background"
         >
           +{cards.length}
         </button>
@@ -80,7 +83,7 @@ function MoreCards({ cards, channelsById, onOpen }: { cards: CalendarCard[]; cha
       <PopoverContent align="start" className="w-64 space-y-1 p-2" onMouseLeave={() => setOpen(false)}>
         {cards.map((card) => (
           <button
-            key={card.group.id}
+            key={`${card.group.id}@${card.scheduledAt ?? ""}`}
             type="button"
             onClick={() => { setOpen(false); onOpen(card.group.id); }}
             className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-accent"
@@ -94,6 +97,7 @@ function MoreCards({ cards, channelsById, onOpen }: { cards: CalendarCard[]; cha
         ))}
       </PopoverContent>
     </Popover>
+    </span>
   );
 }
 
@@ -148,15 +152,18 @@ function DayCell({ day, isToday, cards, notes, channelsById, themesById, onOpen,
       {visuals ? (
         tall ? (
           <div className="grid grid-cols-1 gap-1.5">
-            {cards.map((card) => <VisualTile key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
+            {cards.map((card) => <VisualTile key={`${card.group.id}@${card.scheduledAt ?? ""}`} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
           </div>
         ) : cards.length > 0 && (
-          <div className="relative">
-            <VisualTile card={cards[0]} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />
-            {cards.length > 1 && <MoreCards cards={cards.slice(1)} channelsById={channelsById} onOpen={onOpen} />}
-          </div>
+          <VisualTile
+            card={cards[0]}
+            channelsById={channelsById}
+            themesById={themesById}
+            onOpen={onOpen}
+            overlay={cards.length > 1 ? <MoreCards cards={cards.slice(1)} channelsById={channelsById} onOpen={onOpen} /> : undefined}
+          />
         )
-      ) : cards.map((card) => <ContentCard key={card.group.id} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
+      ) : cards.map((card) => <ContentCard key={`${card.group.id}@${card.scheduledAt ?? ""}`} card={card} channelsById={channelsById} themesById={themesById} onOpen={onOpen} />)}
     </div>
   );
 }

@@ -228,12 +228,12 @@ describe("placeGroups", () => {
     expect(byDay.get("2026-11-12")?.map((c) => c.group.id)).toEqual(["early", "late"]);
   });
 
-  it("garde la carte au statut le moins avancé d'un contenu partiellement publié, à la date de la non publiée", () => {
+  it("affiche chaque déclinaison à sa propre date, avec son propre statut", () => {
     const { byDay } = placeGroups([
       group("g", [post("li", "published", "2026-11-03T17:00:00.000Z"), post("in", "scheduled", "2026-11-10T17:00:00.000Z")]),
     ], all);
     expect(byDay.get("2026-11-10")?.[0]).toMatchObject({ status: "scheduled", scheduledAt: "2026-11-10T17:00:00.000Z" });
-    expect(byDay.has("2026-11-03")).toBe(false);
+    expect(byDay.get("2026-11-03")?.[0]).toMatchObject({ status: "published", scheduledAt: "2026-11-03T17:00:00.000Z" });
   });
 
   it("place un contenu entièrement publié à la date de ses publiées", () => {
@@ -251,18 +251,27 @@ describe("placeGroups", () => {
     expect(byDay.get("2026-11-03")?.[0]).toMatchObject({ status: "unscheduled", scheduledAt: "2026-11-03T17:00:00.000Z" });
   });
 
-  it("retient la déclinaison datée dans la plage chargée", () => {
+  it("range chaque déclinaison datée à son jour, même hors de la plage chargée", () => {
     const { byDay } = placeGroups([
       group("g", [post("li", "published", "2026-10-01T08:00:00.000Z"), post("in", "scheduled", "2026-11-10T17:00:00+00:00")]),
     ], all, { fromIso: "2026-10-25T23:00:00.000Z", toIso: "2026-12-06T23:00:00.000Z" });
-    expect([...byDay.keys()]).toEqual(["2026-11-10"]);
+    expect([...byDay.keys()].sort()).toEqual(["2026-10-01", "2026-11-10"]);
   });
 
   it("garde dans la grille un contenu dont seule la publiée est dans la plage", () => {
     const { byDay } = placeGroups([
       group("g", [post("li", "published", "2026-11-10T08:00:00.000Z"), post("in", "scheduled", "2026-12-15T08:00:00.000Z")]),
     ], all, { fromIso: "2026-10-25T23:00:00.000Z", toIso: "2026-12-06T23:00:00.000Z" });
-    expect([...byDay.keys()]).toEqual(["2026-11-10"]);
+    expect(byDay.get("2026-11-10")?.[0].posts.map((p) => p.channel_id)).toEqual(["li"]);
+  });
+
+  it("une déclinaison sans date suit la première non publiée datée", () => {
+    const { byDay, undated } = placeGroups([
+      group("g", [post("li", "scheduled", "2026-11-12T08:00:00.000Z"), post("fb", "scheduled", "2026-11-14T08:00:00.000Z"), post("in", "unscheduled", null)]),
+    ], new Set(["li", "in", "fb"]));
+    expect(undated).toHaveLength(0);
+    expect(byDay.get("2026-11-12")?.[0].posts.map((p) => p.channel_id)).toEqual(["li", "in"]);
+    expect(byDay.get("2026-11-14")?.[0].posts.map((p) => p.channel_id)).toEqual(["fb"]);
   });
 
   it("trie les cartes d'un jour par instant, quel que soit le format ISO", () => {
@@ -513,5 +522,15 @@ describe("enrichissement d'un contenu (lot 1)", () => {
   it("déplace une diapositive, sans effet hors bornes", () => {
     expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
     expect(moveItem(["a", "b"], 1, 2)).toEqual(["a", "b"]);
+  });
+});
+
+describe("buildGroupPosts : date par déclinaison", () => {
+  it("garde la date propre de chaque canal et la date commune à défaut", () => {
+    const posts = buildGroupPosts({
+      sync: true, channelIds: ["li", "in"], commonText: "t", texts: {}, commonMediaId: null, mediaIds: {},
+      scheduledAt: "2026-12-10T08:00:00.000Z", scheduledAts: { in: "2026-12-12T17:00:00.000Z" },
+    });
+    expect(posts.map((p) => p.scheduled_at)).toEqual(["2026-12-10T08:00:00.000Z", "2026-12-12T17:00:00.000Z"]);
   });
 });

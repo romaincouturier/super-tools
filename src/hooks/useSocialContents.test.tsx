@@ -158,7 +158,7 @@ describe("mutations du marquage publié et de la suppression", () => {
     h.deleteGroup.mockRejectedValue(new Error("refus"));
     const edit = setupMutation(() => useUpdatePublishedSocialPost());
     await act(async () => { await edit.result.current.mutateAsync({ postId: "p", text: "t", mediaId: null }).catch(() => {}); });
-    expect(keys(edit.invalidate)).toEqual([["social-contents"]]);
+    expect(keys(edit.invalidate)).toEqual([["social-contents"], ["social-post-media"]]);
     const post = setupMutation(() => useDeleteSocialPost());
     await act(async () => { await post.result.current.mutateAsync("p").catch(() => {}); });
     expect(h.deletePost).toHaveBeenCalledWith("p", expect.anything());
@@ -173,7 +173,7 @@ describe("mutations du marquage publié et de la suppression", () => {
     const { invalidate, result } = setupMutation(() => useUpdatePublishedSocialPost());
     await act(async () => { await result.current.mutateAsync({ postId: "p", text: "t", mediaId: null }); });
     expect(h.updatePublishedPost).toHaveBeenCalledWith("p", "t", null);
-    expect(keys(invalidate)).toEqual([["social-contents"]]);
+    expect(keys(invalidate)).toEqual([["social-contents"], ["social-post-media"]]);
   });
 
   it("les suppressions invalident les contenus", async () => {

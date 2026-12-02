@@ -14,6 +14,7 @@ import {
   listUndatedGroups,
   saveGroupWithPosts,
   setGroupDate,
+  setPostsDate,
   withGroupDate,
   createNote,
   deleteNote,
@@ -105,21 +106,24 @@ export function useSaveSocialGroup() {
 interface SetDateVars {
   groupId: string;
   scheduledAt: string | null;
+  /** Seulement ces déclinaisons (carte d'une date propre) ; absent : tout le contenu. */
+  postIds?: string[];
 }
 
 /** Date d'un contenu : mise à jour optimiste des listes du calendrier, retour arrière en cas d'erreur. */
 export function useSetSocialGroupDate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ groupId, scheduledAt }: SetDateVars) => setGroupDate(groupId, scheduledAt),
-    onMutate: async ({ groupId, scheduledAt }: SetDateVars) => {
+    mutationFn: ({ groupId, scheduledAt, postIds }: SetDateVars) =>
+      (postIds && scheduledAt ? setPostsDate(postIds, scheduledAt) : setGroupDate(groupId, scheduledAt)),
+    onMutate: async ({ groupId, scheduledAt, postIds }: SetDateVars) => {
       await qc.cancelQueries({ queryKey: KEY });
       const snapshot: [QueryKey, SocialContentGroup[] | undefined][] = [
         ...qc.getQueriesData<SocialContentGroup[]>({ queryKey: RANGE_KEY }),
         ...qc.getQueriesData<SocialContentGroup[]>({ queryKey: UNDATED_KEY }),
       ];
       const update = (list: SocialContentGroup[] | undefined) =>
-        list?.map((g) => (g.id === groupId ? withGroupDate(g, scheduledAt) : g));
+        list?.map((g) => (g.id === groupId ? withGroupDate(g, scheduledAt, postIds && scheduledAt ? postIds : undefined) : g));
       qc.setQueriesData<SocialContentGroup[]>({ queryKey: RANGE_KEY }, update);
       qc.setQueriesData<SocialContentGroup[]>({ queryKey: UNDATED_KEY }, update);
       return { snapshot };

@@ -56,6 +56,8 @@ import {
   type SocialContentGroup,
   type SocialFormat,
   type SocialGroupDraft,
+  getGroup,
+  UNSCHEDULE_BEFORE_CLEARING_DATE_MESSAGE,
 } from "@/services/socialContents";
 
 interface ComposerValues extends AutoSaveFormValues {
@@ -71,6 +73,9 @@ interface ComposerValues extends AutoSaveFormValues {
   canvaUrls: Record<string, string>;
   date: string;
   time: string;
+  /** Même date pour tous les canaux ; décochée, chaque onglet a sa date (channelDates). */
+  sameDate: boolean;
+  channelDates: Record<string, { date: string; time: string }>;
   statuses: Record<string, SocialDraftStatus>;
   details: SocialDetailsForm;
 }
@@ -241,6 +246,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
   /** Champs communs du contenu (titre, brief, classement, sources, notes, préparation). */
   const [details, setDetails] = useState<SocialDetailsForm>(() => detailsFromGroup(null));
   const [time, setTime] = useState("");
+  const [sameDate, setSameDate] = useState(true);
+  const [channelDates, setChannelDates] = useState<Record<string, { date: string; time: string }>>({});
   const [activeTab, setActiveTab] = useState("");
   const initializedFor = useRef<string | null>(null);
   /** Chaîne des enregistrements : chacun attend le précédent, l'ordre d'écriture suit l'ordre de saisie. */
@@ -260,6 +267,12 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     commonCanvaUrl: v.commonCanvaUrl,
     canvaUrls: v.canvaUrls,
     scheduledAt: v.date ? parisLocalToUtcIso(v.date, v.time || DEFAULT_TIME) : null,
+    ...(v.sameDate ? {} : {
+      scheduledAts: Object.fromEntries(v.channelIds.map((id) => {
+        const d = v.channelDates[id];
+        return [id, d?.date ? parisLocalToUtcIso(d.date, d.time || DEFAULT_TIME) : null];
+      })),
+    }),
     statuses: Object.fromEntries(v.channelIds.map((id) => [id, v.statuses[id] ?? "unscheduled"])),
     details: detailsPayload(v.details, v.commonText || Object.values(v.texts).find((t) => t.trim()) || ""),
   }), [currentId]);
@@ -284,13 +297,15 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     const run = saveChain.current.then(async () => {
       try {
         await mutateAsync(draft);
-        for (const edit of publishedPostEdits(groupRef.current?.posts ?? [], draft)) {
+        // La chaîne survit à la fermeture : un autre contenu peut être ouvert entre-temps.
+        const known = !groupRef.current || groupRef.current.id === draft.groupId ? groupRef.current : await getGroup(draft.groupId);
+        for (const edit of publishedPostEdits(known?.posts ?? [], draft)) {
           try {
             await updatePublished(edit);
           } catch (e) {
             // La déclinaison n'est plus publiée (marquage annulé ailleurs) : relire plutôt que réessayer.
             if ((e as { code?: string } | null)?.code !== "22023") throw e;
-            await reloadGroup();
+            if (groupRef.current?.id === draft.groupId) await reloadGroup();
           }
         }
         lastSaveFailed.current = false;
@@ -314,8 +329,8 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
   }, [currentId, runSave]);
 
   const formValues = useMemo<ComposerValues>(
-    () => ({ channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, statuses, details }),
-    [channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, statuses, details],
+    () => ({ channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, sameDate, channelDates, statuses, details }),
+    [channelIds, format, sync, themeId, commonText, texts, commonMediaId, mediaIds, commonCanvaUrl, canvaUrls, date, time, sameDate, channelDates, statuses, details],
   );
 
   const { autoSaving, lastSaved, resetTracking, flushAndGetPending } = useAutoSaveForm({
@@ -365,6 +380,12 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     setPickerFor(null);
     setDate(local?.date ?? "");
     setTime(local?.time ?? "");
+    const pendingDates = new Set(posts.filter((p) => p.publication_status !== "published").map((p) => p.scheduled_at ?? ""));
+    setSameDate(pendingDates.size <= 1);
+    setChannelDates(Object.fromEntries(posts.map((p) => {
+      const l = p.scheduled_at ? utcIsoToParisLocal(p.scheduled_at) : null;
+      return [p.channel_id, { date: l?.date ?? "", time: l?.time ?? "" }];
+    })));
     setDetails(detailsFromGroup(group));
     setStatuses(Object.fromEntries(posts
       .filter((p) => p.publication_status !== "published")
@@ -404,6 +425,7 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
       setTexts((prev) => (id in prev ? prev : { ...prev, [id]: commonText }));
       setMediaIds((prev) => (id in prev ? prev : { ...prev, [id]: commonMediaId }));
       setCanvaUrls((prev) => (id in prev ? prev : { ...prev, [id]: commonCanvaUrl }));
+      setChannelDates((prev) => (id in prev ? prev : { ...prev, [id]: { date, time } }));
       if (!activeTab || !channelIds.includes(activeTab)) setActiveTab(id);
     } else if (activeTab === id) {
       setActiveTab(channelIds.find((c) => c !== id) ?? "");
@@ -450,8 +472,49 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
     if (value && !time) setTime(DEFAULT_TIME);
   };
 
+  /** Date effective d'un canal : la commune, ou la sienne quand « Même date » est décochée. */
+  const dateOf = (channelId: string) => (sameDate ? date : (channelDates[channelId]?.date ?? ""));
+
+  const toggleSameDate = (next: boolean) => {
+    if (next) {
+      const editable = channelIds.filter((id) => !publishedChannelIds.has(id));
+      const source = [activeTab, ...editable].map((id) => channelDates[id]).find((d) => d?.date);
+      const nextDate = source?.date ?? "";
+      if (!nextDate && editable.some((id) => statuses[id] === "scheduled")) {
+        toast({ title: UNSCHEDULE_BEFORE_CLEARING_DATE_MESSAGE, variant: "destructive" });
+        return;
+      }
+      setDate(nextDate);
+      setTime(source?.time ?? "");
+    } else {
+      setChannelDates((prev) => ({
+        ...prev,
+        ...Object.fromEntries(channelIds.filter((id) => !publishedChannelIds.has(id)).map((id) => [id, { date, time }])),
+      }));
+    }
+    setSameDate(next);
+  };
+
+  const changeChannelDate = (channelId: string, patch: Partial<{ date: string; time: string }>) => {
+    setChannelDates((prev) => {
+      const cur = prev[channelId] ?? { date: "", time: "" };
+      const nextVal = { ...cur, ...patch };
+      if (patch.date !== undefined && patch.date && !nextVal.time) nextVal.time = DEFAULT_TIME;
+      if (patch.date === "") nextVal.time = "";
+      return { ...prev, [channelId]: nextVal };
+    });
+  };
+
+  const clearChannelDate = (channelId: string) => {
+    if (statuses[channelId] === "scheduled") {
+      toast({ title: UNSCHEDULE_BEFORE_CLEARING_DATE_MESSAGE, variant: "destructive" });
+      return;
+    }
+    changeChannelDate(channelId, { date: "" });
+  };
+
   const changeStatus = (channelId: string, next: SocialDraftStatus) => {
-    const refusal = validateStatusChange(next, date ? "x" : null);
+    const refusal = validateStatusChange(next, dateOf(channelId) ? "x" : null);
     if (refusal) {
       toast({ title: refusal, variant: "destructive" });
       return;
@@ -654,14 +717,14 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
         )}
         {published && <span className="text-xs text-muted-foreground">Publié, modifié seul</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {!published && !date && (
+          {!published && !dateOf(c.id) && (
             <span className="text-xs text-muted-foreground">Planifiez une date pour marquer publié</span>
           )}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy || !saved || (!published && !date)}
+            disabled={busy || !saved || (!published && !dateOf(c.id))}
             onClick={() => togglePublished(c.id)}
           >
             {published ? "Annuler le marquage" : "Marquer publié"}
@@ -793,6 +856,27 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                 {orderedSelected.map((c) => (
                   <TabsContent key={c.id} value={c.id}>
                     {declinationBar(c)}
+                    {!sameDate && !publishedChannelIds.has(c.id) && (
+                      <div className="mb-2 flex flex-wrap items-end gap-3" data-testid="social-channel-date">
+                        <div className="space-y-1">
+                          <Label htmlFor={`social-date-${c.id}`}>Date {c.name} (heure de Paris)</Label>
+                          <Input id={`social-date-${c.id}`} type="date" value={channelDates[c.id]?.date ?? ""} onChange={(e) => changeChannelDate(c.id, { date: e.target.value })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor={`social-time-${c.id}`}>Heure {c.name}</Label>
+                          <Input
+                            id={`social-time-${c.id}`}
+                            type="time"
+                            value={channelDates[c.id]?.time ?? ""}
+                            disabled={!channelDates[c.id]?.date}
+                            onChange={(e) => changeChannelDate(c.id, { time: e.target.value || DEFAULT_TIME })}
+                          />
+                        </div>
+                        {channelDates[c.id]?.date && (
+                          <Button variant="ghost" size="sm" onClick={() => clearChannelDate(c.id)}>Retirer la date</Button>
+                        )}
+                      </div>
+                    )}
                     {sync && !publishedChannelIds.has(c.id) ? (
                       <div className="space-y-1">
                         <Label htmlFor="social-text">Texte</Label>
@@ -841,6 +925,13 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
               </Tabs>
             )}
 
+            {orderedSelected.length > 1 && (
+              <div className="flex items-center gap-2">
+                <Checkbox id="social-same-date" checked={sameDate} onCheckedChange={(v) => toggleSameDate(v === true)} />
+                <Label htmlFor="social-same-date">Même date pour tous les canaux</Label>
+              </div>
+            )}
+            {sameDate && (<>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="social-date">Date (heure de Paris, facultative)</Label>
@@ -856,6 +947,7 @@ export default function SocialComposerDialog({ open, onOpenChange, groupId }: So
                 Retirer la date
               </Button>
             )}
+            </>)}
 
             <SocialContentDetailsSections
               value={details}

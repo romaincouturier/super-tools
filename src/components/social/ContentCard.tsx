@@ -75,7 +75,7 @@ export default function ContentCard({ card, channelsById, themesById, onOpen }: 
   const preparation = preparationState(card.group);
   // Même règle que le dépôt sur la page : toutes les déclinaisons du contenu, filtrées ou non.
   const published = card.group.posts.length > 0 && card.group.posts.every((p) => p.publication_status === "published");
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.group.id, data: { card }, disabled: published });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `${card.group.id}@${card.scheduledAt ?? ""}`, data: { card }, disabled: published });
   const text = cardLabel(card.group, (card.posts.find((p) => p.publication_status === card.status) ?? card.posts[0])?.text ?? "");
   const channels = card.posts
     .map((p) => channelsById.get(p.channel_id))

@@ -321,6 +321,8 @@ export interface SocialGroupDraft {
   /** Lien Canva propre à chaque canal, synchro coupée. */
   canvaUrls?: Record<string, string>;
   scheduledAt: string | null;
+  /** Date propre à chaque canal (« Même date » décochée) ; absent : scheduledAt pour tous. */
+  scheduledAts?: Record<string, string | null>;
   /** Statut choisi par canal ; absent : statut enregistré conservé, Brouillon à la création. */
   statuses?: Record<string, SocialDraftStatus>;
   /** Champs communs (lot 1) ; absent : seuls le contenu et ses déclinaisons sont réécrits. */
@@ -369,7 +371,7 @@ export function buildGroupPosts(draft: Omit<SocialGroupDraft, "groupId" | "forma
     return {
       channel_id,
       text: draft.sync ? draft.commonText : (draft.texts[channel_id] ?? draft.commonText),
-      scheduled_at: draft.scheduledAt,
+      scheduled_at: draft.scheduledAts && channel_id in draft.scheduledAts ? draft.scheduledAts[channel_id] : draft.scheduledAt,
       media_id: draft.sync
         ? draft.commonMediaId
         : (channel_id in draft.mediaIds ? draft.mediaIds[channel_id] : draft.commonMediaId),
@@ -719,28 +721,34 @@ export function placeGroups(
     seen.add(group.id);
     const posts = group.posts.filter((p) => visibleChannelIds.has(p.channel_id));
     if (posts.length === 0) continue;
-    const status = groupDisplayStatus(posts);
-    const alerts = alertsByChannel(posts, channelsById);
-    // La date de la carte (et donc celle que garde un glisser-déposer) vient des déclinaisons non
-    // publiées ; les publiées ne comptent que si aucune non publiée n'est datée.
-    const datesOf = (list: SocialPost[]) => list
-      .filter((p) => p.scheduled_at)
-      .map((p) => p.scheduled_at as string)
-      .sort((a, b) => Date.parse(a) - Date.parse(b));
-    const pending = datesOf(posts.filter((p) => p.publication_status !== "published"));
-    const all = datesOf(posts);
-    if (all.length === 0) {
-      undated.push({ group, posts, status, scheduledAt: null, alerts });
+    const dated = posts.filter((p) => p.scheduled_at);
+    if (dated.length === 0) {
+      undated.push({ group, posts, status: groupDisplayStatus(posts), scheduledAt: null, alerts: alertsByChannel(posts, channelsById) });
       continue;
     }
-    // Une date de la plage chargée passe avant une date hors plage : sinon la carte serait rangée
-    // sur un jour absent de la grille et disparaîtrait de la vue.
-    const inRange = (list: string[]) => list.find((d) => Date.parse(d) >= from && Date.parse(d) < to);
-    const scheduledAt = inRange(pending) ?? inRange(all) ?? pending[0] ?? all[0];
-    const key = parisDayKey(scheduledAt);
-    const day = byDay.get(key) ?? [];
-    day.push({ group, posts, status, scheduledAt, alerts });
-    byDay.set(key, day);
+    // Chaque déclinaison s'affiche à sa propre date : une carte par jour de Paris. Une déclinaison
+    // sans date suit la carte de la première déclinaison non publiée datée (comportement d'origine).
+    const firstPending = [...dated]
+      .filter((p) => p.publication_status !== "published")
+      .sort((a, b) => Date.parse(a.scheduled_at as string) - Date.parse(b.scheduled_at as string))
+      .find((p) => Date.parse(p.scheduled_at as string) >= from && Date.parse(p.scheduled_at as string) < to)
+      ?? dated.find((p) => p.publication_status !== "published");
+    const anchorKey = parisDayKey((firstPending ?? dated[0]).scheduled_at as string);
+    const byKey = new Map<string, SocialPost[]>();
+    for (const p of posts) {
+      const key = p.scheduled_at ? parisDayKey(p.scheduled_at) : anchorKey;
+      byKey.set(key, [...(byKey.get(key) ?? []), p]);
+    }
+    for (const [key, dayPosts] of byKey) {
+      const datesOf = (list: SocialPost[]) => list
+        .filter((p) => p.scheduled_at)
+        .map((p) => p.scheduled_at as string)
+        .sort((a, b) => Date.parse(a) - Date.parse(b));
+      const scheduledAt = datesOf(dayPosts.filter((p) => p.publication_status !== "published"))[0] ?? datesOf(dayPosts)[0];
+      const day = byDay.get(key) ?? [];
+      day.push({ group, posts: dayPosts, status: groupDisplayStatus(dayPosts), scheduledAt, alerts: alertsByChannel(dayPosts, channelsById) });
+      byDay.set(key, day);
+    }
   }
   for (const day of byDay.values()) day.sort((a, b) => Date.parse(a.scheduledAt as string) - Date.parse(b.scheduledAt as string));
   return { undated, byDay };
@@ -837,11 +845,22 @@ export async function deleteGroup(groupId: string): Promise<void> {
   if (!data?.length) throw new Error(GROUP_NOT_DELETED_MESSAGE);
 }
 
+/** Date de certaines déclinaisons non publiées seulement (carte d'une déclinaison à sa propre date). */
+export async function setPostsDate(postIds: string[], scheduledAt: string): Promise<void> {
+  const { data, error } = await db.from("social_posts")
+    .update({ scheduled_at: scheduledAt })
+    .in("id", postIds)
+    .neq("publication_status", "published")
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Déclinaison introuvable ou modification non autorisée");
+}
+
 /** Copie du groupe telle qu'après setGroupDate (mise à jour optimiste) : la date change, jamais le statut. */
-export function withGroupDate(group: SocialContentGroup, scheduledAt: string | null): SocialContentGroup {
+export function withGroupDate(group: SocialContentGroup, scheduledAt: string | null, postIds?: string[]): SocialContentGroup {
   return {
     ...group,
-    posts: group.posts.map((p) => (p.publication_status === "published" ? p : {
+    posts: group.posts.map((p) => (p.publication_status === "published" || (postIds && !postIds.includes(p.id)) ? p : {
       ...p,
       scheduled_at: scheduledAt,
     })),
