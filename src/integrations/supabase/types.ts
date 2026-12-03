@@ -14064,6 +14064,7 @@ export type Database = {
           end_date: string | null
           equipment_ready: boolean
           evaluation_link: string
+          excluded_from_bpf_and_audit: boolean
           financeur_name: string | null
           financeur_same_as_sponsor: boolean
           financeur_url: string | null
@@ -14142,6 +14143,7 @@ export type Database = {
           end_date?: string | null
           equipment_ready?: boolean
           evaluation_link: string
+          excluded_from_bpf_and_audit?: boolean
           financeur_name?: string | null
           financeur_same_as_sponsor?: boolean
           financeur_url?: string | null
@@ -14219,6 +14221,7 @@ export type Database = {
           end_date?: string | null
           equipment_ready?: boolean
           evaluation_link?: string
+          excluded_from_bpf_and_audit?: boolean
           financeur_name?: string | null
           financeur_same_as_sponsor?: boolean
           financeur_url?: string | null

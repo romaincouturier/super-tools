@@ -22,6 +22,7 @@ import TrainingFormulasManager from "@/components/formations/TrainingFormulasMan
 import TrainingSurveyResults from "@/components/formations/TrainingSurveyResults";
 import TrainingTranscriptsSection from "@/components/formations/TrainingTranscriptsSection";
 import AttestationsSection from "@/components/attestations/AttestationsSection";
+import { setTrainingQualiopiExclusion } from "@/services/trainings";
 
 import { useFormationDetail } from "@/hooks/useFormationDetail";
 import { sendVenueBookingRequest } from "@/services/training-venues";
@@ -31,6 +32,7 @@ import { fr } from "date-fns/locale";
 const FormationDetail = () => {
   const fd = useFormationDetail();
   const [sendingVenueBooking, setSendingVenueBooking] = useState(false);
+  const [qualiopiExclusionSaving, setQualiopiExclusionSaving] = useState(false);
   const { markSeen: markSurveySeen } = useNewSurveyResponses("training");
 
   useEffect(() => {
@@ -48,6 +50,25 @@ const FormationDetail = () => {
       toastError(fd.toast, "Impossible d'envoyer la demande de réservation.");
     } finally {
       setSendingVenueBooking(false);
+    }
+  };
+
+  const handleToggleQualiopiExclusion = async (excluded: boolean) => {
+    if (!fd.training || qualiopiExclusionSaving) return;
+    setQualiopiExclusionSaving(true);
+    try {
+      await setTrainingQualiopiExclusion(fd.training.id, excluded, fd.user?.id);
+      fd.setTraining({ ...fd.training, excluded_from_bpf_and_audit: excluded });
+      fd.toast({
+        title: excluded ? "Session exclue du BPF et de l’audit blanc" : "Session réintégrée",
+        description: excluded
+          ? "Elle ne sera plus comptée ni échantillonnée dans les prochains contrôles."
+          : "Elle redevient éligible au BPF et aux prochains contrôles de l’audit blanc.",
+      });
+    } catch (error) {
+      toastError(fd.toast, "Impossible de modifier l’exclusion de cette session.", { cause: error });
+    } finally {
+      setQualiopiExclusionSaving(false);
     }
   };
 
@@ -81,10 +102,12 @@ const FormationDetail = () => {
   );
   const bpfHasParticipants = fd.participants.length > 0;
   const bpfTrainingNeedsAttention =
+    !fd.training.excluded_from_bpf_and_audit &&
     bpfHasParticipants &&
     !bpfIsInter &&
     (bpfTrainingMissingSource || bpfTrainingMissingType);
   const bpfParticipantsNeedAttention =
+    !fd.training.excluded_from_bpf_and_audit &&
     bpfHasParticipants &&
     (bpfSomeMissingType ||
       (bpfIsInter && bpfTrainingMissingSource && bpfSomeMissingSource));
@@ -143,6 +166,8 @@ const FormationDetail = () => {
             getFormatLabel={fd.getFormatLabel}
             calculateTotalDuration={fd.calculateTotalDuration}
             bpfNeedsAttention={bpfTrainingNeedsAttention}
+            qualiopiExclusionSaving={qualiopiExclusionSaving}
+            onToggleQualiopiExclusion={handleToggleQualiopiExclusion}
           />
           <FormationDetailParticipants
             training={fd.training}

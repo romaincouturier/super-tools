@@ -17,6 +17,7 @@ import { useAuditRuns } from "@/hooks/useAuditRuns";
 import { useAuditEvidence } from "@/hooks/useAuditEvidence";
 import { AuditEvidencePanel } from "@/components/audit/AuditEvidencePanel";
 import { AuditDayPreparation } from "@/components/audit/AuditDayPreparation";
+import { AuditSendEvidenceList } from "@/components/audit/AuditSendEvidenceList";
 import type { AuditEvidence } from "@/services/auditEvidence";
 import { evidenceStatus, latestEvidence, mergeEvidenceAnswers } from "../../supabase/functions/_shared/audit-evidence";
 import {
@@ -373,6 +374,7 @@ export default function AuditBlanc() {
                                       <div className="min-w-0">
                                         <p>{c.label}</p>
                                         <p className="text-xs text-muted-foreground">{c.detail}</p>
+                                        <AuditSendEvidenceList items={facts.sendEvidence?.[c.id] ?? []} />
                                         {(c.status === 'ko' || finding.blocked.includes(c.id)) && (
                                           <div className="mt-2 space-y-2">
                                             {facts.affectedItems?.[c.id]?.map((item, index) => <div key={`${item.href}-${index}`}><Link className="text-primary underline" to={item.href}>{isDemoMode ? maskText(item.label) : item.label}</Link><p>{item.missing}</p></div>)}

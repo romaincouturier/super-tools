@@ -3,8 +3,24 @@ import {
   mapSourceToBpfLine,
   calcScheduleHours,
   totalBpfProduits,
+  shouldIncludeTrainingInBpf,
   type BpfLineKey,
 } from "./bpfCalculations";
+
+describe("shouldIncludeTrainingInBpf", () => {
+  it("exclut une session explicitement exclue du BPF et de l’audit blanc", () => {
+    expect(shouldIncludeTrainingInBpf({ excluded_from_bpf_and_audit: true })).toBe(false);
+  });
+
+  it("réintègre la session dès que l’exclusion est retirée", () => {
+    expect(shouldIncludeTrainingInBpf({ excluded_from_bpf_and_audit: false })).toBe(true);
+  });
+
+  it("conserve les exclusions existantes pour annulation et gratuité", () => {
+    expect(shouldIncludeTrainingInBpf({ is_cancelled: true })).toBe(false);
+    expect(shouldIncludeTrainingInBpf({ is_free: true })).toBe(false);
+  });
+});
 
 // ── mapSourceToBpfLine ────────────────────────────────────────────────────────
 

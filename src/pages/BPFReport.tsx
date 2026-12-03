@@ -33,6 +33,7 @@ import {
   mapSourceToBpfLine,
   calcScheduleHours,
   totalBpfProduits,
+  shouldIncludeTrainingInBpf,
   type SourceFinancement,
 } from "@/lib/bpfCalculations";
 
@@ -62,7 +63,7 @@ interface TrainingRow {
 }
 
 function toTrainingRow(row: Record<string, unknown>): TrainingRow | null {
-  if (row.is_cancelled === true || row.is_free === true) return null;
+  if (!shouldIncludeTrainingInBpf(row)) return null;
   return {
     id: String(row.id ?? ""),
     source_financement_bpf: (row.source_financement_bpf as SourceFinancement | null) ?? null,

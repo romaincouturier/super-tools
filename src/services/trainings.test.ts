@@ -47,6 +47,7 @@ const {
   getTraining,
   deleteTraining,
   updateTraining,
+  setTrainingQualiopiExclusion,
   fetchAllTrainings,
   fetchTrainingNames,
   fetchUpcomingTrainings,
@@ -97,6 +98,20 @@ describe("trainings service", () => {
       expect(mockFrom).toHaveBeenCalledWith("trainings");
       expect(mockUpdate).toHaveBeenCalledWith({ training_name: "Updated" });
       expect(mockEq).toHaveBeenCalledWith("id", "t1");
+    });
+  });
+
+  describe("setTrainingQualiopiExclusion", () => {
+    it.each([true, false])("enregistre l’exclusion réversible et son auteur (%s)", async (excluded) => {
+      mockEq.mockReturnValue({ data: null, error: null });
+      await setTrainingQualiopiExclusion("t1", excluded, "user-1");
+      expect(mockUpdate).toHaveBeenCalledWith({ excluded_from_bpf_and_audit: excluded });
+      expect(mockFrom).toHaveBeenCalledWith("activity_logs");
+      expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({
+        action_type: "training_qualiopi_exclusion_changed",
+        user_id: "user-1",
+        details: { training_id: "t1", excluded_from_bpf_and_audit: excluded },
+      }));
     });
   });
 

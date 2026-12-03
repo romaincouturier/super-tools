@@ -1,5 +1,12 @@
 # Roadmap
 
+## Exclusion BPF/audit et preuves d’envoi Qualiopi (2026-12-03)
+- [x] Case réversible sur la fiche, badge, exclusion de toutes les sections BPF et des alertes de complétude, droits staff inchangés et traces d’activité pour les tests exclusion/réintégration.
+- [x] Filtre avant la limite des cinq sessions pour l’écran et le bilan quotidien, sans autre changement d’échantillonnage ; contrôles globaux des formateurs inchangés.
+- [x] Indicateurs 4, 5 (notation), 8 et 11 documentés par les seuls envois Resend journalisés sans réponse ; date, relances et contenu consultables. Indicateur 30 et réponses reçues inchangés, emails sans rapport ignorés.
+- [x] 68 tests ciblés, typecheck et 103 règles réussis. Parcours réel : « Modélisation avancée » exclue, absente du nouvel échantillon, puis réintégrée et relue non exclue ; preuve du recueil d’octobre consultée. Aucun email envoyé, aucun audit enregistré.
+- [x] run-qualiopi-audit déployée sans invocation ; prochain mail planifié non exécuté manuellement. Front à publier.
+
 ## Diagnostic BOAMP et PLACE (2026-12-02)
 - [x] Appel manuel depuis le 26/11 : HTTP 200 en 10,26 s, 63 avis lus, deux retenus sans erreur ; un nouveau BOAMP créé et l’avis du 26/11 mis à jour sans changer son No Go.
 - [x] boamp-sync-daily décalé seul à 07:23 UTC, actif et relu ; authentification et contenu du callback historique conservés.

@@ -5,6 +5,7 @@
 import { db, throwIfError } from "@/lib/supabase-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import type { ReadRepository } from "./repository";
+import { logActivity } from "./activityLog";
 
 
 /** Fetch a single training by ID */
@@ -42,6 +43,16 @@ export async function updateTraining(id: string, updates: Record<string, unknown
       console.warn("reconcile-welcome-emails failed:", err);
     }
   }
+}
+
+export async function setTrainingQualiopiExclusion(id: string, excluded: boolean, userId?: string) {
+  await updateTraining(id, { excluded_from_bpf_and_audit: excluded });
+  await logActivity({
+    actionType: "training_qualiopi_exclusion_changed",
+    recipientEmail: "system",
+    userId,
+    details: { training_id: id, excluded_from_bpf_and_audit: excluded },
+  });
 }
 
 

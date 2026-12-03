@@ -24,6 +24,16 @@ export type BpfLineKey =
   | "ligne3" | "ligne4" | "ligne5" | "ligne6" | "ligne7" | "ligne8"
   | "ligne9" | "ligne10" | "ligne11" | "unclassified";
 
+export function shouldIncludeTrainingInBpf(training: {
+  is_cancelled?: boolean | null;
+  is_free?: boolean | null;
+  excluded_from_bpf_and_audit?: boolean | null;
+}): boolean {
+  return training.is_cancelled !== true
+    && training.is_free !== true
+    && training.excluded_from_bpf_and_audit !== true;
+}
+
 export function mapSourceToBpfLine(source: SourceFinancement | null): BpfLineKey {
   switch (source) {
     case "entreprise":               return "ligne1";

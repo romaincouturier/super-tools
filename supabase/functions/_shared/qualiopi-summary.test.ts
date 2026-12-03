@@ -67,6 +67,55 @@ describe('Bilan audit', () => {
     expect(facts.sampleWithEvaluations).toBe(1);
     expect(facts.sampleWithObjectiveRatings).toBe(0);
   });
+  it('accepte le recueil des besoins et le positionnement envoyés sans réponse, avec leurs preuves', () => {
+    const facts = buildFacts({ ...raw, solicitations: [
+      { id: 'mail-1', training_id: 't', email_type: 'scheduled_needs_survey', sent_at: '2026-10-01T09:00:12Z' },
+      { id: 'mail-2', training_id: 't', email_type: 'needs_survey_reminder', sent_at: '2026-10-05T09:00:12Z' },
+    ] });
+    expect(facts.sampleWithNeedsSurvey).toBe(1);
+    expect(facts.sampleWithPositioning).toBe(1);
+    expect(facts.affectedItems?.['4.recueil']).toBeUndefined();
+    expect(facts.affectedItems?.['8.prerequis']).toBeUndefined();
+    expect(facts.sendEvidence?.['4.recueil']).toEqual([{ trainingId: 't', trainingName: 't', sentAt: '2026-10-01T09:00:12Z', emailIds: ['mail-1', 'mail-2'], reminderCount: 1 }]);
+    expect(auditPlan().filter(p => [4, 8].includes(p.indicator.number)).map(p => evaluateIndicator(p, facts, {}).checks[0].status)).toEqual(['ok', 'ok']);
+  });
+  it('accepte les relances d’évaluation sans réponse pour les objectifs et l’évaluation de fin, pas pour les appréciations reçues', () => {
+    const facts = buildFacts({ ...raw, solicitations: [
+      { id: 'mail-1', training_id: 't', email_type: 'thank_you', sent_at: '2026-10-29T15:07:27Z' },
+      { id: 'mail-2', training_id: 't', email_type: 'scheduled_evaluation_reminder_1', sent_at: '2026-11-02T15:15:08Z' },
+      { id: 'mail-3', training_id: 't', email_type: 'scheduled_evaluation_reminder_2', sent_at: '2026-11-05T15:15:08Z' },
+    ] });
+    expect(facts.sampleWithObjectiveRatings).toBe(1);
+    expect(facts.sampleWithEvaluations).toBe(1);
+    expect(facts.sampleWithEvaluationResponses).toBe(0);
+    expect(facts.sendEvidence?.['11.evaluation']?.[0].reminderCount).toBe(2);
+    for (const [indicator, checkId] of [[5, '5.evaluables'], [11, '11.evaluation']] as const) {
+      const plan = auditPlan().find(p => p.indicator.number === indicator);
+      expect(plan && evaluateIndicator(plan, facts, {}).checks.find(c => c.id === checkId)?.status).toBe('ok');
+    }
+    const plan30 = auditPlan().find(p => p.indicator.number === 30);
+    expect(plan30 && evaluateIndicator(plan30, facts, {}).checks.find(c => c.id === '30.beneficiaires')?.status).toBe('ko');
+  });
+  it('ne transforme pas une réponse reçue en envoi sans réponse et n’invente pas les notes manquantes', () => {
+    const facts = buildFacts({ ...raw,
+      submittedEvaluations: [{ training_id: 't', objectifs_evaluation: [] }],
+      solicitations: [{ id: 'mail-1', training_id: 't', email_type: 'thank_you', sent_at: '2026-10-29T15:07:27Z' }],
+    });
+    expect(facts.sampleWithEvaluations).toBe(1);
+    expect(facts.sampleWithObjectiveRatings).toBe(0);
+    expect(facts.sendEvidence?.['11.evaluation']).toEqual([]);
+    expect(facts.affectedItems?.['5.evaluables']?.[0].missing).toContain('Aucune notation');
+  });
+  it('ignore les emails sans rapport avec les questionnaires à documenter', () => {
+    const facts = buildFacts({ ...raw, solicitations: [
+      { id: 'mail-1', training_id: 't', email_type: 'post_evaluation', sent_at: '2026-10-29T15:07:27Z' },
+      { id: 'mail-2', training_id: 't', email_type: 'today_reminder', sent_at: '2026-10-12T04:30:09Z' },
+    ] });
+    expect(facts.sampleWithNeedsSurvey).toBe(0);
+    expect(facts.sampleWithEvaluations).toBe(0);
+    expect(facts.sendEvidence?.['4.recueil']).toEqual([]);
+    expect(facts.sendEvidence?.['11.evaluation']).toEqual([]);
+  });
   it('ne déclare pas un processus absent faute de réponses à froid', () => {
     const plan = auditPlan().find(p => p.indicator.number === 30);
     if (!plan) throw new Error('Indicateur 30 absent');

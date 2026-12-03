@@ -45,10 +45,10 @@ const recommendations: Record<string, [string, number]> = {
   '1.mentions': ['Complète les mentions manquantes des formations actives dans le catalogue.', 15],
   '2.calcul': ['Vérifie les évaluations recueillies et prépare le taux de satisfaction par formation.', 10],
   '2.methode': ['Ajoute la méthode de calcul au texte de diffusion des résultats.', 10],
-  '4.recueil': ['Vérifie les dossiers des sessions terminées sans questionnaire reçu ; conserve aussi les comptes rendus de besoin recueillis hors formulaire.', 20],
-  '5.evaluables': ['Vérifie les réponses objectif par objectif sur les sessions terminées et joins les évaluations externes si elles existent.', 15],
+  '4.recueil': ['Vérifie les dossiers des sessions terminées sans questionnaire reçu ni envoi tracé ; conserve aussi les comptes rendus de besoin recueillis hors formulaire.', 20],
+  '5.evaluables': ['Vérifie les réponses objectif par objectif et la trace des sollicitations sur les sessions terminées ; joins les évaluations externes si elles existent.', 15],
   '6.programme': ['Rattache le programme ou le parcours à chaque session concernée.', 10],
-  '8.prerequis': ['Complète le positionnement manquant et documente séparément la vérification des prérequis applicables.', 15],
+  '8.prerequis': ['Complète le positionnement manquant ou vérifie la trace de sa demande ; documente séparément la vérification des prérequis applicables.', 15],
   '9.convocation': ['Vérifie les emails de bienvenue/convocation des sessions concernées ; joins une preuve si la convocation a été faite hors application.', 10],
   '9.reglement': ['Publie le règlement intérieur depuis les paramètres généraux.', 10],
   '11.evaluation': ['Vérifie les évaluations de fin manquantes sur les sessions terminées ; conserve une preuve des sollicitations sans réponse.', 15],
@@ -113,7 +113,7 @@ export function auditEmailModel(facts: AuditFacts, answers: Record<string, Answe
     }
   }
   const prioritized = [...grouped.values()];
-  return { summary, globalState, changeNote: unchanged ? 'Aucun changement depuis le dernier envoi. Voici les trois actions prioritaires encore à traiter.' : 'Les contrôles portent sur les cinq dernières sessions terminées non annulées. Les preuves non détectables restent à compléter, pas à déclarer absentes.', actions: unchanged ? prioritized.slice(0, 3) : prioritized };
+  return { summary, globalState, changeNote: unchanged ? 'Aucun changement depuis le dernier envoi. Voici les trois actions prioritaires encore à traiter.' : 'Les contrôles portent sur les cinq dernières sessions terminées non annulées et non exclues. Les preuves non détectables restent à compléter, pas à déclarer absentes.', actions: unchanged ? prioritized.slice(0, 3) : prioritized };
 }
 
 export function selectAuditFocus(actions: AuditAction[], previous: number[] = []): number[] {

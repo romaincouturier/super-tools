@@ -59,6 +59,7 @@ export interface Training {
   venue_booking_sent_at?: string | null;
   source_financement_bpf?: string | null;
   type_stagiaire_bpf?: string | null;
+  excluded_from_bpf_and_audit?: boolean;
 }
 
 export interface Schedule {

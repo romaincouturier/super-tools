@@ -65,6 +65,7 @@ interface Training {
   is_permanent?: boolean | null;
   sold_price_ht?: number | null;
   is_free?: boolean;
+  excluded_from_bpf_and_audit?: boolean;
   participant_count?: number;
   /** Number of participants with payment_mode=invoice and no invoice_file_url */
   unbilled_count?: number;
@@ -214,7 +215,7 @@ const Formations = () => {
           participant_count: countMap.get(t.id) || 0,
           unbilled_count: t.is_free ? 0 : unbilledCount,
           is_intra: isIntra,
-          bpf_incomplete: t.is_free ? false : bpfIncomplete,
+          bpf_incomplete: t.is_free || t.excluded_from_bpf_and_audit ? false : bpfIncomplete,
         };
       });
       setTrainings(trainingsWithCount);

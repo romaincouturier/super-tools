@@ -33,8 +33,25 @@ export interface AuditAffectedItem {
   missing: string;
 }
 
+export interface AuditSendEvidence {
+  trainingId: string;
+  trainingName: string;
+  sentAt: string;
+  emailIds: string[];
+  reminderCount: number;
+}
+
+export const NEEDS_SOLICITATION_EMAIL_TYPES = [
+  'needs_survey', 'scheduled_needs_survey', 'needs_survey_reminder', 'scheduled_needs_survey_reminder',
+] as const;
+export const EVALUATION_SOLICITATION_EMAIL_TYPES = [
+  'thank_you', 'evaluation', 'evaluation_reminder', 'evaluation_reminder_1', 'evaluation_reminder_2',
+  'scheduled_evaluation_reminder_1', 'scheduled_evaluation_reminder_2',
+] as const;
+
 export interface AuditFacts {
   affectedItems?: Record<string, AuditAffectedItem[]>;
+  sendEvidence?: Record<string, AuditSendEvidence[]>;
   auditFocus?: number[];
   sample?: Array<{ trainingId: string; trainingName: string; endDate: string | null }>;
   /** Indicateur 1 */
@@ -51,6 +68,7 @@ export interface AuditFacts {
   sampleWithNeedsSurvey: number;
   sampleWithPrerequisiteCheck: number;
   sampleWithEvaluations: number;
+  sampleWithEvaluationResponses?: number;
   sampleWithObjectiveRatings?: number;
   sampleWithPositioning?: number;
   sampleWithConvocation: number;
@@ -148,6 +166,12 @@ function ratio(done: number, total: number, noun: string, zeroDetail?: string): 
   return done >= total ? ok(detail) : ko(detail);
 }
 
+function ratioWithSendEvidence(done: number, total: number, noun: string, sendEvidenceCount: number): CheckOutcome {
+  const outcome = ratio(done, total, noun);
+  if (sendEvidenceCount > 0) outcome.detail += `, dont ${sendEvidenceCount} avec envoi tracé sans réponse`;
+  return outcome;
+}
+
 const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
   1: {
     checks: [
@@ -203,8 +227,8 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
     checks: [
       {
         id: "4.recueil",
-        label: "Recueil des besoins rempli sur les sessions échantillonnées",
-        run: (f) => ratio(f.sampleWithNeedsSurvey, f.sampleSize, "sessions"),
+        label: "Recueil des besoins rempli ou envoyé sans réponse sur les sessions échantillonnées",
+        run: (f) => ratioWithSendEvidence(f.sampleWithNeedsSurvey, f.sampleSize, "sessions", f.sendEvidence?.['4.recueil']?.length ?? 0),
         onEmpty: "cannot_conclude",
       },
     ],
@@ -226,8 +250,8 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
       },
       {
         id: "5.evaluables",
-        label: "Les objectifs sont notés un à un par les participants",
-        run: (f) => ratio(f.sampleWithObjectiveRatings ?? f.sampleWithEvaluations, f.sampleSize, "sessions avec objectifs évalués"),
+        label: "Objectifs notés un à un ou évaluation envoyée sans réponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithObjectiveRatings ?? f.sampleWithEvaluations, f.sampleSize, "sessions avec objectifs évalués", f.sendEvidence?.['5.evaluables']?.length ?? 0),
         onEmpty: "cannot_conclude",
       },
     ],
@@ -254,8 +278,8 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
     checks: [
       {
         id: "8.prerequis",
-        label: "Positionnement recueilli à l'entrée (niveau, compétences ou prérequis)",
-        run: (f) => ratio(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionnées"),
+        label: "Positionnement recueilli ou demande envoyée sans réponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionnées", f.sendEvidence?.['8.prerequis']?.length ?? 0),
         onEmpty: "cannot_conclude",
       },
     ],
@@ -314,8 +338,8 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
     checks: [
       {
         id: "11.evaluation",
-        label: "Évaluation de fin recueillie sur les sessions échantillonnées",
-        run: (f) => ratio(f.sampleWithEvaluations, f.sampleSize, "sessions"),
+        label: "Évaluation de fin recueillie ou envoyée sans réponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithEvaluations, f.sampleSize, "sessions", f.sendEvidence?.['11.evaluation']?.length ?? 0),
         onEmpty: "cannot_conclude",
       },
     ],
@@ -584,7 +608,7 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
       {
         id: "30.beneficiaires",
         label: "Appréciations des bénéficiaires recueillies",
-        run: (f) => ratio(f.sampleWithEvaluations, f.sampleSize, "sessions"),
+        run: (f) => ratio(f.sampleWithEvaluationResponses ?? f.sampleWithEvaluations, f.sampleSize, "sessions"),
         onEmpty: "cannot_conclude",
       },
       {
@@ -909,6 +933,7 @@ export interface RawAuditData {
   submittedSurveys: Array<{ training_id: string; prerequis_validation: string | null; niveau_actuel?: number | null; competences_actuelles?: string | null }>;
   participants: Array<{ training_id: string; needs_survey_sent_at: string | null }>;
   invitationTrainingIds?: string[];
+  solicitations?: Array<{ id: string; training_id: string; participant_id?: string | null; email_type: string; sent_at: string }>;
   adequacy: Array<{ training_id: string }>;
   reglementUrl: string | null;
   activeVhdProcedures: number;
@@ -968,6 +993,29 @@ function coursesWithMandatoryLessons(raw: RawAuditData): number {
   return raw.lmsCourseIds.filter((id) => covered.has(id)).length;
 }
 
+function collectSendEvidence(
+  raw: RawAuditData,
+  emailTypes: readonly string[],
+  respondedTrainingIds: Set<string>,
+): AuditSendEvidence[] {
+  const allowedTypes = new Set(emailTypes);
+  return raw.sampleTrainings.flatMap((training) => {
+    if (respondedTrainingIds.has(training.id)) return [];
+    const emails = (raw.solicitations ?? [])
+      .filter((email) => email.training_id === training.id && allowedTypes.has(email.email_type))
+      .sort((a, b) => a.sent_at.localeCompare(b.sent_at) || a.id.localeCompare(b.id));
+    if (emails.length === 0) return [];
+    const firstRequest = emails.find((email) => !email.email_type.includes('reminder')) ?? emails[0];
+    return [{
+      trainingId: training.id,
+      trainingName: training.training_name ?? training.id,
+      sentAt: firstRequest.sent_at,
+      emailIds: emails.map((email) => email.id),
+      reminderCount: emails.filter((email) => email.email_type.includes('reminder')).length,
+    }];
+  });
+}
+
 export function buildFacts(raw: RawAuditData): AuditFacts {
   const withEvaluation = new Set(raw.submittedEvaluations.map((e) => e.training_id));
   const withSurvey = new Set(raw.submittedSurveys.map((s) => s.training_id));
@@ -981,6 +1029,16 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
   const withObjectiveRatings = new Set(raw.submittedEvaluations.filter(e =>
     Array.isArray(e.objectifs_evaluation) && e.objectifs_evaluation.some(r => r && typeof r.niveau === 'number' && filled(r.objectif)),
   ).map(e => e.training_id));
+  const needsSendEvidence = collectSendEvidence(raw, NEEDS_SOLICITATION_EMAIL_TYPES, withSurvey);
+  const evaluationSendEvidence = collectSendEvidence(raw, EVALUATION_SOLICITATION_EMAIL_TYPES, withEvaluation);
+  const withNeedsSend = new Set(needsSendEvidence.map((item) => item.trainingId));
+  const withEvaluationSend = new Set(evaluationSendEvidence.map((item) => item.trainingId));
+  const sendEvidence = {
+    '4.recueil': needsSendEvidence,
+    '5.evaluables': evaluationSendEvidence,
+    '8.prerequis': needsSendEvidence,
+    '11.evaluation': evaluationSendEvidence,
+  };
   const withAdequacy = new Set(raw.adequacy.map((a) => a.training_id));
   const docOwners = new Set(raw.trainerDocumentOwners);
 
@@ -1026,13 +1084,13 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     const label = `${t.training_name ?? t.id}${t.end_date ? ` — ${t.end_date}` : ''}`;
     const href = `/formations/${t.id}`;
     const checks: Array<[string, boolean, string]> = [
-      ['4.recueil', withSurvey.has(t.id), 'Aucun questionnaire de besoins complété détecté.'],
+      ['4.recueil', withSurvey.has(t.id) || withNeedsSend.has(t.id), 'Aucun questionnaire complété ni envoi de recueil des besoins tracé.'],
       ['5.objectifs', (t.objectives ?? []).length > 0, 'Objectifs de formation manquants.'],
-      ['5.evaluables', withObjectiveRatings.has(t.id), 'Aucune notation des objectifs détectée.'],
+      ['5.evaluables', withObjectiveRatings.has(t.id) || withEvaluationSend.has(t.id), 'Aucune notation des objectifs ni évaluation envoyée tracée.'],
       ['6.programme', !!(t.program_file_url || t.supports_lms_course_id), 'Aucun programme ou parcours rattaché.'],
-      ['8.prerequis', withPositioning.has(t.id), 'Aucun positionnement renseigné détecté.'],
+      ['8.prerequis', withPositioning.has(t.id) || withNeedsSend.has(t.id), 'Aucun positionnement renseigné ni demande envoyée tracée.'],
       ['9.convocation', withConvocation.has(t.id), 'Aucune convocation ou bienvenue journalisée.'],
-      ['11.evaluation', withEvaluation.has(t.id), 'Aucune évaluation de fin reçue.'],
+      ['11.evaluation', withEvaluation.has(t.id) || withEvaluationSend.has(t.id), 'Aucune évaluation reçue ni sollicitation tracée.'],
       ['18.intervenant', !!t.trainer_id, 'Aucun formateur rattaché.'],
       ['21.adequation', withAdequacy.has(t.id), 'Adéquation formateur/session sans validation datée et nominative.'],
       ['19.referent', (trainerIdsByTraining.get(t.id)?.size ?? 0) <= 8 || (filled(t.pedagogical_referent_name) && filled(t.pedagogical_referent_designated_at)), 'Plus de huit intervenants recensés, sans référent pédagogique nominativement désigné et daté.'],
@@ -1064,6 +1122,7 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
   }
   return {
     affectedItems,
+    sendEvidence,
     sample: raw.sampleTrainings.map(t => ({ trainingId: t.id, trainingName: t.training_name ?? t.id, endDate: t.end_date ?? null })),
     activeFormations: raw.activeFormations.length,
     formationsWithAllDisclosures: raw.activeFormations.filter(
@@ -1081,11 +1140,12 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
       (t) => t.program_file_url || t.supports_lms_course_id,
     ).length,
     sampleWithTrainer: raw.sampleTrainings.filter((t) => t.trainer_id).length,
-    sampleWithNeedsSurvey: raw.sampleIds.filter((id) => withSurvey.has(id)).length,
+    sampleWithNeedsSurvey: raw.sampleIds.filter((id) => withSurvey.has(id) || withNeedsSend.has(id)).length,
     sampleWithPrerequisiteCheck: raw.sampleIds.filter((id) => withPrerequisite.has(id)).length,
-    sampleWithEvaluations: raw.sampleIds.filter((id) => withEvaluation.has(id)).length,
-    sampleWithObjectiveRatings: raw.sampleIds.filter((id) => withObjectiveRatings.has(id)).length,
-    sampleWithPositioning: raw.sampleIds.filter((id) => withPositioning.has(id)).length,
+    sampleWithEvaluations: raw.sampleIds.filter((id) => withEvaluation.has(id) || withEvaluationSend.has(id)).length,
+    sampleWithEvaluationResponses: raw.sampleIds.filter((id) => withEvaluation.has(id)).length,
+    sampleWithObjectiveRatings: raw.sampleIds.filter((id) => withObjectiveRatings.has(id) || withEvaluationSend.has(id)).length,
+    sampleWithPositioning: raw.sampleIds.filter((id) => withPositioning.has(id) || withNeedsSend.has(id)).length,
     sampleWithConvocation: raw.sampleIds.filter((id) => withConvocation.has(id)).length,
     sampleWithTrainerAdequacy: raw.sampleIds.filter((id) => withAdequacy.has(id)).length,
     reglementInterieurPublished: filled(raw.reglementUrl),

@@ -18,6 +18,7 @@ describe('Collecte audit', () => {
     const db = database();
     const result = await collectAuditFacts(db, new Date('2026-11-15T21:20:00Z'));
     expect(db.calls).toContainEqual(['trainings', 'eq', 'is_cancelled', false]);
+    expect(db.calls).toContainEqual(['trainings', 'eq', 'excluded_from_bpf_and_audit', false]);
     expect(db.calls).toContainEqual(['trainings', 'lt', 'end_date', '2026-11-15']);
     expect(db.calls).toContainEqual(['trainings', 'order', 'end_date', { ascending: false }]);
     expect(result.sample[0].endDate).toBe('2026-10-13');

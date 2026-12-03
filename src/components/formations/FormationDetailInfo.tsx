@@ -9,6 +9,8 @@ import { User as UserIconLucide } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { format, parseISO } from "date-fns";
@@ -30,6 +32,8 @@ interface Props {
   getFormatLabel: () => string | null;
   calculateTotalDuration: () => number;
   bpfNeedsAttention?: boolean;
+  qualiopiExclusionSaving: boolean;
+  onToggleQualiopiExclusion: (excluded: boolean) => void;
 }
 
 const FormationDetailInfo = ({
@@ -42,6 +46,8 @@ const FormationDetailInfo = ({
   getFormatLabel,
   calculateTotalDuration,
   bpfNeedsAttention,
+  qualiopiExclusionSaving,
+  onToggleQualiopiExclusion,
 }: Props) => {
   const { isDemoMode } = useDemoMode();
   const { toast } = useToast();
@@ -173,6 +179,24 @@ const FormationDetailInfo = ({
             </>
           )
         )}
+      </div>
+
+      <div className="rounded-lg border p-3 space-y-2">
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="exclude-bpf-audit"
+            checked={training.excluded_from_bpf_and_audit === true}
+            disabled={qualiopiExclusionSaving}
+            onCheckedChange={(checked) => onToggleQualiopiExclusion(checked === true)}
+            aria-label="Exclure du bilan pédagogique et financier et de l’audit blanc"
+          />
+          <Label htmlFor="exclude-bpf-audit" className="cursor-pointer text-sm font-normal leading-5">
+            Exclure du bilan pédagogique et financier et de l’audit blanc
+          </Label>
+        </div>
+        <p className="pl-6 text-xs text-muted-foreground">
+          La session reste consultable. Cette exclusion est réversible et s’applique aux prochains calculs et contrôles.
+        </p>
       </div>
 
       {/* Sponsor */}

@@ -1,4 +1,4 @@
-import { buildFacts, type RawAuditData } from './qualiopi-checks.ts';
+import { buildFacts, EVALUATION_SOLICITATION_EMAIL_TYPES, NEEDS_SOLICITATION_EMAIL_TYPES, type RawAuditData } from './qualiopi-checks.ts';
 
 export async function collectAuditFacts(db: any, now = new Date()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -23,18 +23,19 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     return result.count;
   };
   const sample = await read(db.from('trainings').select('id, training_name, start_date, end_date, objectives, prerequisites, program_file_url, supports_lms_course_id, trainer_id, pedagogical_referent_name, pedagogical_referent_designated_at')
-    .eq('is_cancelled', false).lt('end_date', today).order('end_date', { ascending: false }).order('id').limit(5), 'sessions terminées');
+    .eq('is_cancelled', false).eq('excluded_from_bpf_and_audit', false).lt('end_date', today).order('end_date', { ascending: false }).order('id').limit(5), 'sessions terminées');
   const ids = sample.map((t: any) => t.id);
   const scoped = (table: string, columns: string, filter?: (q: any) => any) => ids.length
     ? all(() => { const q = db.from(table).select(columns).in('training_id', ids); return filter ? filter(q) : q; }, table)
     : Promise.resolve([]);
-  const [formations, evaluations, surveys, invitations, adequacy, settings, vhd, courses, modules, lessons, trainers, documents, watchCount, sourcesCount,
+  const [formations, evaluations, surveys, invitations, solicitationEmails, adequacy, settings, vhd, courses, modules, lessons, trainers, documents, watchCount, sourcesCount,
     partners, cold, sponsors, funder, complaints, risks, improvements, trainerReturns, reminders, solicitations,
     lmsEnrollments, lmsProgress, lmsQuizzes, lmsQuizAttempts, lmsWorkDeposits, lmsAssignmentSubmissions, trainingTrainerLinks] = await Promise.all([
     all(() => db.from('formation_configs').select('id, formation_name, recognition_type, funding_terms, access_delay, accessibility_terms').eq('is_active', true), 'catalogue'),
     scoped('training_evaluations', 'id, training_id, objectifs_evaluation', q => q.eq('etat', 'soumis')),
     scoped('questionnaire_besoins', 'id, training_id, prerequis_validation, niveau_actuel, competences_actuelles', q => q.in('etat', ['complete', 'valide_formateur'])),
     scoped('sent_emails_log', 'id, training_id', q => q.in('email_type', ['welcome', 'scheduled_welcome', 'needs_survey', 'scheduled_needs_survey'])),
+    scoped('sent_emails_log', 'id, training_id, participant_id, email_type, sent_at', q => q.in('email_type', [...new Set([...NEEDS_SOLICITATION_EMAIL_TYPES, ...EVALUATION_SOLICITATION_EMAIL_TYPES])])),
     scoped('trainer_training_adequacy', 'id, training_id', q => q.not('validated_at', 'is', null).not('validated_by', 'is', null)),
     read(db.from('app_settings').select('setting_key, setting_value').in('setting_key', ['reglement_interieur_url', 'referent_handicap_name', 'referent_handicap_email']), 'réglages'),
     all(() => db.from('vhd_procedures').select('id, contact_name, contact_email').eq('status', 'active'), 'procédure'),
@@ -67,7 +68,7 @@ export async function collectAuditFacts(db: any, now = new Date()) {
   const activeVhd = vhd[0];
   const raw: RawAuditData = {
     sampleIds: ids, sampleTrainings: sample, activeFormations: formations, submittedEvaluations: evaluations, submittedSurveys: surveys,
-    participants: [], invitationTrainingIds: invitations.map((e: any) => e.training_id), adequacy,
+    participants: [], invitationTrainingIds: invitations.map((e: any) => e.training_id), solicitations: solicitationEmails, adequacy,
     reglementUrl: setting('reglement_interieur_url'), activeVhdProcedures: vhd.length,
     vhdReferentName: activeVhd?.contact_name ?? null, vhdReferentEmail: activeVhd?.contact_email ?? null,
     lmsCourseIds: courses.map((c: any) => c.id), lmsModules: modules, lmsLessons: lessons,

@@ -1227,6 +1227,11 @@ function ratio(done, total, noun, zeroDetail) {
   const detail = `${done}/${total} ${noun}`;
   return done >= total ? ok(detail) : ko(detail);
 }
+function ratioWithSendEvidence(done, total, noun, sendEvidenceCount) {
+  const outcome = ratio(done, total, noun);
+  if (sendEvidenceCount > 0) outcome.detail += `, dont ${sendEvidenceCount} avec envoi trac\xE9 sans r\xE9ponse`;
+  return outcome;
+}
 var PLANS = {
   1: {
     checks: [
@@ -1275,8 +1280,8 @@ var PLANS = {
     checks: [
       {
         id: "4.recueil",
-        label: "Recueil des besoins rempli sur les sessions \xE9chantillonn\xE9es",
-        run: (f) => ratio(f.sampleWithNeedsSurvey, f.sampleSize, "sessions"),
+        label: "Recueil des besoins rempli ou envoy\xE9 sans r\xE9ponse sur les sessions \xE9chantillonn\xE9es",
+        run: (f) => ratioWithSendEvidence(f.sampleWithNeedsSurvey, f.sampleSize, "sessions", f.sendEvidence?.["4.recueil"]?.length ?? 0),
         onEmpty: "cannot_conclude"
       }
     ],
@@ -1298,8 +1303,8 @@ var PLANS = {
       },
       {
         id: "5.evaluables",
-        label: "Les objectifs sont not\xE9s un \xE0 un par les participants",
-        run: (f) => ratio(f.sampleWithObjectiveRatings ?? f.sampleWithEvaluations, f.sampleSize, "sessions avec objectifs \xE9valu\xE9s"),
+        label: "Objectifs not\xE9s un \xE0 un ou \xE9valuation envoy\xE9e sans r\xE9ponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithObjectiveRatings ?? f.sampleWithEvaluations, f.sampleSize, "sessions avec objectifs \xE9valu\xE9s", f.sendEvidence?.["5.evaluables"]?.length ?? 0),
         onEmpty: "cannot_conclude"
       }
     ],
@@ -1326,8 +1331,8 @@ var PLANS = {
     checks: [
       {
         id: "8.prerequis",
-        label: "Positionnement recueilli \xE0 l'entr\xE9e (niveau, comp\xE9tences ou pr\xE9requis)",
-        run: (f) => ratio(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionn\xE9es"),
+        label: "Positionnement recueilli ou demande envoy\xE9e sans r\xE9ponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionn\xE9es", f.sendEvidence?.["8.prerequis"]?.length ?? 0),
         onEmpty: "cannot_conclude"
       }
     ],
@@ -1385,8 +1390,8 @@ var PLANS = {
     checks: [
       {
         id: "11.evaluation",
-        label: "\xC9valuation de fin recueillie sur les sessions \xE9chantillonn\xE9es",
-        run: (f) => ratio(f.sampleWithEvaluations, f.sampleSize, "sessions"),
+        label: "\xC9valuation de fin recueillie ou envoy\xE9e sans r\xE9ponse",
+        run: (f) => ratioWithSendEvidence(f.sampleWithEvaluations, f.sampleSize, "sessions", f.sendEvidence?.["11.evaluation"]?.length ?? 0),
         onEmpty: "cannot_conclude"
       }
     ],
@@ -1631,7 +1636,7 @@ var PLANS = {
       {
         id: "30.beneficiaires",
         label: "Appr\xE9ciations des b\xE9n\xE9ficiaires recueillies",
-        run: (f) => ratio(f.sampleWithEvaluations, f.sampleSize, "sessions"),
+        run: (f) => ratio(f.sampleWithEvaluationResponses ?? f.sampleWithEvaluations, f.sampleSize, "sessions"),
         onEmpty: "cannot_conclude"
       },
       {

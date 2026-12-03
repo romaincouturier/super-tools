@@ -224,6 +224,9 @@ const FormationDetailHeader = ({
               </>
             )}
             {training.is_cancelled && <Badge variant="destructive">Annulée</Badge>}
+            {training.excluded_from_bpf_and_audit && (
+              <Badge variant="secondary" className="shrink-0">Exclue du BPF et de l’audit blanc</Badge>
+            )}
           </div>
           <p className="text-xs md:text-sm text-muted-foreground truncate">
             {formatDateWithSchedule(training.start_date, training.end_date, schedules)}
