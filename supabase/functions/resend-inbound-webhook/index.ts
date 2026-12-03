@@ -598,6 +598,7 @@ serve(async (req) => {
         subject: emailData.subject,
         from: parsedFrom.email,
         body: emailData.text ?? emailData.html ?? null,
+        html: emailData.html ?? null,
         recipients,
       });
     } catch (tenderError) {

@@ -851,3 +851,10 @@ sonde, puis ingestion manuelle sur une fenêtre large, puis lecture des
 compteurs (`kept`, `excluded`, `unmatched`) avant de programmer
 quoi que ce soit. Si `kept` est élevé, resserrer les pays est le levier le plus
 direct.
+
+## Import des alertes PLACE (03/12/2026)
+
+- Canal : le même que pour AWS (`marches@`), transfert Gmail vers `place@inbound.supertilt.fr` → `resend-inbound-webhook` → `_shared/tender-inbound.ts`.
+- `_shared/tender-place.ts` découpe le tableau HTML : une opportunité par ligne, `source='place'`, `source_ref` = `id` de l'URL « Voir>> », `url_avis` = ce lien, `objet` = intitulé, `acheteur` = Organisme, `nature` = procédure, `type_marche` = catégorie, `dateparution`, `datelimitereponse` (heure de Paris), `cpv_codes` = CPV du rappel de critères, `source_email_id`, `dedup_key` calculée comme BOAMP/TED (acheteur, objet, jour limite).
+- Même préfiltre `matchTender` que les autres sources (mots-clés, CPV suivis, exclusions), statut initial `to_review`. Sans ligne reconnue, le mail suit le circuit générique.
+- Rejeu : une seule alerte PLACE dans Gmail (03/12/2026, consultation 3115072, CCI Loir-et-Cher), écartée par le préfiltre (exclusion « mobilier » trouvée dans « immobilier ») : rien à importer.

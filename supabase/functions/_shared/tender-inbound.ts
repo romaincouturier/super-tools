@@ -20,6 +20,7 @@
 import { parseEmailAddress } from "./email-address.ts";
 import { awsCourierRef, dedupKey, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
 import { ingestTenderEmailNotices, parseTenderEmailNotices } from "./tender-email-notices.ts";
+import { ingestPlaceAlert, isPlaceAlert } from "./tender-place.ts";
 
 export interface InboundAddresses {
   /** Destinataires d'enveloppe, puis en-tête To en repli. */
@@ -95,6 +96,8 @@ export async function routeTenderEmail(
     subject: string | null;
     from: string | null;
     body: string | null;
+    /** HTML brut, utilisé pour les alertes PLACE (tableau sans version texte). */
+    html?: string | null;
     recipients: string[];
   },
 ): Promise<TenderInboundResult> {
@@ -120,6 +123,18 @@ export async function routeTenderEmail(
   if (isAwsAcknowledgement(email.subject) ||
       (isAwsGenericAlert(email.subject) && parseTenderEmailNotices(email.body).length === 0)) {
     return { routed: true, source, created: false, reason: "mail AWS hors avis ignoré" };
+  }
+
+  // PLACE : une opportunité par consultation du tableau. Sans ligne reconnue,
+  // on retombe sur le circuit générique pour ne rien perdre.
+  if (source === "place" || isPlaceAlert(email.subject, email.from)) {
+    const place = await ingestPlaceAlert(supabase, { ...email, body: email.html || email.body });
+    if (place.notices > 0) {
+      return { routed: true, source: "place", created: place.created > 0,
+        reason: place.errors.length
+          ? `${place.created} consultations PLACE retenues sur ${place.notices}, erreurs : ${place.errors.join("; ")}`
+          : `${place.created} consultations PLACE retenues sur ${place.notices}` };
+    }
   }
 
   // Les exclusions portent sur chaque avis, jamais sur tout le digest.
