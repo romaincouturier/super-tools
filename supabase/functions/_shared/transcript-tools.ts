@@ -15,7 +15,7 @@ import { linkTranscriptToTraining } from "./training-transcripts.ts";
 type Supabase = SupabaseClient;
 type Assignment = { transcript_id: string; kind: string; entity_id: string; label: string };
 
-export const TRANSCRIPT_TARGETS = ["opportunity", "mission", "event", "network_contact", "training"] as const;
+export const TRANSCRIPT_TARGETS = ["opportunity", "mission", "event", "network_contact", "training", "testimonial"] as const;
 export type TranscriptTarget = typeof TRANSCRIPT_TARGETS[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -162,6 +162,19 @@ export async function assignTranscript(
     return { status: "assigned", transcript: title, training: res.training, link_id: res.link_id, previous_assignments: elsewhere };
   }
 
+  if (target === "testimonial") {
+    const { data: tm, error: sErr } = await supabase
+      .from("testimonials").select("id, client_name, company, status, source_transcript_id").eq("id", targetId).maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!tm) throw new Error("Testimonial not found");
+    if (tm.source_transcript_id && tm.source_transcript_id !== transcriptId) {
+      throw new Error("Testimonial is already linked to another transcript");
+    }
+    const { error } = await supabase.from("testimonials").update({ source_transcript_id: transcriptId }).eq("id", targetId);
+    if (error) throw new Error(error.message);
+    return { status: "assigned", transcript: title, testimonial: { id: tm.id, client_name: tm.client_name, company: tm.company, status: tm.status }, previous_assignments: elsewhere };
+  }
+
   if (target === "event") {
     const { data: ev, error: eErr } = await supabase.from("events").select("id, title, event_date").eq("id", targetId).maybeSingle();
     if (eErr) throw new Error(eErr.message);
@@ -213,6 +226,8 @@ export async function unassignTranscript(
     ? await supabase.from("crm_card_transcripts").delete().eq("card_id", targetId).eq("transcript_id", transcriptId).select("id")
     : target === "network_contact"
     ? await supabase.from("network_contact_transcripts").delete().eq("contact_id", targetId).eq("transcript_id", transcriptId).select("id")
+    : target === "testimonial"
+    ? await supabase.from("testimonials").update({ source_transcript_id: null }).eq("id", targetId).eq("source_transcript_id", transcriptId).select("id")
     : target === "event"
     ? await supabase.from("event_transcripts").delete().eq("event_id", targetId).eq("transcript_id", transcriptId).select("id")
     : await supabase.from("mission_pages").update({ source_transcript_id: null }).eq("mission_id", targetId).eq("source_transcript_id", transcriptId).select("id");

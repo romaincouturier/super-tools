@@ -12461,6 +12461,7 @@ export type Database = {
           raw_transcript: string | null
           reviewer_notes: string | null
           service_type: string | null
+          source_transcript_id: string | null
           status: string
           updated_at: string
           video_url: string | null
@@ -12478,6 +12479,7 @@ export type Database = {
           raw_transcript?: string | null
           reviewer_notes?: string | null
           service_type?: string | null
+          source_transcript_id?: string | null
           status?: string
           updated_at?: string
           video_url?: string | null
@@ -12494,11 +12496,20 @@ export type Database = {
           raw_transcript?: string | null
           reviewer_notes?: string | null
           service_type?: string | null
+          source_transcript_id?: string | null
           status?: string
           updated_at?: string
           video_url?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "testimonials_source_transcript_id_fkey"
+            columns: ["source_transcript_id"]
+            isOneToOne: false
+            referencedRelation: "transcripts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       time_entries: {
         Row: {

@@ -53,6 +53,8 @@ import {
   refreshTranscripts,
   unassignTranscript,
 } from "../_shared/transcript-tools.ts";
+import { createTestimonialFromTranscript, listTestimonials } from "../_shared/testimonial-tools.ts";
+import { extractTestimonialMeta, parseTestimonialFilename } from "../_shared/google-drive-helper.ts";
 import {
   getSeoPerformance,
   getSeoOpportunities,
@@ -1156,7 +1158,7 @@ const MCP_TOOLS = [
   {
     name: "list_unassigned_transcripts",
     description:
-      "List ready transcripts not yet assigned to any opportunity, mission, event, Réseau contact, training or e-learning lesson, most recent first: id, title, date, source, summary excerpt. Use it to find which call belongs where, then assign_transcript.",
+      "List ready transcripts not yet assigned to any opportunity, mission, event, Réseau contact, training, testimonial or e-learning lesson, most recent first: id, title, date, source, summary excerpt. Use it to find which call belongs where, then assign_transcript.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1170,27 +1172,60 @@ const MCP_TOOLS = [
   {
     name: "assign_transcript",
     description:
-      "Assign a transcript to a CRM opportunity (link), to an event (link), to a mission (creates a mission page from the transcript, like the app does) or to a Réseau contact (network_contact: link + 'meeting' interaction with the summary and transcript link, updates last_contact_date to the meeting date) or to a training (training: link in training_transcripts, logged in activity_logs). If the transcript is already assigned elsewhere, nothing is done and current assignments are returned: confirm with the user, then retry with allow_multiple=true.",
+      "Assign a transcript to a CRM opportunity (link), to an event (link), to a mission (creates a mission page from the transcript, like the app does) or to a Réseau contact (network_contact: link + 'meeting' interaction with the summary and transcript link, updates last_contact_date to the meeting date) or to a training (training: link in training_transcripts, logged in activity_logs) or to an existing testimonial (testimonial: sets testimonials.source_transcript_id; to create the testimonial use create_testimonial_from_transcript). If the transcript is already assigned elsewhere, nothing is done and current assignments are returned: confirm with the user, then retry with allow_multiple=true.",
     inputSchema: {
       type: "object",
       properties: {
         transcript_id: { type: "string" },
-        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact", "training"] },
-        target_id: { type: "string", description: "crm_cards id, missions id, events id, network_contacts id or trainings id" },
+        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact", "training", "testimonial"] },
+        target_id: { type: "string", description: "crm_cards id, missions id, events id, network_contacts id, trainings id or testimonials id" },
         allow_multiple: { type: "boolean", description: "Keep existing assignments and add this one. Default false." },
       },
       required: ["transcript_id", "target_type", "target_id"],
     },
   },
   {
-    name: "unassign_transcript",
+    name: "create_testimonial_from_transcript",
     description:
-      "Remove the link between a transcript and an opportunity, an event, a mission or a Réseau contact. For a mission, the page created from the transcript is kept; for a Réseau contact, the logged meeting interaction is kept; only the link is removed.",
+      "Create a testimonial (Témoignages module) from an existing ready transcript, like the video testimonial import: raw_transcript from the transcript text, client/company/service parsed from the Drive file name then completed by AI only when missing, drive_file_id/drive_file_name from the transcript when its source is google_drive. Never publishes: status pending_review by default. Refuses and returns the existing testimonial if one already exists for this transcript or drive_file_id. The transcript is then linked to the testimonial (no longer in list_unassigned_transcripts). Returns id, client_name, company, status.",
     inputSchema: {
       type: "object",
       properties: {
         transcript_id: { type: "string" },
-        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact"] },
+        client_name: { type: "string" },
+        company: { type: "string" },
+        service_type: { type: "string" },
+        reviewer_notes: { type: "string" },
+        video_url: { type: "string" },
+        drive_file_id: { type: "string", description: "Default: transcript external_id for google_drive sources" },
+        drive_file_name: { type: "string", description: "Default: transcript title for google_drive sources" },
+        status: { type: "string", enum: ["pending_review", "published", "rejected"], description: "Default pending_review" },
+      },
+      required: ["transcript_id"],
+    },
+  },
+  {
+    name: "list_testimonials",
+    description: "List testimonials (most recent first): id, client_name, company, service_type, status, drive file, source transcript. Read only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["pending_review", "published", "rejected"] },
+        company: { type: "string", description: "Partial, case-insensitive match" },
+        since: { type: "string", description: "ISO date: created after it" },
+        limit: { type: "number", description: "Default 50, max 200" },
+      },
+    },
+  },
+  {
+    name: "unassign_transcript",
+    description:
+      "Remove the link between a transcript and an opportunity, an event, a mission, a Réseau contact or a testimonial (the testimonial is kept). For a mission, the page created from the transcript is kept; for a Réseau contact, the logged meeting interaction is kept; only the link is removed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        transcript_id: { type: "string" },
+        target_type: { type: "string", enum: ["opportunity", "mission", "event", "network_contact", "testimonial"] },
         target_id: { type: "string" },
       },
       required: ["transcript_id", "target_type", "target_id"],
@@ -2645,6 +2680,24 @@ async function callTool(
         return textResult(`Assignment error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
+    case "create_testimonial_from_transcript": {
+      try {
+        const res = await createTestimonialFromTranscript(supabase, args, { parseFilename: parseTestimonialFilename, extractMeta: extractTestimonialMeta });
+        await log("create_testimonial_from_transcript");
+        return textResult(JSON.stringify(res));
+      } catch (e) {
+        return textResult(`Testimonial error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
+    case "list_testimonials": {
+      try {
+        const res = await listTestimonials(supabase, args);
+        await log("list_testimonials");
+        return textResult(JSON.stringify(res));
+      } catch (e) {
+        return textResult(`Testimonial error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
     case "create_network_contact": {
       try {
         const res = await createNetworkContact(supabase, await getAllowedUserId(supabase), args);
@@ -3197,7 +3250,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.20.2" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.21.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }
