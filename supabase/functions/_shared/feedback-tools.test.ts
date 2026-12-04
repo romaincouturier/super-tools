@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { logTrainingFeedback, feedbackDate } from "./feedback-tools.ts";
+import { logTrainingFeedback, feedbackDate, updateTrainingFeedback } from "./feedback-tools.ts";
 import { extractPlainText, type GmailMessage } from "./gmail.ts";
 
 const TID = "11111111-1111-1111-1111-111111111111";
@@ -124,4 +124,44 @@ it("participant introuvable : refusé ; participant sans nom : l'email sert d'au
   const { db, inserted } = fakeDb({ participant: { id: PID, first_name: null, last_name: null, email: "a@x.fr", training_id: TID } });
   await logTrainingFeedback(db, { participant_id: PID, content: "x", consent_publication: true, follow_up: " Relancer " }, noop, "me");
   expect(inserted[0]).toMatchObject({ author_name: "a@x.fr", consent_publication: true, follow_up: "Relancer", source: "autre" });
+});
+
+function updDb(before: Record<string, unknown> | null) {
+  const patches: Record<string, unknown>[] = [];
+  const from = () => {
+    const chain: Record<string, unknown> = {};
+    const self = () => chain;
+    Object.assign(chain, { select: self, eq: self });
+    chain.maybeSingle = () => Promise.resolve({ data: before, error: null });
+    chain.update = (p: Record<string, unknown>) => {
+      patches.push(p);
+      const c2: Record<string, unknown> = {};
+      c2.eq = () => c2; c2.select = () => c2;
+      c2.single = () => Promise.resolve({ data: { ...before, ...p }, error: null });
+      return c2;
+    };
+    return chain;
+  };
+  return { db: { from }, patches };
+}
+const FID = "33333333-3333-3333-3333-333333333333";
+
+it("update_training_feedback refuse un id inexistant", async () => {
+  const { db } = updDb(null);
+  await expect(updateTrainingFeedback(db, { feedback_id: FID, consent_publication: true }, noop)).rejects.toThrow(/introuvable/);
+});
+
+it("update_training_feedback passe l'accord à oui et ne met à jour que les champs fournis", async () => {
+  const { db, patches } = updDb({ id: FID, consent_publication: false, follow_up: "x", follow_up_done_at: null });
+  const out = JSON.parse(await updateTrainingFeedback(db, { feedback_id: FID, consent_publication: true, follow_up_done: true }, noop, () => new Date("2026-12-04T10:00:00Z")));
+  expect(patches[0]).toEqual({ consent_publication: true, follow_up_done_at: "2026-12-04T10:00:00.000Z" });
+  expect(out.testimonial_queued).toBe(true);
+  expect(out.follow_up).toBe("x");
+});
+
+it("update_training_feedback vide follow_up_done_at avec follow_up_done=false", async () => {
+  const { db, patches } = updDb({ id: FID, consent_publication: true, follow_up: "x", follow_up_done_at: "2026-11-01T00:00:00Z" });
+  const out = JSON.parse(await updateTrainingFeedback(db, { feedback_id: FID, follow_up_done: false }, noop));
+  expect(patches[0]).toEqual({ follow_up_done_at: null });
+  expect(out.testimonial_queued).toBe(false);
 });

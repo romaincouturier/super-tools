@@ -99,3 +99,52 @@ export async function logTrainingFeedback(db: Db, input: FeedbackInput, log: Log
   await log(`log_training_feedback ${row.id} training:${trainingId}${input.participant_id ? ` participant:${input.participant_id}` : ""}${msg ? ` gmail:${msg.id}` : ""}`);
   return JSON.stringify({ created: true, feedback_id: row.id, training_id: trainingId, participant_id: input.participant_id ?? null, author_name: authorName, content_chars: content.length, email_archive: archive });
 }
+
+export interface FeedbackUpdateInput {
+  feedback_id?: string;
+  consent_publication?: boolean;
+  follow_up?: string | null;
+  follow_up_done?: boolean;
+  content?: string;
+  author_name?: string;
+}
+
+/**
+ * Modifie un retour existant. Le passage de consent_publication à true déclenche le même
+ * trigger que log_training_feedback (trg_training_feedbacks_quote) : témoignage pending_review,
+ * sans doublon grâce à l'index unique source_type/source_id.
+ */
+export async function updateTrainingFeedback(db: Db, input: FeedbackUpdateInput, log: Log, now = () => new Date()): Promise<string> {
+  const id = input.feedback_id;
+  if (!id || !UUID_RE.test(id)) throw new Error("feedback_id doit être un UUID");
+  const { data: before, error: readErr } = await db.from("training_feedbacks")
+    .select("id, consent_publication, follow_up, follow_up_done_at").eq("id", id).maybeSingle();
+  if (readErr) throw new Error(readErr.message);
+  if (!before) throw new Error(`retour introuvable : ${id}`);
+
+  const patch: Record<string, unknown> = {};
+  if (input.consent_publication !== undefined) {
+    if (typeof input.consent_publication !== "boolean") throw new Error("consent_publication doit être un booléen");
+    patch.consent_publication = input.consent_publication;
+  }
+  if (input.follow_up !== undefined) patch.follow_up = input.follow_up?.trim() || null;
+  if (input.follow_up_done !== undefined) {
+    if (typeof input.follow_up_done !== "boolean") throw new Error("follow_up_done doit être un booléen");
+    patch.follow_up_done_at = input.follow_up_done ? (before.follow_up_done_at ?? now().toISOString()) : null;
+  }
+  if (input.content !== undefined) {
+    const c = input.content.trim();
+    if (!c) throw new Error("content ne peut pas être vide");
+    patch.content = c.slice(0, MAX_CONTENT);
+  }
+  if (input.author_name !== undefined) patch.author_name = input.author_name.trim() || null;
+  if (Object.keys(patch).length === 0) throw new Error("Aucun champ à modifier");
+
+  const { data: row, error } = await db.from("training_feedbacks").update(patch).eq("id", id)
+    .select("id, consent_publication, follow_up, follow_up_done_at").single();
+  if (error) throw new Error(error.message);
+
+  const queued = before.consent_publication !== true && row.consent_publication === true;
+  await log(`update_training_feedback ${id} fields:${Object.keys(patch).join(",")}${queued ? " consent:true" : ""}`);
+  return JSON.stringify({ updated: true, ...row, testimonial_queued: queued });
+}

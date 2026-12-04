@@ -84,7 +84,7 @@ import {
 } from "../_shared/mission-tools.ts";
 import { updateOrderItem, ORDER_KANBAN_STATUSES } from "../_shared/order-tools.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError } from "../_shared/author-invitation.ts";
-import { logTrainingFeedback, FEEDBACK_SOURCES, FEEDBACK_AUTHOR_ROLES, type FeedbackInput } from "../_shared/feedback-tools.ts";
+import { logTrainingFeedback, updateTrainingFeedback, type FeedbackUpdateInput, FEEDBACK_SOURCES, FEEDBACK_AUTHOR_ROLES, type FeedbackInput } from "../_shared/feedback-tools.ts";
 import { updateEvent } from "../_shared/event-update-tool.ts";
 import { createProjectAction, listProjectBoard, updateProjectAction } from "../_shared/project-board-tools.ts";
 import {
@@ -1855,7 +1855,7 @@ const MCP_TOOLS = [
   {
     name: "log_training_feedback",
     description:
-      "Record a free-form feedback received after a training (email, phone call, oral), outside the hot/cold questionnaires, in training_feedbacks: it shows in the participant's Retours tab and on the training page, and feeds analyze-evaluations (Qualiopi 30-32). With gmail_message_id, SuperTools fetches the mail itself, archives it (and its attachments) on the participant card (or the training when no participant) exactly like attach_email_to_record, and uses the mail body as the verbatim unless content is given. The same Gmail message is never logged twice. Pass participant_id (training_participants id; the session is deduced) or training_id for a sponsor or unidentified author. Set consent_publication=true only if the author explicitly agreed to be quoted. Get ids from query_database (training_participants, trainings).",
+      "Record a free-form feedback received after a training (email, phone call, oral), outside the hot/cold questionnaires, in training_feedbacks: it shows in the participant's Retours tab and on the training page, and feeds analyze-evaluations (Qualiopi 30-32). With gmail_message_id, SuperTools fetches the mail itself, archives it (and its attachments) on the participant card (or the training when no participant) exactly like attach_email_to_record, and uses the mail body as the verbatim unless content is given. The same Gmail message is never logged twice. Pass participant_id (training_participants id; the session is deduced) or training_id for a sponsor or unidentified author. Set consent_publication=true only if the author explicitly agreed to be quoted. To change an existing feedback (consent given afterwards, follow-up, verbatim, author), use update_training_feedback instead of logging a duplicate. Get ids from query_database (training_participants, trainings).",
     inputSchema: {
       type: "object",
       properties: {
@@ -1870,6 +1870,23 @@ const MCP_TOOLS = [
         consent_publication: { type: "boolean", description: "Author agreed to be quoted as a testimonial. Default false. When true, the text is queued as a testimonial to review" },
         follow_up: { type: "string", description: "Action the feedback calls for (e.g. resend e-learning access). Shows in the daily actions until checked" },
       },
+    },
+  },
+  {
+    name: "update_training_feedback",
+    description:
+      "Update an existing training_feedbacks row by id. Only provided fields change. Setting consent_publication from false to true queues the text as a testimonial to review (pending_review) exactly like log_training_feedback, never twice. follow_up_done=true sets follow_up_done_at (kept if already set), false clears it. Fails if the id does not exist. Returns id, consent_publication, follow_up, follow_up_done_at.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        feedback_id: { type: "string", description: "training_feedbacks id" },
+        consent_publication: { type: "boolean", description: "Author agreed to be quoted" },
+        follow_up: { type: "string", description: "Action the feedback calls for; empty string clears it" },
+        follow_up_done: { type: "boolean", description: "Mark the follow-up done (true) or open again (false)" },
+        content: { type: "string", description: "New verbatim" },
+        author_name: { type: "string", description: "New author name" },
+      },
+      required: ["feedback_id"],
     },
   },
   {
@@ -2918,6 +2935,13 @@ async function callTool(
         return textResult(`Feedback error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
+    case "update_training_feedback": {
+      try {
+        return textResult(await updateTrainingFeedback(supabase, args as unknown as FeedbackUpdateInput, log));
+      } catch (e) {
+        return textResult(`Feedback error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
     case "update_training": {
       try {
         return textResult(await updateTraining(supabase, args as unknown as Parameters<typeof updateTraining>[1], log));
@@ -3250,7 +3274,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.21.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.22.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }
