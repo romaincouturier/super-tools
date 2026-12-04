@@ -27,12 +27,29 @@ const IMPORT_LIMIT = 10;
 /** Pages parcourues au maximum par passage (LIST_LIMIT vidéos chacune). */
 const MAX_PAGES = 20;
 
+/**
+ * SYNCHRO LOOM EN PAUSE (04/12/2026) : Loom n'est plus utilisé et le cookie
+ * connect.sid expiré faisait remonter une erreur Sentry chaque nuit.
+ * Tout appel (planifié, bouton « Forcer Loom », MCP refresh_transcripts) répond
+ * { paused: true } sans contacter Loom.
+ * Pour réactiver : passer LOOM_SYNC_PAUSED à false, renseigner un cookie valide
+ * dans app_settings.loom_session_cookie, redéployer la fonction, puis recréer
+ * si besoin le cron horaire décrit dans supabase/migrations/20261102100000_loom_transcripts.sql.
+ */
+const LOOM_SYNC_PAUSED = true;
+
 Deno.serve(async (req: Request): Promise<Response> => {
   const cors = handleCorsPreflightIfNeeded(req);
   if (cors) return cors;
 
   if (!await isInternalOrAuthenticated(req, "TRANSCRIPTS_CRON_SECRET")) {
     return createErrorResponse("Unauthorized", 401, { fn: "poll-loom-transcripts" });
+  }
+
+  if (LOOM_SYNC_PAUSED) {
+    return new Response(JSON.stringify({ success: true, paused: true, message: "Synchro Loom en pause" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
