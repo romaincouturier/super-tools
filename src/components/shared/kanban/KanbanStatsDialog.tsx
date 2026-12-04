@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AreaChart,
@@ -54,6 +55,7 @@ const CHART_COLORS = [
 function buildCFDSeries(
   items: KanbanStatsItem[],
   columns: KanbanColumnDef[],
+  rangeDays: number | null = 365,
 ): { counts: Array<Record<string, unknown>>; values: Array<Record<string, unknown>> } {
   if (items.length === 0) return { counts: [], values: [] };
 
@@ -64,9 +66,9 @@ function buildCFDSeries(
   }
   const maxDate = startOfDay(new Date());
   let rangeMin = startOfDay(new Date(minTime));
-  if (differenceInCalendarDays(maxDate, rangeMin) > 365) {
+  if (rangeDays !== null && differenceInCalendarDays(maxDate, rangeMin) > rangeDays) {
     rangeMin = new Date(maxDate);
-    rangeMin.setDate(rangeMin.getDate() - 365);
+    rangeMin.setDate(rangeMin.getDate() - rangeDays);
   }
 
   const days = eachDayOfInterval({ start: rangeMin, end: maxDate });
@@ -78,7 +80,7 @@ function buildCFDSeries(
   for (const day of days) {
     const dayEnd = new Date(day);
     dayEnd.setHours(23, 59, 59, 999);
-    const label = format(day, "dd/MM", { locale: fr });
+    const label = format(day, rangeDays === null || rangeDays > 365 ? "dd/MM/yy" : "dd/MM", { locale: fr });
     const countRow: Record<string, unknown> = { date: label, _raw: day };
     const valueRow: Record<string, unknown> = { date: label, _raw: day };
     for (const col of sortedCols) {
@@ -97,6 +99,14 @@ function buildCFDSeries(
 
   return { counts, values };
 }
+
+const CFD_RANGES: Array<{ key: string; label: string; days: number | null }> = [
+  { key: "30", label: "30 jours", days: 30 },
+  { key: "90", label: "3 mois", days: 90 },
+  { key: "180", label: "6 mois", days: 180 },
+  { key: "365", label: "1 an", days: 365 },
+  { key: "all", label: "Tout", days: null },
+];
 
 const formatEuro = (value: number) =>
   `${Math.round(value).toLocaleString("fr-FR")} €`;
@@ -200,10 +210,13 @@ export default function KanbanStatsDialog({
     return sortedCols.length > 0 ? [sortedCols[sortedCols.length - 1].id] : [];
   }, [doneColumnIds, sortedCols]);
 
+  const [cfdRangeKey, setCfdRangeKey] = useState("90");
+  const cfdRangeDays = CFD_RANGES.find((r) => r.key === cfdRangeKey)?.days ?? 90;
+
   // Heavy computations run only while the dialog is open.
   const cfdSeries = useMemo(
-    () => (open ? buildCFDSeries(items, columns) : { counts: [], values: [] }),
-    [open, items, columns],
+    () => (open ? buildCFDSeries(items, columns, cfdRangeDays) : { counts: [], values: [] }),
+    [open, items, columns, cfdRangeDays],
   );
   const cfdData = cfdSeries.counts;
   const controlChart = useMemo(
@@ -234,6 +247,14 @@ export default function KanbanStatsDialog({
           </TabsList>
 
           <TabsContent value="cfd" className="mt-4">
+            <div className="flex flex-wrap items-center gap-1 mb-3" role="group" aria-label="Période">
+              <span className="text-xs text-muted-foreground mr-1">Période :</span>
+              {CFD_RANGES.map((r) => (
+                <Button key={r.key} type="button" size="sm" variant={cfdRangeKey === r.key ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => setCfdRangeKey(r.key)}>
+                  {r.label}
+                </Button>
+              ))}
+            </div>
             {cfdData.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
                 Pas encore de données pour le diagramme de flux cumulé.
@@ -288,6 +309,14 @@ export default function KanbanStatsDialog({
 
           {hasValues && (
             <TabsContent value="value-cfd" className="mt-4">
+              <div className="flex flex-wrap items-center gap-1 mb-3" role="group" aria-label="Période">
+              <span className="text-xs text-muted-foreground mr-1">Période :</span>
+              {CFD_RANGES.map((r) => (
+                <Button key={r.key} type="button" size="sm" variant={cfdRangeKey === r.key ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => setCfdRangeKey(r.key)}>
+                  {r.label}
+                </Button>
+              ))}
+            </div>
               {valueCfdData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   Pas encore de données pour le diagramme de flux cumulé de valeur.
