@@ -34,6 +34,8 @@ interface Props {
   bpfNeedsAttention?: boolean;
   qualiopiExclusionSaving: boolean;
   onToggleQualiopiExclusion: (excluded: boolean) => void;
+  noInvoiceSaving: boolean;
+  onToggleNoInvoice: (noInvoice: boolean) => void;
 }
 
 const FormationDetailInfo = ({
@@ -48,6 +50,8 @@ const FormationDetailInfo = ({
   bpfNeedsAttention,
   qualiopiExclusionSaving,
   onToggleQualiopiExclusion,
+  noInvoiceSaving,
+  onToggleNoInvoice,
 }: Props) => {
   const { isDemoMode } = useDemoMode();
   const { toast } = useToast();
@@ -196,6 +200,24 @@ const FormationDetailInfo = ({
         </div>
         <p className="pl-6 text-xs text-muted-foreground">
           La session reste consultable. Cette exclusion est réversible et s’applique aux prochains calculs et contrôles.
+        </p>
+      </div>
+
+      <div className="rounded-lg border p-3 space-y-2">
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="no-invoice-required"
+            checked={training.no_invoice_required === true}
+            disabled={noInvoiceSaving}
+            onCheckedChange={(checked) => onToggleNoInvoice(checked === true)}
+            aria-label="Facturation : non concernée / déjà réglée hors SuperTools"
+          />
+          <Label htmlFor="no-invoice-required" className="cursor-pointer text-sm font-normal leading-5">
+            Facturation : non concernée / déjà réglée hors SuperTools
+          </Label>
+        </div>
+        <p className="pl-6 text-xs text-muted-foreground">
+          La formation ne remonte plus dans « Factures à émettre ». Réversible.
         </p>
       </div>
 

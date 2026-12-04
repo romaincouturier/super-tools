@@ -1,0 +1,2 @@
+ALTER TABLE public.trainings ADD COLUMN IF NOT EXISTS no_invoice_required boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.trainings.no_invoice_required IS 'Facturation non concernée ou réglée hors SuperTools : exclut la formation de l''alerte Factures à émettre.';

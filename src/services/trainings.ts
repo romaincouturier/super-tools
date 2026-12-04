@@ -55,6 +55,15 @@ export async function setTrainingQualiopiExclusion(id: string, excluded: boolean
   });
 }
 
+export async function setTrainingNoInvoiceRequired(id: string, noInvoice: boolean, userId?: string) {
+  await updateTraining(id, { no_invoice_required: noInvoice });
+  await logActivity({
+    actionType: "training_no_invoice_required_changed",
+    recipientEmail: "system",
+    userId,
+    details: { training_id: id, no_invoice_required: noInvoice },
+  });
+}
 
 /** Fetch upcoming trainings (start_date >= today) */
 export async function fetchUpcomingTrainings(fromDate: string) {

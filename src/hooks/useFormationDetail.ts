@@ -60,6 +60,7 @@ export interface Training {
   source_financement_bpf?: string | null;
   type_stagiaire_bpf?: string | null;
   excluded_from_bpf_and_audit?: boolean;
+  no_invoice_required?: boolean;
 }
 
 export interface Schedule {

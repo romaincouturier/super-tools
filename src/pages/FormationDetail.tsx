@@ -22,7 +22,7 @@ import TrainingFormulasManager from "@/components/formations/TrainingFormulasMan
 import TrainingSurveyResults from "@/components/formations/TrainingSurveyResults";
 import TrainingTranscriptsSection from "@/components/formations/TrainingTranscriptsSection";
 import AttestationsSection from "@/components/attestations/AttestationsSection";
-import { setTrainingQualiopiExclusion } from "@/services/trainings";
+import { setTrainingNoInvoiceRequired, setTrainingQualiopiExclusion } from "@/services/trainings";
 
 import { useFormationDetail } from "@/hooks/useFormationDetail";
 import { sendVenueBookingRequest } from "@/services/training-venues";
@@ -33,6 +33,7 @@ const FormationDetail = () => {
   const fd = useFormationDetail();
   const [sendingVenueBooking, setSendingVenueBooking] = useState(false);
   const [qualiopiExclusionSaving, setQualiopiExclusionSaving] = useState(false);
+  const [noInvoiceSaving, setNoInvoiceSaving] = useState(false);
   const { markSeen: markSurveySeen } = useNewSurveyResponses("training");
 
   useEffect(() => {
@@ -69,6 +70,25 @@ const FormationDetail = () => {
       toastError(fd.toast, "Impossible de modifier l’exclusion de cette session.", { cause: error });
     } finally {
       setQualiopiExclusionSaving(false);
+    }
+  };
+
+  const handleToggleNoInvoice = async (noInvoice: boolean) => {
+    if (!fd.training || noInvoiceSaving) return;
+    setNoInvoiceSaving(true);
+    try {
+      await setTrainingNoInvoiceRequired(fd.training.id, noInvoice, fd.user?.id);
+      fd.setTraining({ ...fd.training, no_invoice_required: noInvoice });
+      fd.toast({
+        title: noInvoice ? "Facturation non concernée" : "Facturation réactivée",
+        description: noInvoice
+          ? "La formation ne remontera plus dans « Factures à émettre »."
+          : "La formation peut de nouveau remonter dans « Factures à émettre ».",
+      });
+    } catch (error) {
+      toastError(fd.toast, "Impossible de modifier l’option de facturation.", { cause: error });
+    } finally {
+      setNoInvoiceSaving(false);
     }
   };
 
@@ -168,6 +188,8 @@ const FormationDetail = () => {
             bpfNeedsAttention={bpfTrainingNeedsAttention}
             qualiopiExclusionSaving={qualiopiExclusionSaving}
             onToggleQualiopiExclusion={handleToggleQualiopiExclusion}
+            noInvoiceSaving={noInvoiceSaving}
+            onToggleNoInvoice={handleToggleNoInvoice}
           />
           <FormationDetailParticipants
             training={fd.training}

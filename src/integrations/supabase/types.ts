@@ -14091,6 +14091,7 @@ export type Database = {
           logistics_email_sent_at: string | null
           logistics_email_sent_to: string | null
           max_participants: number | null
+          no_invoice_required: boolean
           notes: string | null
           objectives: string[] | null
           org_id: string | null
@@ -14170,6 +14171,7 @@ export type Database = {
           logistics_email_sent_at?: string | null
           logistics_email_sent_to?: string | null
           max_participants?: number | null
+          no_invoice_required?: boolean
           notes?: string | null
           objectives?: string[] | null
           org_id?: string | null
@@ -14248,6 +14250,7 @@ export type Database = {
           logistics_email_sent_at?: string | null
           logistics_email_sent_to?: string | null
           max_participants?: number | null
+          no_invoice_required?: boolean
           notes?: string | null
           objectives?: string[] | null
           org_id?: string | null

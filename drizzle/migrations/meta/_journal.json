@@ -659,6 +659,13 @@
       "when": 1796407688756,
       "tag": "0093_crm_rls_initplan_perf",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796409144241,
+      "tag": "0094_training_no_invoice_required",
+      "breakpoints": true
     }
   ]
 }

@@ -917,6 +917,7 @@ export async function fetchPastTrainingsNoInvoice(supabase: SupabaseClient, toda
     .select("id, training_name, start_date, end_date, invoice_file_url, assigned_to, format_formation, session_type, is_cancelled, is_free")
     .lt("start_date", today)
     .is("invoice_file_url", null)
+    .eq("no_invoice_required", false)
     .or("is_cancelled.is.null,is_cancelled.eq.false");
 
   if (!pastTrainings) return [];
