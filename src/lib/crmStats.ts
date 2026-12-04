@@ -22,3 +22,6 @@ export function crmStatsItem(
     moves,
   };
 }
+/** Annulées : sorties du pipeline sans être perdues, jamais dans les statistiques. */
+export const isCrmStatsCard = (card: Pick<CrmCard, "sales_status">) =>
+  card.sales_status !== "CANCELED";

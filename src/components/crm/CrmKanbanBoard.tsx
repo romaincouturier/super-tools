@@ -21,7 +21,7 @@ import { isAfter, startOfDay } from "date-fns";
 import { computeMeanCycleTime, cardAgeDays } from "@/lib/kanban-metrics";
 import { celebrateWin } from "@/lib/celebrateWin";
 import { isWonColumnName, isLostColumnName } from "@/lib/crmColumnStatus";
-import { crmStatsItem, STATS_WON_COL_ID, STATS_LOST_COL_ID } from "@/lib/crmStats";
+import { crmStatsItem, isCrmStatsCard, STATS_WON_COL_ID, STATS_LOST_COL_ID } from "@/lib/crmStats";
 import GenericKanbanBoard from "@/components/shared/kanban/GenericKanbanBoard";
 import { isNocrmImported } from "@/services/crmCardsFetch";
 import { Switch } from "@/components/ui/switch";
@@ -274,7 +274,7 @@ const CrmKanbanBoard = ({ initialCardId }: CrmKanbanBoardProps = {}) => {
   const statsItems: KanbanStatsItem[] = useMemo(() => {
     if (!boardData?.cards) return [];
     const statsColIds = new Set(statsColumns.map((col) => col.id));
-    return boardData.cards.filter((c) => includeNocrmStats || !isNocrmImported(c)).map((c) => {
+    return boardData.cards.filter((c) => isCrmStatsCard(c) && (includeNocrmStats || !isNocrmImported(c))).map((c) => {
       return crmStatsItem(c, (moveHistory?.get(c.id) ?? [])
           .filter((m) => statsColIds.has(m.to))
           .map((m) => ({ ...m, from: m.from && statsColIds.has(m.from) ? m.from : null })));

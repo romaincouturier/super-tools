@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { columnAtDay } from "./kanbanColumnAtDay";
 import type { KanbanStatsItem } from "@/types/kanban";
-import { crmStatsItem } from "./crmStats";
+import { crmStatsItem, isCrmStatsCard } from "./crmStats";
 
 const today = new Date("2026-11-04T23:59:59Z");
 const currentItem = (columnId: string): KanbanStatsItem & { currentColumnAsOf: string } => ({
@@ -44,5 +44,13 @@ describe("statistiques CRM au jour courant", () => {
   }
   it("conserve le rejeu de l’historique pour les jours précédents", () => {
     expect(columnAtDay(currentItem("__stats_won__"), new Date("2026-11-03T23:59:59Z"), "entrant")).toBe("devis");
+  });
+});
+describe("isCrmStatsCard", () => {
+  it("exclut les opportunités annulées des statistiques", () => {
+    expect(isCrmStatsCard({ sales_status: "CANCELED" } as never)).toBe(false);
+  });
+  it("garde les ouvertes, gagnées et perdues", () => {
+    for (const s of ["OPEN", "WON", "LOST"]) expect(isCrmStatsCard({ sales_status: s } as never)).toBe(true);
   });
 });

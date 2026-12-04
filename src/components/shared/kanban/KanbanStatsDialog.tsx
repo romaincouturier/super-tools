@@ -117,11 +117,14 @@ const formatEuro = (value: number) =>
 function buildControlChartData(
   items: KanbanStatsItem[],
   doneColumnIds: string[],
+  rangeDays: number | null = null,
 ): { points: Array<{ name: string; cycleTime: number; date: number }>; mean: number; ucl: number; lcl: number } {
   const completedItems = items.filter(
     (item) =>
       doneColumnIds.includes(item.columnId) && item.completedAt,
   );
+  const minTime = rangeDays === null ? -Infinity
+    : startOfDay(new Date()).getTime() - rangeDays * 86_400_000;
 
   const points = completedItems
     .map((item) => {
@@ -134,6 +137,7 @@ function buildControlChartData(
         date: completed.getTime(),
       };
     })
+    .filter((p) => p.date >= minTime)
     .sort((a, b) => a.date - b.date);
 
   if (points.length === 0) {
@@ -220,8 +224,8 @@ export default function KanbanStatsDialog({
   );
   const cfdData = cfdSeries.counts;
   const controlChart = useMemo(
-    () => (open ? buildControlChartData(items, resolvedDoneIds) : { points: [], mean: 0, ucl: 0, lcl: 0 }),
-    [open, items, resolvedDoneIds],
+    () => (open ? buildControlChartData(items, resolvedDoneIds, cfdRangeDays) : { points: [], mean: 0, ucl: 0, lcl: 0 }),
+    [open, items, resolvedDoneIds, cfdRangeDays],
   );
 
   const hasValues = useMemo(
@@ -376,9 +380,17 @@ export default function KanbanStatsDialog({
           )}
 
           <TabsContent value="control" className="mt-4">
+            <div className="flex flex-wrap items-center gap-1 mb-3" role="group" aria-label="Période">
+              <span className="text-xs text-muted-foreground mr-1">Période :</span>
+              {CFD_RANGES.map((r) => (
+                <Button key={r.key} type="button" size="sm" variant={cfdRangeKey === r.key ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => setCfdRangeKey(r.key)}>
+                  {r.label}
+                </Button>
+              ))}
+            </div>
             {controlChart.points.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
-                Aucun élément terminé pour calculer les temps de cycle.
+                Aucun élément terminé sur cette période.
               </p>
             ) : (
               <div className="h-[350px] w-full">
