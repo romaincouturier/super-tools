@@ -43,7 +43,8 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 
 # Architecture rules
 
-- CRM stats exclude CANCELED cards (replay stranded them mid-pipeline) and map outcomes from sales status and use an explicit current-day snapshot boundary while replaying earlier column history; the shared dialog accepts tooltip column order, because incomplete move or closure history must not override current opportunity categories.
+- CRM stats drop CANCELED cards, map outcomes from sales status and snapshot the current day while replaying history, because incomplete history must not override current categories.
+- `trainings.no_invoice_required` is filtered only in `fetchPastTrainingsNoInvoice`.
 
 - Permanent-session inline Solo creation inherits catalog values through a service and hook; course availability considers both catalog and session links, because the shortcut must not invent prices or hide existing associations.
 
@@ -95,4 +96,3 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Social fields: `save_social_content_group` `p_details` + `validate_social_content`, so MCP matches UI.
 - Social images: `social_post_media` via `set_social_post_media`; `media_id` = image 1, for cover readers.
 - Staff comments never mark community posts treated (only the button or a reaction).
-- Trainings with `no_invoice_required` are skipped only by `fetchPastTrainingsNoInvoice`, so the opt-out never changes detection for other trainings.
