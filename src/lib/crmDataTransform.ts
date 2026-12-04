@@ -37,11 +37,15 @@ export function mapCards(
   cardTagRows: RawRow[],
   tags: CrmTag[]
 ): CrmCard[] {
+  const tagIdsByCard = new Map<string, Set<string>>();
+  for (const ct of cardTagRows || []) {
+    const set = tagIdsByCard.get(ct.card_id) ?? new Set<string>();
+    set.add(ct.tag_id);
+    tagIdsByCard.set(ct.card_id, set);
+  }
   return (data || []).map((card): CrmCard => {
-    const cardTagIds = cardTagRows
-      .filter((ct) => ct.card_id === card.id)
-      .map((ct) => ct.tag_id);
-    const cardTagsList = tags.filter((t) => cardTagIds.includes(t.id));
+    const cardTagIds = tagIdsByCard.get(card.id);
+    const cardTagsList = cardTagIds ? tags.filter((t) => cardTagIds.has(t.id)) : [];
     return {
       id: card.id,
       column_id: card.column_id,

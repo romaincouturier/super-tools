@@ -47,107 +47,55 @@ const CHART_COLORS = [
 ];
 
 /**
- * Build cumulative flow diagram data.
- * For each day, count how many items exist in each column
- * (an item "exists" if its created_at <= that day, and it's assigned to a column).
- *
- * Items without move history use a simplified model:
- * items are counted in their CURRENT column from their creation date onward.
+ * Build cumulative flow diagram data (counts and monetary values).
+ * For each day, each item's column is resolved once (see columnAtDay), then
+ * counted and summed per column. Range capped to the last 365 days.
  */
-function buildCFDData(
+function buildCFDSeries(
   items: KanbanStatsItem[],
   columns: KanbanColumnDef[],
-): Array<Record<string, unknown>> {
-  if (items.length === 0) return [];
+): { counts: Array<Record<string, unknown>>; values: Array<Record<string, unknown>> } {
+  if (items.length === 0) return { counts: [], values: [] };
 
-  const dates = items.map((i) => new Date(i.createdAt).getTime());
-  const minDate = startOfDay(new Date(Math.min(...dates)));
-  const maxDate = startOfDay(new Date());
-
-  if (differenceInCalendarDays(maxDate, minDate) > 365) {
-    // Cap to last 365 days
-    const cappedMin = new Date(maxDate);
-    cappedMin.setDate(cappedMin.getDate() - 365);
-    return buildCFDForRange(items, columns, cappedMin, maxDate);
+  let minTime = Infinity;
+  for (const i of items) {
+    const t = new Date(i.createdAt).getTime();
+    if (t < minTime) minTime = t;
   }
-
-  return buildCFDForRange(items, columns, minDate, maxDate);
-}
-
-function buildCFDForRange(
-  items: KanbanStatsItem[],
-  columns: KanbanColumnDef[],
-  minDate: Date,
-  maxDate: Date,
-): Array<Record<string, unknown>> {
-  const days = eachDayOfInterval({ start: minDate, end: maxDate });
-  const sortedCols = [...columns].sort((a, b) => a.position - b.position);
-
-  return days.map((day) => {
-    const dayEnd = new Date(day);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const row: Record<string, unknown> = {
-      date: format(day, "dd/MM", { locale: fr }),
-      _raw: day,
-    };
-
-    // Count items that existed by this day, grouped by their current column
-    for (const col of sortedCols) {
-      const count = items.filter(
-        (item) => columnAtDay(item, dayEnd, sortedCols[0]?.id) === col.id,
-      ).length;
-      row[col.id] = count;
-    }
-
-    return row;
-  });
-}
-
-/**
- * Build value-weighted cumulative flow diagram data.
- * Same model as buildCFDData, but each day sums the monetary value of the
- * items in each column instead of counting them.
- */
-function buildValueCFDData(
-  items: KanbanStatsItem[],
-  columns: KanbanColumnDef[],
-): Array<Record<string, unknown>> {
-  if (items.length === 0) return [];
-
-  const dates = items.map((i) => new Date(i.createdAt).getTime());
-  const minDate = startOfDay(new Date(Math.min(...dates)));
   const maxDate = startOfDay(new Date());
-
-  let rangeMin = minDate;
-  if (differenceInCalendarDays(maxDate, minDate) > 365) {
+  let rangeMin = startOfDay(new Date(minTime));
+  if (differenceInCalendarDays(maxDate, rangeMin) > 365) {
     rangeMin = new Date(maxDate);
     rangeMin.setDate(rangeMin.getDate() - 365);
   }
 
   const days = eachDayOfInterval({ start: rangeMin, end: maxDate });
   const sortedCols = [...columns].sort((a, b) => a.position - b.position);
+  const entryColId = sortedCols[0]?.id;
+  const counts: Array<Record<string, unknown>> = [];
+  const values: Array<Record<string, unknown>> = [];
 
-  return days.map((day) => {
+  for (const day of days) {
     const dayEnd = new Date(day);
     dayEnd.setHours(23, 59, 59, 999);
-
-    const row: Record<string, unknown> = {
-      date: format(day, "dd/MM", { locale: fr }),
-      _raw: day,
-    };
-
+    const label = format(day, "dd/MM", { locale: fr });
+    const countRow: Record<string, unknown> = { date: label, _raw: day };
+    const valueRow: Record<string, unknown> = { date: label, _raw: day };
     for (const col of sortedCols) {
-      const sum = items
-        .filter(
-          (item) => columnAtDay(item, dayEnd, sortedCols[0]?.id) === col.id,
-        )
-        .reduce((acc, item) => acc + (item.value ?? 0), 0);
-      row[col.id] = sum;
+      countRow[col.id] = 0;
+      valueRow[col.id] = 0;
     }
+    for (const item of items) {
+      const col = columnAtDay(item, dayEnd, entryColId);
+      if (col === null || !(col in countRow)) continue;
+      countRow[col] = (countRow[col] as number) + 1;
+      valueRow[col] = (valueRow[col] as number) + (item.value ?? 0);
+    }
+    counts.push(countRow);
+    values.push(valueRow);
+  }
 
-    return row;
-  });
+  return { counts, values };
 }
 
 const formatEuro = (value: number) =>
@@ -252,20 +200,22 @@ export default function KanbanStatsDialog({
     return sortedCols.length > 0 ? [sortedCols[sortedCols.length - 1].id] : [];
   }, [doneColumnIds, sortedCols]);
 
-  const cfdData = useMemo(() => buildCFDData(items, columns), [items, columns]);
+  // Heavy computations run only while the dialog is open.
+  const cfdSeries = useMemo(
+    () => (open ? buildCFDSeries(items, columns) : { counts: [], values: [] }),
+    [open, items, columns],
+  );
+  const cfdData = cfdSeries.counts;
   const controlChart = useMemo(
-    () => buildControlChartData(items, resolvedDoneIds),
-    [items, resolvedDoneIds],
+    () => (open ? buildControlChartData(items, resolvedDoneIds) : { points: [], mean: 0, ucl: 0, lcl: 0 }),
+    [open, items, resolvedDoneIds],
   );
 
   const hasValues = useMemo(
     () => items.some((i) => (i.value ?? 0) > 0),
     [items],
   );
-  const valueCfdData = useMemo(
-    () => (hasValues ? buildValueCFDData(items, columns) : []),
-    [hasValues, items, columns],
-  );
+  const valueCfdData = hasValues ? cfdSeries.values : [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
