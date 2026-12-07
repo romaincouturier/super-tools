@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   calculateTotalDuration,
   formatDateWithSchedule,
+  formatParticipantCount,
   getFormatLabel,
   getSponsorName,
 } from "./trainingFormatters";
@@ -85,6 +86,20 @@ describe("getFormatLabel", () => {
 
   it("returns null for unknown format", () => {
     expect(getFormatLabel("some_other")).toBeNull();
+  });
+});
+
+describe("formatParticipantCount", () => {
+  it("affiche les inscrits et la capacité maximale pour une inter", () => {
+    expect(formatParticipantCount(2, "inter", 12)).toBe("2 / 12");
+  });
+
+  it.each(["intra", "inter", "e_learning"])("affiche aussi zéro inscrit pour %s", (sessionType) => {
+    expect(formatParticipantCount(0, sessionType, 12)).toBe(sessionType === "inter" ? "0 / 12" : "0");
+  });
+
+  it("n'affiche pas de capacité maximale hors inter", () => {
+    expect(formatParticipantCount(7, "intra", 12)).toBe("7");
   });
 });
 

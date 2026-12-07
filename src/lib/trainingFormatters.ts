@@ -46,6 +46,17 @@ export function getFormatLabel(formatValue: string | null | undefined): string |
   return FORMAT_LABELS[formatValue] ?? null;
 }
 
+export function formatParticipantCount(
+  participantCount: number | null | undefined,
+  sessionType: string | null | undefined,
+  maxParticipants: number | null | undefined,
+): string {
+  const count = participantCount ?? 0;
+  return sessionType === "inter" && maxParticipants
+    ? `${count} / ${maxParticipants}`
+    : String(count);
+}
+
 /** Build a sponsor display name from first/last name parts. */
 export function getSponsorName(
   firstName: string | null | undefined,

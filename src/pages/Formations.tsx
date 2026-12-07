@@ -10,6 +10,7 @@ import TopImprovements from "@/components/dashboard/TopImprovements";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
 import { parseISO, isPast, isFuture, isToday, differenceInDays } from "date-fns";
 import { formatDateRange } from "@/lib/dateFormatters";
+import { formatParticipantCount } from "@/lib/trainingFormatters";
 import { DEFAULT_TRAINING_SORTS, sortTrainings, type TrainingSortField as SortField, type TrainingTab, type TrainingSort } from "@/lib/trainingSorting";
 import TrainingTimeline from "@/components/formations/TrainingTimeline";
 import ModuleLayout from "@/components/ModuleLayout";
@@ -67,6 +68,7 @@ interface Training {
   is_free?: boolean;
   excluded_from_bpf_and_audit?: boolean;
   participant_count?: number;
+  max_participants?: number | null;
   /** Number of participants with payment_mode=invoice and no invoice_file_url */
   unbilled_count?: number;
   /** true if session_type is "intra" (billing at training level, not per-participant) */
@@ -549,8 +551,9 @@ const Formations = () => {
                     <SelectTrigger className="h-8 flex-1" aria-label="Trier les formations"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {filter !== "permanent" && <SelectItem value="date">Date</SelectItem>}
-                      {filter === "permanent" ? <SelectItem value="participant_count">Inscrits</SelectItem> : <SelectItem value="client">Client</SelectItem>}
+                      {filter !== "permanent" && <SelectItem value="client">Client</SelectItem>}
                       <SelectItem value="title">Formation</SelectItem>
+                      <SelectItem value="participant_count">Nombre d'inscrits</SelectItem>
                       <SelectItem value="location">Lieu</SelectItem>
                     </SelectContent>
                   </Select>
@@ -689,11 +692,6 @@ const Formations = () => {
                             {isDemoMode && training.is_intra ? maskText(asText(training.training_name)) || "Sans titre" : asText(training.training_name) || "Sans titre"}
                           </p>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {(training.participant_count ?? 0) > 0 && (
-                              <Badge variant="secondary" className="text-xs px-1.5 py-0">
-                                {training.participant_count}
-                              </Badge>
-                            )}
                             {filter === "past" && (training.unbilled_count ?? 0) > 0 && (
                               <Badge variant="destructive" className="text-xs px-1.5 py-0">
                                 {training.is_intra
@@ -736,16 +734,15 @@ const Formations = () => {
                           </span>
                         </div>}
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                          {filter === "permanent" ? (
-                            <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                              {training.participant_count || 0} inscrit{training.participant_count === 1 ? "" : "s"}
-                            </Badge>
-                          ) : (
+                          {filter !== "permanent" && (
                             <Badge variant="outline" className="text-xs flex items-center gap-1">
                               <Building className="h-3 w-3" />
                               {isDemoMode ? maskText(asText(training.client_name)) || "Client non renseigné" : asText(training.client_name) || "Client non renseigné"}
                             </Badge>
                           )}
+                          <Badge variant="secondary" className="text-xs flex items-center gap-1">
+                            {formatParticipantCount(training.participant_count, training.session_type, training.max_participants)} inscrit{training.participant_count === 1 ? "" : "s"}
+                          </Badge>
                           {training.location && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <MapPin className="h-3 w-3" />
@@ -797,12 +794,9 @@ const Formations = () => {
                   <TableHeader>
                     <TableRow>
                       {filter !== "permanent" && <SortableHeader field="date">Date</SortableHeader>}
-                      {filter === "permanent" ? (
-                        <SortableHeader field="participant_count">Inscrits</SortableHeader>
-                      ) : (
-                        <SortableHeader field="client">Client</SortableHeader>
-                      )}
+                      {filter !== "permanent" && <SortableHeader field="client">Client</SortableHeader>}
                       <SortableHeader field="title">Formation</SortableHeader>
+                      <SortableHeader field="participant_count">Nombre d'inscrits</SortableHeader>
                       <SortableHeader field="location">Lieu</SortableHeader>
                     </TableRow>
                   </TableHeader>
@@ -830,13 +824,7 @@ const Formations = () => {
                               )}
                             </div>
                           </TableCell>}
-                          {filter === "permanent" ? (
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {training.participant_count || 0} inscrit{training.participant_count === 1 ? "" : "s"}
-                              </Badge>
-                            </TableCell>
-                          ) : (
+                          {filter !== "permanent" && (
                             <TableCell>
                               <Badge variant="outline">{isDemoMode ? maskText(asText(training.client_name)) || "Client non renseigné" : asText(training.client_name) || "Client non renseigné"}</Badge>
                             </TableCell>
@@ -844,11 +832,6 @@ const Formations = () => {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               {isDemoMode && training.is_intra ? maskText(asText(training.training_name)) || "Sans titre" : asText(training.training_name) || "Sans titre"}
-                              {(training.participant_count ?? 0) > 0 && (
-                                <Badge variant="secondary" className="text-xs px-1.5 py-0">
-                                  {training.participant_count}
-                                </Badge>
-                              )}
                               {filter === "past" && (training.unbilled_count ?? 0) > 0 && (
                                 <Badge variant="destructive" className="text-xs px-1.5 py-0">
                                   {training.is_intra
@@ -875,6 +858,9 @@ const Formations = () => {
                                 />
                               )}
                             </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap tabular-nums">
+                            {formatParticipantCount(training.participant_count, training.session_type, training.max_participants)}
                           </TableCell>
                           <TableCell>{isDemoMode ? maskText(asText(training.location)) || "—" : asText(training.location) || "—"}</TableCell>
                         </TableRow>
