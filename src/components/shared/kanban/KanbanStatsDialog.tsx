@@ -50,12 +50,15 @@ const CHART_COLORS = [
 /**
  * Build cumulative flow diagram data (counts and monetary values).
  * For each day, each item's column is resolved once (see columnAtDay), then
- * counted and summed per column. Range capped to the last 365 days.
+ * counted and summed per column. On a bounded range, won/lost columns contain
+ * only outcomes closed since the range start; other columns remain snapshots.
  */
-function buildCFDSeries(
+export function buildCFDSeries(
   items: KanbanStatsItem[],
   columns: KanbanColumnDef[],
   rangeDays: number | null = 365,
+  wonColumnIds: string[] = [],
+  lostColumnIds: string[] = [],
 ): { counts: Array<Record<string, unknown>>; values: Array<Record<string, unknown>> } {
   if (items.length === 0) return { counts: [], values: [] };
 
@@ -90,6 +93,10 @@ function buildCFDSeries(
     for (const item of items) {
       const col = columnAtDay(item, dayEnd, entryColId);
       if (col === null || !(col in countRow)) continue;
+      if (rangeDays !== null && (wonColumnIds.includes(col) || lostColumnIds.includes(col))) {
+        const completedTime = item.completedAt ? new Date(item.completedAt).getTime() : NaN;
+        if (!Number.isFinite(completedTime) || completedTime < rangeMin.getTime() || completedTime > dayEnd.getTime()) continue;
+      }
       countRow[col] = (countRow[col] as number) + 1;
       valueRow[col] = (valueRow[col] as number) + (item.value ?? 0);
     }
@@ -219,10 +226,20 @@ export default function KanbanStatsDialog({
 
   // Heavy computations run only while the dialog is open.
   const cfdSeries = useMemo(
-    () => (open ? buildCFDSeries(items, columns, cfdRangeDays) : { counts: [], values: [] }),
-    [open, items, columns, cfdRangeDays],
+    () => (open ? buildCFDSeries(items, columns, cfdRangeDays, wonColumnIds, lostColumnIds) : { counts: [], values: [] }),
+    [open, items, columns, cfdRangeDays, wonColumnIds, lostColumnIds],
   );
   const cfdData = cfdSeries.counts;
+  const latestCfd = cfdData[cfdData.length - 1];
+  const periodWonCount = latestCfd
+    ? wonColumnIds.reduce((sum, id) => sum + (Number(latestCfd[id]) || 0), 0)
+    : 0;
+  const periodLostCount = latestCfd
+    ? lostColumnIds.reduce((sum, id) => sum + (Number(latestCfd[id]) || 0), 0)
+    : 0;
+  const selectedRangeLabel = cfdRangeKey === "all"
+    ? "tout l’historique"
+    : CFD_RANGES.find((r) => r.key === cfdRangeKey)?.label.toLocaleLowerCase("fr") ?? "3 mois";
   const controlChart = useMemo(
     () => (open ? buildControlChartData(items, resolvedDoneIds, cfdRangeDays) : { points: [], mean: 0, ucl: 0, lcl: 0 }),
     [open, items, resolvedDoneIds, cfdRangeDays],
@@ -259,6 +276,12 @@ export default function KanbanStatsDialog({
                 </Button>
               ))}
             </div>
+            {latestCfd && (wonColumnIds.length > 0 || lostColumnIds.length > 0) && (
+              <p className="text-sm mb-3" aria-live="polite">
+                Sur {selectedRangeLabel} : <strong>{periodWonCount} gagnée{periodWonCount > 1 ? "s" : ""}</strong>
+                {" · "}<strong>{periodLostCount} perdue{periodLostCount > 1 ? "s" : ""}</strong>
+              </p>
+            )}
             {cfdData.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
                 Pas encore de données pour le diagramme de flux cumulé.
@@ -307,7 +330,7 @@ export default function KanbanStatsDialog({
               </div>
             )}
             <p className="text-xs text-muted-foreground mt-2">
-              Le diagramme de flux cumulé montre l'évolution du nombre d'éléments par colonne au fil du temps.
+              Gagné et Perdu cumulent les affaires closes sur la période ; les autres colonnes montrent l’encours à chaque date. Les clôtures sans date sont comptées uniquement dans « Tout ».
             </p>
           </TabsContent>
 
@@ -374,7 +397,7 @@ export default function KanbanStatsDialog({
                 </div>
               )}
               <p className="text-xs text-muted-foreground mt-2">
-                Le diagramme de flux cumulé de valeur montre l'évolution de la somme des montants par colonne au fil du temps.
+                Gagné et Perdu cumulent les montants des affaires closes sur la période ; les autres colonnes montrent la valeur de l’encours à chaque date.
               </p>
             </TabsContent>
           )}
