@@ -32,6 +32,36 @@ export interface TenderInboundResult {
   source: string | null;
   created: boolean;
   reason: string | null;
+  /** Le traitement a échoué : le mail reste « reçu », avec l'erreur en note. */
+  failed?: boolean;
+}
+
+/** Trace lisible du traitement, écrite dans `inbound_emails.notes`. */
+export function tenderOutcomeNote(result: Pick<TenderInboundResult, "created" | "reason">): string {
+  return `Veille AO : ${result.reason ?? (result.created ? "1 avis créé" : "aucun avis créé")}`;
+}
+
+/**
+ * Marque le mail traité (ou laissé « reçu » en cas d'échec) avec son résultat.
+ * Sans cette trace, un mail lu dont aucun avis n'est retenu est indiscernable
+ * d'un mail jamais traité. Une note saisie à la main n'est pas écrasée.
+ */
+export async function recordTenderOutcome(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  emailId: string,
+  outcome: { ok: boolean; note: string },
+): Promise<void> {
+  const { error } = await supabase
+    .from("inbound_emails")
+    .update({
+      status: outcome.ok ? "processed" : "received",
+      processed_at: outcome.ok ? new Date().toISOString() : null,
+      notes: outcome.note.slice(0, 1000),
+    })
+    .eq("id", emailId)
+    .or("notes.is.null,notes.like.Veille AO%");
+  if (error) console.error("[tender-inbound] trace du traitement impossible:", error.message);
 }
 
 /** Réglage : `@inbound.supertilt.fr` (tout le sous-domaine) ou une adresse exacte. */
@@ -130,7 +160,7 @@ export async function routeTenderEmail(
   if (source === "place" || isPlaceAlert(email.subject, email.from)) {
     const place = await ingestPlaceAlert(supabase, { ...email, body: email.html || email.body });
     if (place.notices > 0) {
-      return { routed: true, source: "place", created: place.created > 0,
+      return { routed: true, source: "place", created: place.created > 0, failed: place.errors.length > 0,
         reason: place.errors.length
           ? `${place.created} consultations PLACE retenues sur ${place.notices}, erreurs : ${place.errors.join("; ")}`
           : `${place.created} consultations PLACE retenues sur ${place.notices}` };
@@ -175,7 +205,7 @@ export async function routeTenderEmail(
   });
 
   if (error) {
-    return { routed: true, source, created: false, reason: error.message };
+    return { routed: true, source, created: false, reason: error.message, failed: true };
   }
 
   // Corps disponible dès la réception : une alerte AWS porte une dizaine

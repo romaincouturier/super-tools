@@ -5,7 +5,7 @@
  * consultation de l'URL « Voir>> », dans le même circuit que les autres
  * sources (préfiltre `matchTender`, statut `to_review`, `dedup_key` commune).
  */
-import { dedupKey, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { dedupKey, loadTenderFilterConfig, matchTender, type TenderFilterConfig } from "./tender-tools.ts";
 import { parseFrenchDeadline } from "./tender-email-notices.ts";
 
 export interface PlaceNotice {
@@ -55,15 +55,41 @@ export function parsePlaceCpv(text: string): string[] {
   return m ? (m[1].match(/\d{8}/g) ?? []) : [];
 }
 
-export function parsePlaceAlert(body: string | null | undefined): { notices: PlaceNotice[]; cpv: string[] } {
+/** Mots-clés saisis dans l'alerte PLACE (« Rappel des critères »), vide si non précisé. */
+export function parsePlaceKeywords(text: string): string {
+  const value = text.match(/Mots-cl[ée]s\s*\n([^\n]+)/i)?.[1]?.trim() ?? "";
+  return /^non pr[ée]cis/i.test(value) ? "" : value;
+}
+
+/**
+ * PLACE cherche ses mots-clés dans tout le dossier de consultation, que le
+ * mail ne contient pas : un mot-clé suivi présent dans les critères de
+ * l'alerte suffit donc à retenir ses consultations. L'exclusion l'emporte.
+ */
+export function matchPlaceNotice(
+  notice: Pick<PlaceNotice, "intitule" | "text">,
+  alert: { cpv: string[]; keywords: string },
+  config: TenderFilterConfig,
+): { keep: boolean; matched: string[] } {
+  const match = matchTender({ objet: notice.intitule, cpvCodes: alert.cpv, extraText: notice.text }, config);
+  if (match.excludedBy) return { keep: false, matched: [] };
+  const viaAlert = matchTender({ objet: alert.keywords }, { cpvCodes: [], exclusions: [], keywords: config.keywords })
+    .matched.filter((word) => !match.matched.includes(word))
+    .map((word) => `${word} (critère de l'alerte PLACE)`);
+  const matched = [...match.matched, ...viaAlert];
+  return { keep: matched.length > 0, matched };
+}
+
+export function parsePlaceAlert(body: string | null | undefined): { notices: PlaceNotice[]; cpv: string[]; keywords: string } {
   const raw = body ?? "";
   const text = /<\w+[^>]*>/.test(raw) ? placeHtmlToText(raw) : raw.replace(/\r\n/g, "\n");
   const cpv = parsePlaceCpv(text);
+  const keywords = parsePlaceKeywords(text);
   const head = text.indexOf("Date limite de remise des plis");
   const tail = text.search(/Rappel des crit[eè]res/i);
   const table = text.slice(head < 0 ? 0 : head + 30, tail < 0 ? undefined : tail);
   const notices: PlaceNotice[] = [];
-  const re = /\[(https?:\/\/[^\]\s]*marches-publics\.gouv\.fr[^\]\s]*[?&]id=(\d+)[^\]\s]*)\]\s*Voir/gi;
+  const re = /\[(https?:\/\/[^\]\s]*marches-publics\.gouv\.fr[^\]\s]*[?&]id=(\d+)[^\]\s]*)\]\s*Voir(?:\s*>+)?/gi;
   let start = 0;
   for (const m of table.matchAll(re)) {
     const block = table.slice(start, m.index).trim();
@@ -95,7 +121,7 @@ export function parsePlaceAlert(body: string | null | undefined): { notices: Pla
       text: block,
     });
   }
-  return { notices, cpv };
+  return { notices, cpv, keywords };
 }
 
 export interface PlaceIngestResult { notices: number; created: number; skipped: number; errors: string[] }
@@ -105,12 +131,12 @@ export async function ingestPlaceAlert(
   supabase: any,
   email: { id: string; subject: string | null; from: string | null; body: string | null },
 ): Promise<PlaceIngestResult> {
-  const { notices, cpv } = parsePlaceAlert(email.body);
+  const { notices, cpv, keywords } = parsePlaceAlert(email.body);
   const result: PlaceIngestResult = { notices: notices.length, created: 0, skipped: 0, errors: [] };
   if (!notices.length) return result;
   const config = await loadTenderFilterConfig(supabase);
   for (const n of notices) {
-    const match = matchTender({ objet: n.intitule, cpvCodes: cpv, extraText: n.text }, config);
+    const match = matchPlaceNotice(n, { cpv, keywords }, config);
     if (!match.keep) { result.skipped++; continue; }
     const { error } = await supabase.rpc("upsert_tender_opportunity", {
       p_source: "place",

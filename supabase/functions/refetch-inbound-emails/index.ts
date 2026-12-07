@@ -9,7 +9,9 @@ import {
 } from "../_shared/cors.ts";
 import { getSupabaseClient, verifyAuth } from "../_shared/supabase-client.ts";
 import * as inbound from "../_shared/resend-inbound-content.ts";
-import { ingestTenderEmailNotices } from "../_shared/tender-email-notices.ts";
+import { describeNoticeIngest, ingestTenderEmailNotices } from "../_shared/tender-email-notices.ts";
+import { matchTenderRecipient, recordTenderOutcome } from "../_shared/tender-inbound.ts";
+import { ingestPlaceAlert, isPlaceAlert } from "../_shared/tender-place.ts";
 
 const corsHeaders = extendCorsHeaders({});
 
@@ -20,20 +22,57 @@ const corsHeaders = extendCorsHeaders({});
  */
 async function syncTenderBody(
   supabase: ReturnType<typeof getSupabaseClient>,
-  email: { id: string; message_id: string | null; subject?: string | null; from_email?: string | null },
+  email: { id: string; message_id: string | null; subject?: string | null; from_email?: string | null; to_email?: string | null },
   text: string | null,
   html: string | null,
 ) {
   const body = text || html;
   if (!body) return null;
 
-  return await ingestTenderEmailNotices(supabase, {
-    id: email.id,
-    messageId: email.message_id,
-    subject: email.subject ?? null,
-    from: email.from_email ?? null,
-    body,
-  });
+  // Seuls les mails de veille AO portent une trace de traitement.
+  const { data: setting } = await supabase.from("app_settings")
+    .select("setting_value").eq("setting_key", "tender_inbound_email").maybeSingle();
+  const place = isPlaceAlert(email.subject, email.from_email);
+  const isTender = place || matchTenderRecipient([email.to_email ?? ""], setting?.setting_value).matched;
+
+  try {
+    // PLACE : tableau HTML, une opportunité par consultation.
+    if (place) {
+      const result = await ingestPlaceAlert(supabase, {
+        id: email.id, subject: email.subject ?? null, from: email.from_email ?? null, body: html || text,
+      });
+      if (result.notices > 0) {
+        await recordTenderOutcome(supabase, email.id, {
+          ok: result.errors.length === 0,
+          note: `Veille AO : ${result.created} consultations PLACE retenues sur ${result.notices}` +
+            (result.errors.length ? `, erreurs : ${result.errors.join("; ")}` : ""),
+        });
+        return result;
+      }
+    }
+
+    const result = await ingestTenderEmailNotices(supabase, {
+      id: email.id,
+      messageId: email.message_id,
+      subject: email.subject ?? null,
+      from: email.from_email ?? null,
+      body,
+    });
+    if (isTender) {
+      await recordTenderOutcome(supabase, email.id, {
+        ok: true, note: `Veille AO : ${describeNoticeIngest(email.subject, result)}`,
+      });
+    }
+    return result;
+  } catch (error) {
+    if (isTender) {
+      await recordTenderOutcome(supabase, email.id, {
+        ok: false,
+        note: `Veille AO : échec du traitement (${error instanceof Error ? error.message : String(error)})`,
+      });
+    }
+    throw error;
+  }
 }
 
 
@@ -64,7 +103,7 @@ serve(async (req) => {
     const targetId: string | undefined = body?.id;
 
 
-    const columns = "id, message_id, subject, from_email, text_body, html_body";
+    const columns = "id, message_id, subject, from_email, to_email, text_body, html_body";
     let query = supabase
       .from("inbound_emails")
       .select(columns)

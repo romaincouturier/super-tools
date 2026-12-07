@@ -8,7 +8,7 @@ import { extendCorsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.
 import { reportEdgeError } from "../_shared/sentry.ts";
 import { postCrmOpportunityToSlack } from "../_shared/crm-slack.ts";
 import { parseEmailAddress } from "../_shared/email-address.ts";
-import { inboundRecipients, routeTenderEmail } from "../_shared/tender-inbound.ts";
+import { inboundRecipients, recordTenderOutcome, routeTenderEmail, tenderOutcomeNote, type TenderInboundResult } from "../_shared/tender-inbound.ts";
 import { fetchReceivedEmailContent } from "../_shared/resend-inbound-content.ts";
 import { logLovableUsage } from "../_shared/api-usage.ts";
 
@@ -590,7 +590,7 @@ serve(async (req) => {
     // routage se fait sur le destinataire d'enveloppe, seul fiable sur un mail
     // transféré automatiquement. Voir docs/marches-publics.md.
     const recipients = inboundRecipients(emailData);
-    let tender = { routed: false, source: null as string | null, created: false, reason: null as string | null };
+    let tender: TenderInboundResult = { routed: false, source: null, created: false, reason: null };
     try {
       tender = await routeTenderEmail(supabase, {
         id: insertedEmail.id,
@@ -601,7 +601,14 @@ serve(async (req) => {
         html: emailData.html ?? null,
         recipients,
       });
+      if (tender.routed) {
+        await recordTenderOutcome(supabase, insertedEmail.id, { ok: !tender.failed, note: tenderOutcomeNote(tender) });
+      }
     } catch (tenderError) {
+      await recordTenderOutcome(supabase, insertedEmail.id, {
+        ok: false,
+        note: `Veille AO : échec du traitement (${tenderError instanceof Error ? tenderError.message : String(tenderError)})`,
+      });
       // Non bloquant pour la réception, mais silencieux serait pire : si le
       // routage casse, les alertes de marchés publics disparaissent sans que
       // rien ne le signale (règle [037]).

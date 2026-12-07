@@ -112,6 +112,14 @@ export interface IngestResult {
   placeholderRemoved: boolean;
 }
 
+/** Résultat d'un rejeu, en clair, pour la trace portée par le mail reçu. */
+export function describeNoticeIngest(subject: string | null | undefined, result: IngestResult): string {
+  if (isAwsCourier(subject)) return "courrier AWS, pas un avis";
+  if (isAwsAcknowledgement(subject)) return "accusé AWS, pas un avis";
+  if (result.notices === 0) return "aucun avis reconnu dans le mail";
+  return `${result.created} avis retenus sur ${result.notices}`;
+}
+
 /**
  * Rejoue le filtrage d'un mail d'alerte à partir de son corps.
  *

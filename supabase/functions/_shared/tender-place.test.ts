@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isPlaceAlert, parsePlaceAlert } from "./tender-place";
+import { isPlaceAlert, matchPlaceNotice, parsePlaceAlert } from "./tender-place";
 import { dedupKey } from "./tender-tools";
 
 const html = readFileSync("supabase/functions/_shared/fixtures/place-alert.html", "utf8");
@@ -34,5 +34,24 @@ describe("alertes PLACE", () => {
   });
   it("ne renvoie rien pour un mail sans tableau", () => {
     expect(parsePlaceAlert("<p>Bonjour</p>").notices).toEqual([]);
+  });
+  it("découpe correctement une alerte de plusieurs consultations", () => {
+    const { notices, keywords } = parsePlaceAlert(readFileSync("supabase/functions/_shared/fixtures/place-alert-multi.html", "utf8"));
+    expect(keywords).toBe("");
+    expect(notices.map((n) => [n.consultationId, n.procedure, n.reference])).toEqual([
+      ["3106972", "AOO", "26MAR010-ACF0-LUTTE-ANTI-VECTORI"],
+      ["3110077", "MAPA", "2026-10"],
+      ["3115877", "MAPA", "26-MAPA-S284"],
+    ]);
+    expect(notices[1].intitule).toBe("Assemblée générale du personnel de la Caf du Rhône");
+    expect(notices[1].dateparution).toBe("2026-12-03");
+  });
+  it("retient une consultation quand l'alerte PLACE porte un mot-clé suivi", () => {
+    const config = { cpvCodes: [], keywords: ["facilitation graphique"], exclusions: ["mobilier"] };
+    const notice = { intitule: "ACCORD-CADRE CONCEPTION D'OUTILS DE COMMUNICATION - GRAPHISME", text: "Objet : outils de communication" };
+    expect(matchPlaceNotice(notice, { cpv: ["79822500"], keywords: "facilitation graphique" }, config))
+      .toEqual({ keep: true, matched: ["facilitation graphique (critère de l'alerte PLACE)"] });
+    expect(matchPlaceNotice(notice, { cpv: ["79822500"], keywords: "" }, config).keep).toBe(false);
+    expect(matchPlaceNotice({ ...notice, text: "Objet : mobilier de bureau" }, { cpv: [], keywords: "facilitation graphique" }, config).keep).toBe(false);
   });
 });

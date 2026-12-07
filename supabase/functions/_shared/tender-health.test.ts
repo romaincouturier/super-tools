@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTenderSourceStale, workingDaysSince } from "./tender-health.ts";
+import { isTenderSourceStale, tenderHealthLabel, workingDaysSince } from "./tender-health.ts";
 
 describe("santé veille AO", () => {
   it("n'alerte pas à trois jours ouvrés", () => {
@@ -16,5 +16,16 @@ describe("santé veille AO", () => {
   });
   it("signale une source sans aucun import", () => {
     expect(isTenderSourceStale(null)).toBe(true);
+  });
+  it("distingue aucun mail reçu, mails non traités et mails traités sans avis retenu", () => {
+    const base = { source: "marches", lastImport: "2026-12-01T19:37:00Z", workingDays: 4 };
+    expect(tenderHealthLabel({ ...base, mail: { received: 0, unprocessed: 0 } }))
+      .toBe("Veille AO : aucun mail AWS reçu depuis 4 jours ouvrés");
+    expect(tenderHealthLabel({ ...base, mail: { received: 5, unprocessed: 5 } }))
+      .toBe("Veille AO : 5 mails AWS reçus mais non traités depuis 4 jours ouvrés");
+    expect(tenderHealthLabel({ ...base, mail: { received: 5, unprocessed: 0 } }))
+      .toBe("Veille AO : 5 mails AWS traités, aucun avis retenu depuis 4 jours ouvrés");
+    expect(tenderHealthLabel({ source: "boamp", lastImport: null, workingDays: null }))
+      .toBe("Veille AO : aucun avis BOAMP importé à ce jour");
   });
 });
