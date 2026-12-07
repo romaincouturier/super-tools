@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Cartes cadeaux de Noël : produit WooCommerce 126968 (2026-12-07)
-- [ ] Relier le produit « Formation offerte » au cours niveau 1 Facilitation graphique (autoformation), vérifier la commande à 0 € et le mail de bienvenue.
+- [x] Formule « Formation offerte (carte cadeau) » (0 €, produit 126968) ajoutée au catalogue et liée à la session permanente Solo (cours niveau 1). Chaîne relue ; commandes Solo à 0 € de juin (119409, 119525) déjà inscrites avec accueil envoyé.
+- [ ] Commande réelle du produit 126968 avec un code NOEL26 : non passée (elle créerait une inscription et un email réels), à faire par Romain.
 
 ## Veille AO : AWS et PLACE (2026-12-07)
 - [x] AWS : mails bien lus (54 avis depuis le 03/12, aucun ne correspond aux mots-clés) ; le statut « reçu » n'était jamais mis à jour. Trace du traitement écrite sur chaque mail (webhook et rejeu).
