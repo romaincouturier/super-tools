@@ -164,6 +164,16 @@ function PublishedTestimonialCard({ t, onEdit }: { t: Testimonial; onEdit: () =>
           <Wand2 className="h-3.5 w-3.5" />
         </Button>
       </div>
+      {!isWrittenTestimonial(t) && (
+        <a
+          href={videoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-primary hover:underline self-start"
+        >
+          <Download className="h-3 w-3" /> Vidéo
+        </a>
+      )}
     </div>
   );
 }
@@ -243,6 +253,9 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
   const [serviceType, setServiceType] = useState(testimonial.service_type ?? "");
   const [reviewerNotes, setReviewerNotes] = useState(testimonial.reviewer_notes ?? "");
   const written = isWrittenTestimonial(testimonial);
+  const videoUrl = testimonial.drive_file_id
+    ? `https://drive.google.com/file/d/${testimonial.drive_file_id}/view`
+    : testimonial.video_url;
   const [quote, setQuote] = useState(testimonial.raw_transcript ?? "");
   const { mutateAsync: update, isPending } = useUpdateTestimonial();
   const { toast } = useToast();
@@ -307,18 +320,18 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
               </div>
             </div>
 
-            {testimonial.video_url && !testimonial.drive_file_id && (
+            {videoUrl && (
               <>
                 <Separator />
                 <div className="space-y-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lien vidéo</p>
                   <a
-                    href={testimonial.video_url}
+                    href={videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary hover:underline break-all"
                   >
-                    {testimonial.video_url}
+                    {videoUrl}
                   </a>
                 </div>
               </>
