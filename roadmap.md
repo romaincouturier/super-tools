@@ -1,5 +1,14 @@
 # Roadmap
 
+## Cartes cadeaux de Noël : produit WooCommerce 126968 (2026-12-07)
+- [ ] Relier le produit « Formation offerte » au cours niveau 1 Facilitation graphique (autoformation), vérifier la commande à 0 € et le mail de bienvenue.
+
+## Veille AO : AWS et PLACE (2026-12-07)
+- [x] AWS : mails bien lus (54 avis depuis le 03/12, aucun ne correspond aux mots-clés) ; le statut « reçu » n'était jamais mis à jour. Trace du traitement écrite sur chaque mail (webhook et rejeu).
+- [x] PLACE : aucune règle de transfert Gmail (seul AWS est transféré) ; découpage des alertes à plusieurs consultations corrigé ; mots-clés de l'alerte PLACE pris en compte. Alerte du 05/12 rejouée : avis A2026-037 créé « à décider ».
+- [x] Santé des sources : aucun mail reçu / mails non traités / mails traités sans avis retenu.
+- [ ] Règle de transfert Gmail PLACE : à créer par Romain (autorisation de gestion des filtres absente de la connexion Gmail).
+
 ## Remise libre micro-devis (2026-12-07)
 - [x] Remise sur le total HT, sans plafond de 150/350 euros ; résumé, aperçu PDF, génération, signature, montant CRM et nouvelles conventions harmonisés. Bouton 150 euros conservé, total minimum zéro.
 - [x] Remise enregistrée pour les nouveaux devis et restaurée depuis brouillon/duplication ; anciennes conventions gardent le calcul historique. Aucun devis existant, droit, paramètre, cron ni email modifié.
