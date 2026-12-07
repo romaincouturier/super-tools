@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
-import { getDossierFee } from "../_shared/dossier-fee.ts";
+import { computeDevisTotals, getDossierFee } from "../_shared/dossier-fee.ts";
 import { corsHeaders, createErrorResponse, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { getSupabaseClient, verifyAuth } from "../_shared/supabase-client.ts";
 
@@ -33,6 +33,7 @@ interface DevisFormData {
   dureeHeures?: number;
   offrirFraisAdmin?: boolean;
   remiseFraisAdmin?: number;
+  pricingVersion?: number;
   formatFormation?: string;
   typeSubrogation?: string;
 }
@@ -119,7 +120,9 @@ serve(async (req) => {
     }
 
     const unitPrice = Number(form.prix || 0);
-    const priceHt = unitPrice * nbParticipants + getDossierFee(form.remiseFraisAdmin ?? !!form.offrirFraisAdmin, subrogation);
+    const priceHt = form.pricingVersion === 2
+      ? computeDevisTotals({ prixUnitaire: unitPrice, nbParticipants, variant: subrogation ? "avec" : "sans", remiseFraisAdmin: form.remiseFraisAdmin, offrirFraisAdmin: form.offrirFraisAdmin }).totalHT
+      : unitPrice * nbParticipants + getDossierFee(form.remiseFraisAdmin ?? !!form.offrirFraisAdmin, subrogation);
     const prixTtc = priceHt * (1 + tvaRate / 100);
 
     const dureeHeures = Number(form.dureeHeures || 0);

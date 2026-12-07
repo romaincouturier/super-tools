@@ -40,7 +40,7 @@ export default function FormationSummary({
   const showSans = typeSubrogation === "sans" || showBoth;
   const renderColumn = (variant: "sans" | "avec") => {
     const withSub = variant === "avec";
-    const { baseFrais, remise, frais, totalHT, totalTTC } = computeDevisTotals({
+    const { baseFrais, remise, totalHT, totalTTC } = computeDevisTotals({
       prixUnitaire,
       nbParticipants,
       variant,
@@ -55,7 +55,8 @@ export default function FormationSummary({
           </p>
         )}
         <p>Formation : {prixUnitaire}€ × {nbParticipants} = <strong>{prixFormation}€</strong></p>
-        {baseFrais > 0 && <p>Frais de dossier : {baseFrais}€{remise > 0 && <span className="text-muted-foreground"> − {remise}€ offerts = <strong>{frais}€</strong></span>}</p>}
+        {baseFrais > 0 && <p>Frais de dossier : {baseFrais}€</p>}
+        {remise > 0 && <p>Remise : <strong>− {remise}€</strong></p>}
         <p>Total HT : <strong>{totalHT}€</strong></p>
         <p>TVA (0%) : Exonéré</p>
         <p className="text-base">Total TTC : <strong>{totalTTC.toFixed(2)}€</strong></p>

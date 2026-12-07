@@ -29,7 +29,7 @@ describe("FormationSummary", () => {
 
   it("affiche la remise et le total réduit quand les frais sont offerts", () => {
     renderSummary({ remiseFraisAdmin: 150 });
-    expect(screen.getByText(/− 150€ offerts/)).toBeInTheDocument();
+    expect(screen.getByText("− 150€")).toBeInTheDocument();
     expect(screen.getAllByText("2000€").length).toBeGreaterThan(0);
     expect(screen.getByText("2000.00€")).toBeInTheDocument();
   });
@@ -37,7 +37,7 @@ describe("FormationSummary", () => {
   it("applique la remise sur les frais avec subrogation", () => {
     renderSummary({ typeSubrogation: "avec", remiseFraisAdmin: 150 });
     expect(screen.getByText(/Frais de dossier : 350€/)).toBeInTheDocument();
-    expect(screen.getByText("200€")).toBeInTheDocument();
+    expect(screen.getByText("− 150€")).toBeInTheDocument();
     expect(screen.getByText("2200€")).toBeInTheDocument();
   });
 

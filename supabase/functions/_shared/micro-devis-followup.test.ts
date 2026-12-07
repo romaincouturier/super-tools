@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { buildMicroDevisItems, followupAmount, totalHours, totalFollowupSessions } from "./micro-devis-followup.ts";
+import { computeDevisTotals } from "./dossier-fee.ts";
 
 const coache = { name: "Formation en ligne à la Facilitation graphique — Coaché", unitPrice: 539, baseHours: 26.5, quantity: 1, adminFee: 0 };
 
 describe("micro-devis suivi pédagogique", () => {
+  it.each(["sans", "avec"] as const)("le PDF applique 500 euros de remise sans plafond de frais (%s)", (variant) => {
+    const totals = computeDevisTotals({ prixUnitaire: 1249, nbParticipants: 1, variant, remiseFraisAdmin: 500 });
+    const items = buildMicroDevisItems({ name: "Formation", unitPrice: 1249, baseHours: 14, quantity: 1, adminFee: totals.frais, discount: Math.max(0, totals.remise - totals.baseFrais) });
+    expect(items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)).toBe(variant === "sans" ? 899 : 1099);
+  });
+
+  it("le PDF déduit une seule remise avec suivi sur lignes séparées", () => {
+    const followup = { addedSessions: 2, hourlyRate: 150, singleLine: false };
+    const totals = computeDevisTotals({ prixUnitaire: 1300, nbParticipants: 2, variant: "sans", remiseFraisAdmin: 2500 });
+    const items = buildMicroDevisItems({ name: "Formation", unitPrice: 1000, baseHours: 14, quantity: 2, adminFee: totals.frais, discount: Math.max(0, totals.remise - totals.baseFrais), followup });
+    expect(items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)).toBe(250);
+  });
+
   it("2 séances incluses + 2 ajoutées = 4 heures de suivi, sans recompter ni refacturer les heures incluses", () => {
     const followup = { addedSessions: 2, hourlyRate: 150, singleLine: true };
     expect(totalFollowupSessions(2, followup)).toBe(4);

@@ -1,6 +1,5 @@
-export const DOSSIER_FEE_WITH_SUBROGATION = 350;
-export const DOSSIER_FEE_WITHOUT_SUBROGATION = 150;
-export const REMISE_FRAIS_ADMIN = 150;
+import { REMISE_FRAIS_ADMIN } from "../../supabase/functions/_shared/dossier-fee";
+export { computeDevisTotals, DOSSIER_FEE_WITH_SUBROGATION, DOSSIER_FEE_WITHOUT_SUBROGATION, REMISE_FRAIS_ADMIN } from "../../supabase/functions/_shared/dossier-fee";
 
 export interface DevisTotals {
   prixFormation: number;
@@ -21,20 +20,4 @@ export function resolveRemiseFraisAdmin(params: {
     return Math.max(0, remiseFraisAdmin);
   }
   return offrirFraisAdmin ? REMISE_FRAIS_ADMIN : 0;
-}
-
-export function computeDevisTotals(params: {
-  prixUnitaire: number;
-  nbParticipants: number;
-  variant: "sans" | "avec";
-  offrirFraisAdmin?: boolean;
-  remiseFraisAdmin?: number | null;
-}): DevisTotals {
-  const { prixUnitaire, nbParticipants, variant } = params;
-  const prixFormation = prixUnitaire * nbParticipants;
-  const baseFrais = variant === "avec" ? DOSSIER_FEE_WITH_SUBROGATION : DOSSIER_FEE_WITHOUT_SUBROGATION;
-  const remise = Math.min(baseFrais, resolveRemiseFraisAdmin(params));
-  const frais = Math.max(0, baseFrais - remise);
-  const totalHT = prixFormation + frais;
-  return { prixFormation, baseFrais, remise, frais, totalHT, totalTTC: totalHT };
 }

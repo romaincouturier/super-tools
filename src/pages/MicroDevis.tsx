@@ -1,4 +1,4 @@
-import { resolveRemiseFraisAdmin } from "@/lib/devisPricing";
+import { computeDevisTotals, resolveRemiseFraisAdmin } from "@/lib/devisPricing";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -75,8 +75,6 @@ const MicroDevis = () => {
 
   const pendingFormulaIdRef = useRef<string | null>(null);
   const STORAGE_KEY = "microDevisFormData";
-  const DOSSIER_FEE_WITH_SUBROGATION = 350;
-  const DOSSIER_FEE_WITHOUT_SUBROGATION = 150;
 
   // Extracted hooks
   const sirenSearch = useSirenSearch();
@@ -233,6 +231,7 @@ const MicroDevis = () => {
         if (d.participants) setParticipants(d.participants);
         if (d.includeCadeau !== undefined) setIncludeCadeau(d.includeCadeau);
         if (d.typeSubrogation) setTypeSubrogation(d.typeSubrogation);
+        setRemiseFraisAdmin(resolveRemiseFraisAdmin(d));
       }
     } catch (e) { console.error("Failed to load saved form data:", e); }
   }, [searchParams]);
@@ -257,6 +256,8 @@ const MicroDevis = () => {
       else { setNomCommanditaire(a); }
     }
     if (c) setCrmCardId(c);
+    const remiseParam = searchParams.get("remiseFraisAdmin");
+    if (remiseParam !== null) setRemiseFraisAdmin(resolveRemiseFraisAdmin({ remiseFraisAdmin: Number(remiseParam) }));
     // typeDevis is a const
 
     toast({ title: "Données préremplies", description: "Les informations de l'opportunité CRM ont été importées." });
@@ -435,10 +436,10 @@ const MicroDevis = () => {
     const label = formulasHook.selectedFormula ? `${formationDemandee} — ${formulasHook.selectedFormula}` : formationDemandee;
     const adresseCommanditaire = `${civiliteCommanditaire} ${nomCommanditaire}`.trim();
     const withSubrogation = typeSubrogation === "avec" || typeSubrogation === "les2";
-    const dossierFee = withSubrogation ? DOSSIER_FEE_WITH_SUBROGATION : DOSSIER_FEE_WITHOUT_SUBROGATION;
+    const totals = computeDevisTotals({ prixUnitaire: ep + calcFollowupAmount(followup), nbParticipants: np, variant: withSubrogation ? "avec" : "sans", remiseFraisAdmin });
     return {
-      requestPayload: { nomClient, adresseClient, codePostalClient, villeClient, pays: fp, emailCommanditaire, adresseCommanditaire, noteDevis, formationDemandee: label, dateFormation, lieu: fl, includeCadeau, prix: ep, dureeHeures: ed, programmeUrl: sc.programme_url, nbParticipants: np, participants },
-      pdfMonkeyPayload: { client: { name: nomClient, address: adresseClient, zip: codePostalClient, city: villeClient, country: fp }, note: noteDevis || "", cadeau: ct, items: [{ name: label, participant_name: pl.length > 0 ? pl : [`${adresseCommanditaire} ${emailCommanditaire}`], date: dateFormation, place: fl, duration: `${ed}h`, quantity: np, unit_price: ep }].map((base) => buildMicroDevisItems({ name: label, unitPrice: ep, baseHours: ed, quantity: np, adminFee: 0, includedSessions: formulasHook.activeFormula?.coaching_sessions_count ?? 0, followup }).map((it) => ({ ...base, ...it }))).flat() },
+      requestPayload: { nomClient, adresseClient, codePostalClient, villeClient, pays: fp, emailCommanditaire, adresseCommanditaire, noteDevis, formationDemandee: label, dateFormation, lieu: fl, includeCadeau, prix: ep, dureeHeures: ed, programmeUrl: sc.programme_url, nbParticipants: np, participants, remiseFraisAdmin, typeSubrogation },
+      pdfMonkeyPayload: { client: { name: nomClient, address: adresseClient, zip: codePostalClient, city: villeClient, country: fp }, note: noteDevis || "", cadeau: ct, items: [{ name: label, participant_name: pl.length > 0 ? pl : [`${adresseCommanditaire} ${emailCommanditaire}`], date: dateFormation, place: fl, duration: `${ed}h`, quantity: np, unit_price: ep }].map((base) => buildMicroDevisItems({ name: label, unitPrice: ep, baseHours: ed, quantity: np, adminFee: totals.frais, discount: Math.max(0, totals.remise - totals.baseFrais), includedSessions: formulasHook.activeFormula?.coaching_sessions_count ?? 0, followup }).map((it) => ({ ...base, ...it }))).flat() },
     };
   };
 

@@ -66,7 +66,7 @@ export default function FormationOptions({
       </div>
 
       <div className="space-y-3">
-        <Label htmlFor="remise-frais-admin">Remise sur les frais de dossier</Label>
+        <Label htmlFor="remise-frais-admin">Remise sur le devis (montant HT)</Label>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -91,7 +91,7 @@ export default function FormationOptions({
                 setRemiseFraisAdmin(Number.isFinite(v) && v > 0 ? v : 0);
               }}
             />
-            <span className="text-sm text-muted-foreground">€ offerts</span>
+            <span className="text-sm text-muted-foreground">€ de remise</span>
           </div>
           {remiseFraisAdmin > 0 && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setRemiseFraisAdmin(0)}>
@@ -100,7 +100,7 @@ export default function FormationOptions({
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          La remise est plafonnée au montant des frais de dossier (150€ sans subrogation, 350€ avec).
+          Remise déduite du total HT, frais de dossier inclus.
         </p>
       </div>
     </>

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Remise libre micro-devis (2026-12-07)
+- [x] Remise sur le total HT, sans plafond de 150/350 euros ; résumé, aperçu PDF, génération, signature, montant CRM et nouvelles conventions harmonisés. Bouton 150 euros conservé, total minimum zéro.
+- [x] Remise enregistrée pour les nouveaux devis et restaurée depuis brouillon/duplication ; anciennes conventions gardent le calcul historique. Aucun devis existant, droit, paramètre, cron ni email modifié.
+- [x] 35 tests et 103 règles OK ; formulaire Romain vérifié : 300 euros sur 1399 = 1099, aperçu identique, 500 euros avec subrogation, bouton 150 et retrait. PDF final/envoi volontairement non exécutés.
+- [x] generate-micro-devis et generate-devis-convention déployées ; écran à publier, aucun envoi exécuté.
+
 ## Exclusion BPF/audit et preuves d’envoi Qualiopi (2026-12-03)
 - [x] Case réversible sur la fiche, badge, exclusion de toutes les sections BPF et des alertes de complétude, droits staff inchangés et traces d’activité pour les tests exclusion/réintégration.
 - [x] Filtre avant la limite des cinq sessions pour l’écran et le bilan quotidien, sans autre changement d’échantillonnage ; contrôles globaux des formateurs inchangés.

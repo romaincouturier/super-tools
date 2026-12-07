@@ -56,6 +56,7 @@ export function buildMicroDevisItems(p: {
   baseHours: number;
   quantity: number;
   adminFee: number;
+  discount?: number;
   includedSessions?: number;
   followup?: MicroDevisFollowup | null;
 }): MicroDevisItem[] {
@@ -66,16 +67,20 @@ export function buildMicroDevisItems(p: {
   const amount = followupAmount(p.followup);
   const name = stripCoaching(p.name);
   const feePerUnit = p.adminFee / qty;
+  const discountItems: MicroDevisItem[] = p.discount && p.discount > 0
+    ? [{ name: "Remise commerciale", duration: "", quantity: 1, unit_price: -round2(p.discount) }]
+    : [];
   if (n === 0 || p.followup?.singleLine) {
     return [{
       name: totalSessions > 0 ? `${name} (dont ${sessionsLabel(totalSessions)})` : name,
       duration: fmtH(totalHours(p.baseHours, p.followup)),
       quantity: qty,
       unit_price: round2(p.unitPrice + amount + feePerUnit),
-    }];
+    }, ...discountItems];
   }
   return [
     { name: includedCount > 0 ? `${name} (dont ${sessionsLabel(includedCount)})` : name, duration: fmtH(Number(p.baseHours) || 0), quantity: qty, unit_price: round2(p.unitPrice + feePerUnit) },
     { name: sessionsLabel(n), duration: fmtH(n), quantity: qty, unit_price: amount },
+    ...discountItems,
   ];
 }

@@ -7,7 +7,7 @@ import { getSigniticSignature } from "../_shared/signitic.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { guessMimeType } from "../_shared/mime-types.ts";
 
-import { getDossierFee } from "../_shared/dossier-fee.ts";
+import { computeDevisTotals } from "../_shared/dossier-fee.ts";
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { getSupabaseClient, verifyAuth } from "../_shared/supabase-client.ts";
 
@@ -56,8 +56,14 @@ interface EmailAttachmentPayload {
 }
 
 const PDFMONKEY_TEMPLATE_ID = "C3BC00C9-232F-4ADD-9D1F-9FD176573E93";
-function getDossierFeeAmount(data: RequestBody, subrogation: boolean): number {
-  return getDossierFee(data.remiseFraisAdmin ?? !!data.offrirFraisAdmin, subrogation);
+function getQuoteTotals(data: RequestBody, subrogation: boolean) {
+  return computeDevisTotals({
+    prixUnitaire: (data.prix || 0) + followupAmount(data.followup),
+    nbParticipants: Math.max(1, data.nbParticipants || 1),
+    variant: subrogation ? "avec" : "sans",
+    remiseFraisAdmin: data.remiseFraisAdmin,
+    offrirFraisAdmin: data.offrirFraisAdmin,
+  });
 }
 
 async function generatePdfWithPdfMonkey(
@@ -82,7 +88,7 @@ async function generatePdfWithPdfMonkey(
     : "";
 
   const qty = Math.max(1, data.nbParticipants);
-  const adminFeeAmount = getDossierFeeAmount(data, subrogation);
+  const totals = getQuoteTotals(data, subrogation);
 
   const payload = {
     client: {
@@ -96,7 +102,7 @@ async function generatePdfWithPdfMonkey(
     cadeau: cadeauText,
     items: buildMicroDevisItems({
       name: data.formationDemandee, unitPrice: data.prix, baseHours: data.dureeHeures,
-      quantity: qty, adminFee: adminFeeAmount, includedSessions: data.includedSessions, followup: data.followup,
+      quantity: qty, adminFee: totals.frais, discount: Math.max(0, totals.remise - totals.baseFrais), includedSessions: data.includedSessions, followup: data.followup,
     }).map((it) => ({
       ...it,
       participant_name: participantsList.length > 0 ? participantsList : [`${data.adresseCommanditaire} ${data.emailCommanditaire}`],
@@ -637,9 +643,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Compute total amount (HT) for opportunity estimation sync.
     // Micro-devis pricing = prix × nb_participants (+ 350€ frais de dossier).
-    const microDevisTotal =
-      ((body.prix || 0) + followupAmount(body.followup)) * (body.nbParticipants || 1) +
-      getDossierFeeAmount(body, typeSubrogation === "avec" || typeSubrogation === "les2");
+    const microDevisTotal = getQuoteTotals(body, typeSubrogation === "avec" || typeSubrogation === "les2").totalHT;
 
     // Insert activity_logs FIRST so we have an id to link to devis_signatures
     let activityLogId: string | null = null;
@@ -677,6 +681,9 @@ serve(async (req: Request): Promise<Response> => {
             lieuAutre: body.lieuAutre || "",
             includeCadeau: body.includeCadeau,
             fraisDossier: body.fraisDossier,
+            remiseFraisAdmin: body.remiseFraisAdmin,
+            offrirFraisAdmin: body.offrirFraisAdmin,
+            pricingVersion: 2,
             participants: body.participants,
             typeSubrogation: typeSubrogation,
             typeDevis: body.typeDevis || "formation",
@@ -700,8 +707,8 @@ serve(async (req: Request): Promise<Response> => {
     const appUrl = appUrls.app_url || appUrls.website_url || "";
 
     const signatureTokens: { sans?: string; avec?: string } = {};
-    const totalSans = ((body.prix || 0) + followupAmount(body.followup)) * (body.nbParticipants || 1) + getDossierFeeAmount(body, false);
-    const totalAvec = ((body.prix || 0) + followupAmount(body.followup)) * (body.nbParticipants || 1) + getDossierFeeAmount(body, true);
+    const totalSans = getQuoteTotals(body, false).totalHT;
+    const totalAvec = getQuoteTotals(body, true).totalHT;
     if (activityLogId && storageSansPath) {
       try {
         const tokenSans = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
