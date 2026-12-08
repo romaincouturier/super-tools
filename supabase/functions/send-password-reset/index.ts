@@ -16,9 +16,14 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 // Le lien est construit depuis app_settings.app_url (passwordResetLink).
 // Un éventuel redirectUrl du corps est ignoré : il n'est même pas lu.
+// Seul un identifiant de formation (UUID) peut suivre le lien, pour reprendre
+// une inscription à une formation gratuite après la création du mot de passe.
 interface RequestBody {
   email: string;
+  course?: unknown;
 }
+
+const COURSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 serve(async (req: Request) => {
   const corsResponse = handleCorsPreflightIfNeeded(req);
@@ -26,7 +31,7 @@ serve(async (req: Request) => {
   if (corsResponse) return corsResponse;
 
   try {
-    const { email }: RequestBody = await req.json();
+    const { email, course }: RequestBody = await req.json();
     
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error("Email invalide");
@@ -52,7 +57,10 @@ serve(async (req: Request) => {
       );
     }
 
-    const resetLink = await passwordResetLink(supabaseClient, email);
+    const baseResetLink = await passwordResetLink(supabaseClient, email);
+    const resetLink = baseResetLink && typeof course === "string" && COURSE_ID.test(course)
+      ? `${baseResetLink}&course=${course.toLowerCase()}`
+      : baseResetLink;
     if (!resetLink) {
       // Ne rien révéler de l'existence du compte.
       return new Response(

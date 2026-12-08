@@ -10,6 +10,7 @@ import { useAuthActions } from "@/hooks/useAuthActions";
 import { useIdentityResolution } from "@/hooks/useIdentityResolution";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath, REDIRECT_PARAM } from "@/lib/authRouting";
+import { academyCourseEntryPath, readAcademyCourseId, withAcademyCourse } from "@/lib/academyCourseLink";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { useContactEmail } from "@/hooks/useContactEmail";
 
@@ -27,6 +28,9 @@ export default function Connexion() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const next = searchParams.get(REDIRECT_PARAM);
+  // Lien d'inscription à une formation gratuite : après connexion, la page
+  // d'inscription Academy inscrit la personne puis ouvre le cours.
+  const courseId = readAcademyCourseId(searchParams.get("course"));
    const { status } = useSession();
 
   const [step, setStep] = useState<Step>("email");
@@ -100,12 +104,14 @@ export default function Connexion() {
 
     void logAttempt(normalizedEmail, true);
     navigate(
-      resolvePostLoginPath({
-        isStaff: outcome.isStaff,
-        mustChangePassword: outcome.mustChangePassword,
-        hasAccess: outcome.hasAccess,
-        next,
-      }),
+      courseId && !outcome.mustChangePassword
+        ? academyCourseEntryPath(courseId)
+        : resolvePostLoginPath({
+            isStaff: outcome.isStaff,
+            mustChangePassword: outcome.mustChangePassword,
+            hasAccess: outcome.hasAccess,
+            next,
+          }),
       { replace: true },
     );
   };
@@ -126,7 +132,7 @@ export default function Connexion() {
   }
 
   if (status === "learner" || status === "staff") {
-    return <Navigate to={resolvePostLoginPath({ isStaff: false, mustChangePassword: false, next })} replace />;
+    return <Navigate to={courseId ? academyCourseEntryPath(courseId) : resolvePostLoginPath({ isStaff: false, mustChangePassword: false, next })} replace />;
   }
 
   return (
@@ -144,7 +150,7 @@ export default function Connexion() {
             </form>
             <p className="mt-5 text-[15px] text-muted-foreground">
               Vous n'avez pas encore de compte&nbsp;?{" "}
-              <Link to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : "/academy/inscription"} className="font-bold text-foreground underline underline-offset-[3px]">
+              <Link to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId)} className="font-bold text-foreground underline underline-offset-[3px]">
                 Créer un compte gratuitement
               </Link>
             </p>
@@ -176,7 +182,7 @@ export default function Connexion() {
                 <button type="button" onClick={backToEmail} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
                   <ArrowLeft className="h-4 w-4" /> Revenir à la page de connexion
                 </button>
-                <Link to="/connexion/mot-de-passe-oublie" className="underline underline-offset-[3px]">
+                <Link to={withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)} className="underline underline-offset-[3px]">
                   Mot de passe oublié&nbsp;?
                 </Link>
               </div>
@@ -209,7 +215,7 @@ export default function Connexion() {
             </Subtitle>
             <div className="flex flex-col gap-3">
               <Link
-                to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : "/academy/inscription"}
+                to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId)}
                 className="flex h-14 w-full items-center justify-center rounded-[11px] bg-primary text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
               >
                 Créer un compte gratuitement
@@ -258,7 +264,7 @@ export default function Connexion() {
                 required
               />
               <div className="mb-6 flex justify-end text-[15px]">
-                <Link to="/connexion/mot-de-passe-oublie" className="underline underline-offset-[3px]">
+                <Link to={withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)} className="underline underline-offset-[3px]">
                   Mot de passe oublié&nbsp;?
                 </Link>
               </div>

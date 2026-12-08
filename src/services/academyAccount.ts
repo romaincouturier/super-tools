@@ -18,7 +18,7 @@ export class AcademyAccountExistsError extends Error {
 export class AcademyAccountValidationError extends Error {
   constructor(public readonly code: "weak_password" | "invalid_email") {
     super(code === "weak_password"
-      ? "Ce mot de passe est trop courant ou ne respecte pas les règles de sécurité. Choisissez-en un autre, par exemple une phrase de plusieurs mots avec une majuscule, un chiffre et un symbole."
+      ? "Ce mot de passe est trop court ou trop courant. Choisissez-en un autre d'au moins 8 caractères, par exemple une phrase de plusieurs mots."
       : "Cette adresse email ne semble pas valide. Vérifiez-la et réessayez.");
     this.name = "AcademyAccountValidationError";
   }
@@ -52,6 +52,18 @@ export async function hasExistingAcademyEnrollment(): Promise<boolean> {
   if (!user?.email) return false;
   const { data, error } = await supabase.from("lms_enrollments")
     .select("id").eq("learner_email", user.email.trim().toLowerCase())
+    .in("status", ["active", "completed"]).limit(1);
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/** La personne connectée est-elle déjà inscrite à cette formation ? */
+export async function isEnrolledInAcademyCourse(courseId: string): Promise<boolean> {
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (!user?.email) return false;
+  const { data, error } = await supabase.from("lms_enrollments")
+    .select("id").eq("learner_email", user.email.trim().toLowerCase()).eq("course_id", courseId)
     .in("status", ["active", "completed"]).limit(1);
   if (error) throw error;
   return (data?.length ?? 0) > 0;

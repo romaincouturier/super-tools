@@ -49,7 +49,7 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Permanent-session inline Solo creation inherits catalog values through a service and hook; course availability considers both catalog and session links, because the shortcut must not invent prices or hide existing associations.
 
 - Training tables share a pure sorting helper with per-tab sort state.
-- Learner dashboard onboarding derives remaining steps from a pure profile helper and renders only a nonempty list, because completion must hide the block independently of work deposits.
+- Learner dashboard onboarding derives remaining steps from a pure profile helper; an empty list hides the block.
 
 - Password setup loads and saves learner names through authenticated session-owned profile access, after an explicit recovery confirmation click; it never consumes recovery tokens on page load or exposes anonymous email-based profile lookup, because name prefill must preserve scanner-safe links and identity privacy.
 
@@ -96,3 +96,4 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Social fields: `save_social_content_group` `p_details` + `validate_social_content`, so MCP matches UI.
 - Social images: `social_post_media` via `set_social_post_media`; `media_id` = image 1, for cover readers.
 - Staff comments never mark community posts treated (only the button or a reaction).
+- Academy `?course=` links: `src/lib/academyCourseLink.ts`; only `/academy/inscription` enrolls.

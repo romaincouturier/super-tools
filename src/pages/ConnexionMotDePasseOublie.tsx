@@ -5,12 +5,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { AuthBadge, AuthInfoPanel, AuthShell, AuthSplitCard, AuthSupportLine, AuthTitle } from "@/components/auth/AuthShell";
 import { AuthField, AuthButton } from "@/components/auth/AuthField";
 import { useEdgeFunction } from "@/hooks/useEdgeFunction";
+import { readAcademyCourseId, withAcademyCourse } from "@/lib/academyCourseLink";
 import { normalizeEmail } from "@/lib/stringUtils";
 
 export default function ConnexionMotDePasseOublie() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(() => normalizeEmail(searchParams.get("email")) ?? "");
+  // Formation gratuite demandée avant la connexion : elle suit le lien envoyé.
+  const courseId = readAcademyCourseId(searchParams.get("course"));
   const [sent, setSent] = useState(false);
   const { loading, invoke } = useEdgeFunction("send-password-reset", {
     errorMessage: "Envoi impossible pour le moment.",
@@ -22,14 +25,14 @@ export default function ConnexionMotDePasseOublie() {
     if (!normalized.includes("@")) return;
     // Message identique que l'adresse existe ou non (RG-07) : on affiche la
     // confirmation quelle que soit la réponse.
-    await invoke({ email: normalized });
+    await invoke(courseId ? { email: normalized, course: courseId } : { email: normalized });
     setSent(true);
   };
 
   return (
     <AuthShell
       backLabel="Retour à la connexion"
-      onBack={() => navigate("/connexion")}
+      onBack={() => navigate(withAcademyCourse("/connexion", courseId))}
     >
       <AuthSplitCard
         left={
@@ -64,7 +67,7 @@ export default function ConnexionMotDePasseOublie() {
             </form>
 
             <Link
-              to="/connexion"
+              to={withAcademyCourse("/connexion", courseId)}
               className="mt-5 block text-center text-[15px] font-bold underline underline-offset-[3px]"
             >
               Je me souviens de mon mot de passe

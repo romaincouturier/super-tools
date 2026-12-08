@@ -8,6 +8,7 @@ import { validatePassword } from "@/lib/passwordValidation";
 import { useAuthActions, usePasswordRecoverySession } from "@/hooks/useAuthActions";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath, REDIRECT_PARAM } from "@/lib/authRouting";
+import { academyCourseEntryPath, readAcademyCourseId } from "@/lib/academyCourseLink";
 import { usePasswordIdentity } from "@/hooks/usePasswordIdentity";
 import { passwordIdentitySchema } from "@/services/passwordIdentity";
 import { reportHandledError } from "@/lib/sentry";
@@ -65,8 +66,13 @@ export default function ConnexionReinitialisation() {
     // passe qu'il vient de définir (W8, point 6 : un seul mécanisme).
     await markPasswordChanged();
     await refresh();
+    // Lien demandé depuis une inscription à une formation gratuite : la page
+    // d'inscription Academy inscrit la personne puis ouvre le cours.
+    const courseId = readAcademyCourseId(searchParams.get("course"));
     navigate(
-      resolvePostLoginPath({ isStaff, mustChangePassword: false, next: searchParams.get(REDIRECT_PARAM) }),
+      courseId
+        ? academyCourseEntryPath(courseId)
+        : resolvePostLoginPath({ isStaff, mustChangePassword: false, next: searchParams.get(REDIRECT_PARAM) }),
       { replace: true },
     );
   };
