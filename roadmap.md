@@ -4,7 +4,7 @@
 - [x] Formation du lien conservée dans les trois cas restants : lien de mot de passe expiré, changement de mot de passe obligatoire, choix des formations sans session.
 - [x] Rappel de démarrage : option par cours, modèle d'email modifiable, tâche planifiée toutes les heures de 7 h 05 à 18 h 05 UTC, activé sur « La météo intérieure » pour les inscriptions à partir du 08/12 20:08 UTC.
 - [ ] Envoi rétroactif aux 33 inscrit·es de « La météo intérieure » qui n'ont ouvert aucune leçon : en attente de l'accord de Romain.
-- [ ] Règle du mot de passe du formulaire d'inscription : l'allègement à 8 caractères fait la veille est dans le code, non publié ; à confirmer ou annuler par Romain.
+- [x] Règle du mot de passe : allègement annulé, règle complète (majuscule, minuscule, chiffre, symbole) rétablie sur le formulaire d'inscription.
 - [ ] Premier envoi réel du rappel et email reçu : non testés.
 
 ## Cartes cadeaux de Noël : produit WooCommerce 126968 (2026-12-07)

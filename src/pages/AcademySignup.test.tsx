@@ -164,13 +164,15 @@ describe("Orientation Academy après inscription", () => {
     });
   });
 
-  it("accepte un mot de passe de 8 caractères sans majuscule, chiffre ni symbole, et refuse 7 caractères", () => {
+  it("exige 8 caractères avec majuscule, minuscule, chiffre et symbole", () => {
     open();
     const button = screen.getByRole("button", { name: "Créer mon compte" });
-    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "abcdefg" } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "abcdefgh" } });
+    for (const weak of ["abcdefgh", "Abcdefg1", "abcdefg1!", "ABCDEFG1!", "Abc1!xy"]) {
+      fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: weak } });
+      expect(button).toBeDisabled();
+    }
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "Abcdefg1!" } });
     expect(button).toBeEnabled();
-    expect(screen.getByText(/Au moins 8 caractères\./)).toBeInTheDocument();
+    expect(screen.getByText(/avec une majuscule, une minuscule, un chiffre et un symbole/)).toBeInTheDocument();
   });
 });

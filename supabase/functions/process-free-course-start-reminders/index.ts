@@ -42,6 +42,39 @@ async function emailsWith(supabase: any, table: string, courseId: string, emails
   return found;
 }
 
+// deno-lint-ignore no-explicit-any
+async function buildReminder(supabase: any, course: any, email: string, appUrl: string, durations: Map<string, number>) {
+  if (!durations.has(course.id)) {
+    let minutes = Number(course.estimated_duration_minutes ?? 0);
+    if (!(minutes > 0)) {
+      const { data: modules } = await supabase.from("lms_modules").select("id").eq("course_id", course.id);
+      // deno-lint-ignore no-explicit-any
+      const moduleIds = (modules ?? []).map((m: any) => m.id);
+      const { data: lessons } = moduleIds.length
+        ? await supabase.from("lms_lessons").select("estimated_minutes").in("module_id", moduleIds)
+        : { data: [] };
+      // deno-lint-ignore no-explicit-any
+      minutes = (lessons ?? []).reduce((sum: number, l: any) => sum + Number(l.estimated_minutes ?? 0), 0);
+    }
+    durations.set(course.id, minutes);
+  }
+  const { data: profile } = await supabase.from("learner_profiles").select("first_name").eq("email", email).maybeSingle();
+  return await renderCatalogEmail(supabase, START_REMINDER_EMAIL_TYPE, {
+    formal: false,
+    vars: {
+      first_name: profile?.first_name?.trim() || null,
+      course_name: course.title,
+      duration: formatCourseDuration(durations.get(course.id)),
+    },
+    blocks: {
+      course_button: ctaButton(
+        "Commencer la formation",
+        `${appUrl}/lms/${encodeURIComponent(course.id)}/home?email=${encodeURIComponent(email)}`,
+      ),
+    },
+  });
+}
+
 serve(async (req) => {
   const corsResponse = handleCorsPreflightIfNeeded(req);
   if (corsResponse) return corsResponse;
@@ -53,6 +86,42 @@ serve(async (req) => {
 
     // Envoi réel : planification gérée ou appel interne uniquement. Un
     // administrateur connecté ne peut demander qu'un essai à blanc.
+    // Exemplaire de test : un administrateur connecté le reçoit à sa propre
+    // adresse, sans copie cachée ni trace de rappel ; personne d'autre.
+    if (typeof body?.test_course_id === "string") {
+      // Destinataire : toujours un compte administrateur. Appel interne :
+      // l'adresse demandée doit être celle d'un administrateur ; sinon, la
+      // personne connectée ne peut viser que sa propre adresse.
+      const wanted = String(body?.test_to ?? "").trim().toLowerCase();
+      let adminId: string | null = null;
+      if (await isCronOrServiceRole(req, "ELEARNING_CRON_SECRET")) {
+        const { data: profile, error: profileError } = await supabase.from("profiles")
+          .select("user_id").eq("email", wanted).maybeSingle();
+        if (profileError) throw profileError;
+        adminId = profile?.user_id ?? null;
+      } else {
+        const user = await verifyAuth(req.headers.get("Authorization"));
+        if (user && String(user.email ?? "").trim().toLowerCase() === wanted) adminId = user.id;
+      }
+      if (!wanted || !adminId) return createErrorResponse("Non autorisé", 401);
+      const admin = await supabase.rpc("is_admin", { _user_id: adminId });
+      if (admin.error) throw admin.error;
+      if (admin.data !== true) return createErrorResponse("Non autorisé", 401);
+      const own = wanted;
+      const { data: course, error: courseError } = await supabase.from("lms_courses")
+        .select("id, title, estimated_duration_minutes").eq("id", body.test_course_id).maybeSingle();
+      if (courseError) throw courseError;
+      if (!course) return createErrorResponse("Formation introuvable", 404);
+      const { subject, html } = await buildReminder(supabase, course, own, (await getAppUrls()).app_url, new Map());
+      const result = await sendEmail({
+        to: [own],
+        subject: `[TEST] ${subject}`,
+        html: wrapEmailHtml(html, await getSigniticSignature()),
+        _emailType: START_REMINDER_EMAIL_TYPE,
+      });
+      return createJsonResponse({ success: result.success, test: true, to: own, subject, error: result.success ? undefined : result.error }, result.success ? 200 : 502);
+    }
+
     let authorized = (await hasManagedCronCredential(req)) || (await isCronOrServiceRole(req, "ELEARNING_CRON_SECRET"));
     if (!authorized && dryRun) {
       const user = await verifyAuth(req.headers.get("Authorization"));
@@ -134,34 +203,7 @@ serve(async (req) => {
         continue;
       }
 
-      if (!durations.has(course.id)) {
-        let minutes = Number(course.estimated_duration_minutes ?? 0);
-        if (!(minutes > 0)) {
-          const { data: modules } = await supabase.from("lms_modules").select("id").eq("course_id", course.id);
-          const moduleIds = (modules ?? []).map((m: any) => m.id);
-          const { data: lessons } = moduleIds.length
-            ? await supabase.from("lms_lessons").select("estimated_minutes").in("module_id", moduleIds)
-            : { data: [] };
-          minutes = (lessons ?? []).reduce((sum: number, l: any) => sum + Number(l.estimated_minutes ?? 0), 0);
-        }
-        durations.set(course.id, minutes);
-      }
-
-      const { data: profile } = await supabase.from("learner_profiles").select("first_name").eq("email", item.email).maybeSingle();
-      const { subject, html } = await renderCatalogEmail(supabase, START_REMINDER_EMAIL_TYPE, {
-        formal: false,
-        vars: {
-          first_name: profile?.first_name?.trim() || null,
-          course_name: course.title,
-          duration: formatCourseDuration(durations.get(course.id)),
-        },
-        blocks: {
-          course_button: ctaButton(
-            "Commencer la formation",
-            `${appUrl}/lms/${encodeURIComponent(course.id)}/home?email=${encodeURIComponent(item.email)}`,
-          ),
-        },
-      });
+      const { subject, html } = await buildReminder(supabase, course, item.email, appUrl, durations);
 
       const result = await sendEmail({
         to: [item.email],
