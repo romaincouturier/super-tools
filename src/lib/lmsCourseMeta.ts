@@ -90,3 +90,18 @@ export function courseMatchesMetaFilters(course: CourseMetaLike, f: CourseMetaFi
   if (f.status !== "all" && course.status !== f.status) return false;
   return true;
 }
+
+/**
+ * Rappel de démarrage d'une formation gratuite. La date vaut interrupteur et
+ * point de départ : seules les inscriptions créées après l'activation reçoivent
+ * le rappel, donc activer ne déclenche jamais d'envoi rétroactif. Renvoie
+ * `undefined` quand rien ne change (la date d'origine est conservée).
+ */
+export function nextStartReminderSince(
+  current: string | null | undefined,
+  enabled: boolean,
+  now: Date = new Date(),
+): string | null | undefined {
+  if (enabled) return current ? undefined : now.toISOString();
+  return current ? null : undefined;
+}

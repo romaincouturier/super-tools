@@ -54,7 +54,9 @@ export function resolvePostLoginPath(params: {
   if (params.hasAccess === false) return NO_ACCESS_HOME;
   const next = sanitizeRedirect(params.next);
   if (next) {
-    const targetsLearnerSpace = next.startsWith("/espace-apprenant") || next.startsWith("/lms/");
+    // "/academy/" : lien d'inscription à une formation gratuite (?course=),
+    // qui doit survivre au changement de mot de passe obligatoire.
+    const targetsLearnerSpace = next.startsWith("/espace-apprenant") || next.startsWith("/lms/") || next.startsWith("/academy/");
     if (isStaff || targetsLearnerSpace) return next;
   }
   return isStaff ? STAFF_HOME : LEARNER_HOME;

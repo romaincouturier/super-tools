@@ -5,6 +5,7 @@ import {
   expertiseLabel,
   accessLabel,
   statusLabel,
+  nextStartReminderSince,
 } from "./lmsCourseMeta";
 
 const course = (over: Partial<{ status: string; access_type: string | null; expertise: string | null }> = {}) => ({
@@ -83,5 +84,21 @@ describe("labels", () => {
     expect(accessLabel(undefined)).toBe("Gratuit");
     expect(statusLabel("to_review")).toBe("À vérifier");
     expect(statusLabel("unknown")).toBe("Brouillon");
+  });
+});
+
+describe("nextStartReminderSince", () => {
+  const now = new Date("2026-12-08T20:00:00.000Z");
+  it("activer part de maintenant : aucune inscription antérieure n'est concernée", () => {
+    expect(nextStartReminderSince(null, true, now)).toBe("2026-12-08T20:00:00.000Z");
+  });
+  it("laisser activé conserve la date d'origine", () => {
+    expect(nextStartReminderSince("2026-11-01T00:00:00.000Z", true, now)).toBeUndefined();
+  });
+  it("désactiver efface la date", () => {
+    expect(nextStartReminderSince("2026-11-01T00:00:00.000Z", false, now)).toBeNull();
+  });
+  it("laisser désactivé ne change rien", () => {
+    expect(nextStartReminderSince(null, false, now)).toBeUndefined();
   });
 });

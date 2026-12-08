@@ -13,7 +13,9 @@ export async function redeemPasswordLink(link: string): Promise<PasswordLinkResu
 }
 
 /** Envoie un nouveau lien (24 h) à l'adresse du lien expiré, sans la révéler au navigateur. */
-export async function resendPasswordLink(link: string): Promise<boolean> {
-  const { data, error } = await supabase.functions.invoke("redeem-password-link", { body: { link, action: "resend" } });
+export async function resendPasswordLink(link: string, course?: string | null): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke("redeem-password-link", {
+    body: course ? { link, action: "resend", course } : { link, action: "resend" },
+  });
   return !error && data?.status === "sent";
 }

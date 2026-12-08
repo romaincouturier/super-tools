@@ -110,7 +110,8 @@ export default function Connexion() {
             isStaff: outcome.isStaff,
             mustChangePassword: outcome.mustChangePassword,
             hasAccess: outcome.hasAccess,
-            next,
+            // La formation du lien survit au changement de mot de passe obligatoire.
+            next: courseId ? academyCourseEntryPath(courseId) : next,
           }),
       { replace: true },
     );

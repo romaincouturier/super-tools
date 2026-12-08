@@ -6297,6 +6297,7 @@ export type Database = {
           is_featured: boolean
           landing_position: number | null
           org_id: string | null
+          start_reminder_since: string | null
           status: string
           tags: string[] | null
           title: string
@@ -6323,6 +6324,7 @@ export type Database = {
           is_featured?: boolean
           landing_position?: number | null
           org_id?: string | null
+          start_reminder_since?: string | null
           status?: string
           tags?: string[] | null
           title: string
@@ -6348,6 +6350,7 @@ export type Database = {
           is_featured?: boolean
           landing_position?: number | null
           org_id?: string | null
+          start_reminder_since?: string | null
           status?: string
           tags?: string[] | null
           title?: string
@@ -7238,6 +7241,49 @@ export type Database = {
             columns: ["course_id"]
             isOneToOne: false
             referencedRelation: "lms_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lms_start_reminders: {
+        Row: {
+          course_id: string
+          created_at: string
+          enrollment_id: string
+          error_message: string | null
+          learner_email: string
+          sent_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          enrollment_id: string
+          error_message?: string | null
+          learner_email: string
+          sent_at?: string | null
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          enrollment_id?: string
+          error_message?: string | null
+          learner_email?: string
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lms_start_reminders_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "lms_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lms_start_reminders_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: true
+            referencedRelation: "lms_enrollments"
             referencedColumns: ["id"]
           },
         ]

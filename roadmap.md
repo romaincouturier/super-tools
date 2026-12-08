@@ -1,5 +1,12 @@
 # Roadmap
 
+## ST-2026-0277 : lien de formation gratuite et rappel de démarrage (2026-12-08)
+- [x] Formation du lien conservée dans les trois cas restants : lien de mot de passe expiré, changement de mot de passe obligatoire, choix des formations sans session.
+- [x] Rappel de démarrage : option par cours, modèle d'email modifiable, tâche planifiée toutes les heures de 7 h 05 à 18 h 05 UTC, activé sur « La météo intérieure » pour les inscriptions à partir du 08/12 20:08 UTC.
+- [ ] Envoi rétroactif aux 33 inscrit·es de « La météo intérieure » qui n'ont ouvert aucune leçon : en attente de l'accord de Romain.
+- [ ] Règle du mot de passe du formulaire d'inscription : l'allègement à 8 caractères fait la veille est dans le code, non publié ; à confirmer ou annuler par Romain.
+- [ ] Premier envoi réel du rappel et email reçu : non testés.
+
 ## Cartes cadeaux de Noël : produit WooCommerce 126968 (2026-12-07)
 - [x] Formule « Formation offerte (carte cadeau) » (0 €, produit 126968) ajoutée au catalogue et liée à la session permanente Solo (cours niveau 1). Chaîne relue ; commandes Solo à 0 € de juin (119409, 119525) déjà inscrites avec accueil envoyé.
 - [ ] Commande réelle du produit 126968 avec un code NOEL26 : non passée (elle créerait une inscription et un email réels), à faire par Romain.

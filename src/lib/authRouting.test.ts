@@ -71,6 +71,13 @@ describe("resolvePostLoginPath", () => {
       .toBe("/force-password-change?next=%2Fcrm");
   });
 
+  it("laisse un apprenant rejoindre le lien d'inscription à une formation après le changement obligatoire", () => {
+    const entry = "/academy/inscription?course=65592ca7-4cbb-43f1-b9f3-cc2a3134742e";
+    expect(resolvePostLoginPath({ isStaff: false, mustChangePassword: true, next: entry }))
+      .toBe(`/force-password-change?next=${encodeURIComponent(entry)}`);
+    expect(resolvePostLoginPath({ isStaff: false, mustChangePassword: false, next: entry })).toBe(entry);
+  });
+
   it("n'ajoute pas de destination quand il n'y en a pas", () => {
     expect(resolvePostLoginPath({ isStaff: true, mustChangePassword: true }))
       .toBe("/force-password-change");

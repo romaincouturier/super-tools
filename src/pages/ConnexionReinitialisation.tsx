@@ -8,7 +8,7 @@ import { validatePassword } from "@/lib/passwordValidation";
 import { useAuthActions, usePasswordRecoverySession } from "@/hooks/useAuthActions";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath, REDIRECT_PARAM } from "@/lib/authRouting";
-import { academyCourseEntryPath, readAcademyCourseId } from "@/lib/academyCourseLink";
+import { academyCourseEntryPath, readAcademyCourseId, withAcademyCourse } from "@/lib/academyCourseLink";
 import { usePasswordIdentity } from "@/hooks/usePasswordIdentity";
 import { passwordIdentitySchema } from "@/services/passwordIdentity";
 import { reportHandledError } from "@/lib/sentry";
@@ -17,6 +17,7 @@ export default function ConnexionReinitialisation() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isStaff, refresh } = useSession();
+  const courseId = readAcademyCourseId(searchParams.get("course"));
   const { stage, confirmRecovery, canResend, requestNewLink } = usePasswordRecoverySession();
   const [resend, setResend] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const { updatePassword, markPasswordChanged } = useAuthActions();
@@ -68,7 +69,6 @@ export default function ConnexionReinitialisation() {
     await refresh();
     // Lien demandé depuis une inscription à une formation gratuite : la page
     // d'inscription Academy inscrit la personne puis ouvre le cours.
-    const courseId = readAcademyCourseId(searchParams.get("course"));
     navigate(
       courseId
         ? academyCourseEntryPath(courseId)
@@ -87,7 +87,7 @@ export default function ConnexionReinitialisation() {
 
   if (stage === "invalid") {
     return (
-      <AuthShell backLabel="Retour à la connexion" onBack={() => navigate("/connexion")}>
+      <AuthShell backLabel="Retour à la connexion" onBack={() => navigate(withAcademyCourse("/connexion", courseId))}>
         <AuthSplitCard
           left={
             <>
@@ -107,7 +107,7 @@ export default function ConnexionReinitialisation() {
                 </p>
               ) : (
                 <AuthButton type="button" disabled={resend === "sending"} onClick={async () => {
-                  if (!canResend) { navigate("/connexion/mot-de-passe-oublie"); return; }
+                  if (!canResend) { navigate(withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)); return; }
                   setResend("sending");
                   setResend((await requestNewLink()) ? "sent" : "error");
                 }}>
@@ -135,7 +135,7 @@ export default function ConnexionReinitialisation() {
   }
 
   return (
-    <AuthShell backLabel="Retour à la connexion" onBack={() => navigate("/connexion")}>
+    <AuthShell backLabel="Retour à la connexion" onBack={() => navigate(withAcademyCourse("/connexion", courseId))}>
       <AuthSplitCard
         left={
           <>

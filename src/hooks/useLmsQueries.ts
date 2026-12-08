@@ -87,6 +87,8 @@ export interface LmsCourse {
   welcome_text?: string | null;
   home_config?: CourseHomeConfig | null;
   folder_id?: string | null;
+  /** Rappel de démarrage : null = désactivé, sinon date à partir de laquelle les inscriptions sont concernées. */
+  start_reminder_since?: string | null;
 }
 
 export interface LmsModule {

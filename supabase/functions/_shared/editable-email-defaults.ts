@@ -313,6 +313,37 @@ Connectez-vous avec votre adresse email et votre mot de passe habituel pour comm
     variables: ["training_name", "access_button", "forgot_password_link"],
   },
 
+  free_course_start_reminder: {
+    name: "Rappel de démarrage d'une formation gratuite",
+    audience: "client",
+    sendingInfo: "📤 Envoyé une seule fois, 2 jours après l'inscription à une formation gratuite, aux inscrit·es qui n'ont ouvert aucune leçon (option par cours)",
+    subject: {
+      tu: "« {{course_name}} » t'attend sur SuperTilt Academy",
+      vous: "« {{course_name}} » vous attend sur SuperTilt Academy",
+    },
+    content: {
+      tu: `Bonjour{{#first_name}} {{first_name}}{{/first_name}},
+
+Tu t'es inscrit·e à la formation gratuite « {{course_name}} » il y a deux jours, et elle t'attend toujours.
+
+{{#duration}}Elle dure environ {{duration}} et tu la suis à ton rythme, en une ou plusieurs fois.{{/duration}}
+
+{{course_button}}
+
+À très vite sur SuperTilt Academy !`,
+      vous: `Bonjour{{#first_name}} {{first_name}}{{/first_name}},
+
+Vous vous êtes inscrit·e à la formation gratuite « {{course_name}} » il y a deux jours, et elle vous attend toujours.
+
+{{#duration}}Elle dure environ {{duration}} et vous la suivez à votre rythme, en une ou plusieurs fois.{{/duration}}
+
+{{course_button}}
+
+À très vite sur SuperTilt Academy !`,
+    },
+    variables: ["first_name", "course_name", "duration", "course_button"],
+  },
+
   password_reset: {
     name: "Réinitialisation du mot de passe",
     audience: "client",

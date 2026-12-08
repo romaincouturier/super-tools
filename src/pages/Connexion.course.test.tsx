@@ -55,11 +55,13 @@ describe("Connexion depuis un lien d'inscription à une formation", () => {
     expect(await screen.findByRole("link", { name: /Mot de passe oublié/ })).toHaveAttribute("href", `/connexion/mot-de-passe-oublie?course=${COURSE}`);
   });
 
-  it("le changement de mot de passe obligatoire reste prioritaire", async () => {
+  it("le changement de mot de passe obligatoire reste prioritaire et garde la formation pour la suite", async () => {
     h.signIn.mockResolvedValue({ ok: true, isStaff: false, mustChangePassword: true, hasAccess: true });
     open(`/connexion?email=marie%40example.fr&course=${COURSE}`);
     await logIn();
-    expect(await screen.findByTestId("destination")).toHaveTextContent("/force-password-change");
+    expect(await screen.findByTestId("destination")).toHaveTextContent(
+      `/force-password-change?next=${encodeURIComponent(`/academy/inscription?course=${COURSE}`)}`,
+    );
   });
 
   it("sans formation dans le lien, la destination habituelle est inchangée", async () => {

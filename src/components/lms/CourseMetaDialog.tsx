@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateCourse, type LmsCourse } from "@/hooks/useLms";
-import { ACCESS_OPTIONS, EXPERTISE_OPTIONS, STATUS_OPTIONS } from "@/lib/lmsCourseMeta";
+import { ACCESS_OPTIONS, EXPERTISE_OPTIONS, STATUS_OPTIONS, nextStartReminderSince } from "@/lib/lmsCourseMeta";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { useActiveFormationConfigs } from "@/hooks/useFormationConfigs";
@@ -31,6 +31,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
   const [access, setAccess] = useState("gratuit");
   const [status, setStatus] = useState("draft");
   const [isFeatured, setIsFeatured] = useState(false);
+  const [startReminder, setStartReminder] = useState(false);
   const [formationConfigId, setFormationConfigId] = useState(NO_FORMATION);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -45,6 +46,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
     setAccess(course.access_type ?? "gratuit");
     setStatus(course.status);
     setIsFeatured(course.is_featured ?? false);
+    setStartReminder(!!course.start_reminder_since);
     setFormationConfigId(course.formation_config_id ?? NO_FORMATION);
     setCoverUrl(course.cover_image_url ?? null);
     setCoverFile(null);
@@ -64,6 +66,8 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
       const imageUrl = coverFile ? await uploadCourseCover(coverFile, course.id) : coverUrl;
       setCoverUrl(imageUrl);
       setCoverFile(null);
+      // Le rappel ne concerne que les formations gratuites.
+      const reminderSince = nextStartReminderSince(course.start_reminder_since, access === "gratuit" && startReminder);
       await updateCourse.mutateAsync({
         id: course.id,
         cover_image_url: imageUrl,
@@ -74,6 +78,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
         is_featured: isFeatured,
         landing_position: parsedPosition,
         formation_config_id: formationConfigId === NO_FORMATION ? null : formationConfigId,
+        ...(reminderSince !== undefined ? { start_reminder_since: reminderSince } : {}),
       });
       toast({ title: "Cours mis à jour" });
       onClose();
@@ -168,6 +173,17 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
             </div>
             <Switch id="course-featured" checked={isFeatured} onCheckedChange={setIsFeatured} />
           </div>
+          {access === "gratuit" && (
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 px-4 py-3">
+              <div className="space-y-1">
+                <Label htmlFor="course-start-reminder">Rappel de démarrage</Label>
+                <p className="text-xs text-muted-foreground">
+                  Un seul email, 2 jours après l’inscription, aux inscrit·es qui n’ont ouvert aucune leçon. Ne concerne que les inscriptions créées après l’activation.
+                </p>
+              </div>
+              <Switch id="course-start-reminder" checked={startReminder} onCheckedChange={setStartReminder} />
+            </div>
+          )}
           <div>
             <Label htmlFor="course-landing-position">Ordre sur la landing</Label>
             <Input

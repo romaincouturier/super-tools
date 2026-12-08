@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAccessLevel } from "@/lib/accessLevel";
 import { redeemPasswordLink, resendPasswordLink } from "@/services/passwordLink";
+import { readAcademyCourseId } from "@/lib/academyCourseLink";
 
 export type SignInOutcome = {
   ok: boolean;
@@ -120,7 +121,12 @@ export function usePasswordRecoverySession() {
 
   /** Lien expiré : présent seulement pour les liens SuperTools, dont l'adresse est connue côté serveur. */
   const expiredLink = new URLSearchParams(window.location.search).get("link");
-  const requestNewLink = useCallback(async () => (expiredLink ? resendPasswordLink(expiredLink) : false), [expiredLink]);
+  // La formation d'un lien d'inscription (?course=) suit le nouveau lien.
+  const requestNewLink = useCallback(async () => {
+    if (!expiredLink) return false;
+    const course = readAcademyCourseId(new URLSearchParams(window.location.search).get("course"));
+    return resendPasswordLink(expiredLink, course);
+  }, [expiredLink]);
 
   return { stage, confirmRecovery, canResend: !!expiredLink, requestNewLink };
 }

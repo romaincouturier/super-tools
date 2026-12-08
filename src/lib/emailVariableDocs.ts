@@ -33,6 +33,9 @@ export const VARIABLE_DOCS: Record<string, VariableDoc> = {
   // Formation
   training_name: { label: "Nom de la formation", description: "Intitulé de la session de formation.", sample: "Facilitation graphique - niveau 1" },
   formation_name: { label: "Nom de la formation", description: "Intitulé de la formation (même valeur que training_name selon le modèle).", sample: "Facilitation graphique - niveau 1" },
+  course_name: { label: "Nom du cours en ligne", description: "Titre de la formation en ligne à laquelle la personne est inscrite.", sample: "La météo intérieure" },
+  duration: { label: "Durée du cours", description: "Durée estimée du cours, déjà formatée ; vide si elle est inconnue.", sample: "35 minutes" },
+  course_button: { label: "Bouton d'ouverture du cours", description: "Bouton personnel qui ouvre directement la page du cours.", sample: "<p><a href=\"#\">Commencer la formation</a></p>", isBlock: true },
   progression: { label: "Progression e-learning", description: "Pourcentage du parcours e-learning déjà réalisé par l'apprenant, sans le signe %.", sample: "45" },
   non_demarre: { label: "Si e-learning non démarré", description: "Condition vraie quand l'apprenant n'a encore ouvert aucune leçon.", sample: "", isCondition: true },
   en_cours: { label: "Si e-learning commencé", description: "Condition vraie quand l'apprenant a déjà commencé le parcours.", sample: "1", isCondition: true },

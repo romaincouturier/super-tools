@@ -12,6 +12,8 @@ import { passwordLinkState, sha256Hex } from "../_shared/password-reset.ts";
  *    de 24 h à l'adresse du lien, via send-password-reset (quota inclus).
  * L'adresse email n'est jamais renvoyée au navigateur.
  */
+const COURSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -19,7 +21,7 @@ serve(async (req: Request) => {
   const corsResponse = handleCorsPreflightIfNeeded(req);
   if (corsResponse) return corsResponse;
   try {
-    const { link, action } = await req.json();
+    const { link, action, course } = await req.json();
     if (typeof link !== "string" || !/^[a-f0-9]{64}$/.test(link)) return json({ status: "invalid" });
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: row } = await admin
@@ -37,7 +39,9 @@ serve(async (req: Request) => {
           Authorization: `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}`,
           ...(req.headers.get("x-forwarded-for") && { "x-forwarded-for": req.headers.get("x-forwarded-for")! }),
         },
-        body: JSON.stringify({ email: row.email }),
+        // Lien d'inscription à une formation gratuite : la formation suit le
+        // nouveau lien (send-password-reset revalide l'identifiant).
+        body: JSON.stringify(typeof course === "string" && COURSE_ID.test(course) ? { email: row.email, course } : { email: row.email }),
       });
       return json({ status: res.ok ? "sent" : "error" }, res.ok ? 200 : 502);
     }

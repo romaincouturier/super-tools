@@ -10,6 +10,7 @@ import { useAcademyEnrollment } from "@/hooks/useAcademyEnrollment";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/hooks/useSession";
 import { toastError } from "@/lib/toastError";
+import { readAcademyCourseId, withAcademyCourse } from "@/lib/academyCourseLink";
 import { HIDDEN_FREE_COURSE_IDS, sortFreeCourses } from "@/lib/academyFreeCourses";
 
 /**
@@ -30,8 +31,10 @@ export default function AcademyCourseSelection() {
   const [selected, setSelected] = useState<Set<string>>(() => (preselected ? new Set([preselected]) : new Set()));
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/connexion", { replace: true });
-  }, [authLoading, user, navigate]);
+    // Sans session : la formation présélectionnée suit la connexion, qui
+    // inscrit ensuite la personne et ouvre le cours.
+    if (!authLoading && !user) navigate(withAcademyCourse("/connexion", readAcademyCourseId(preselected)), { replace: true });
+  }, [authLoading, user, navigate, preselected]);
 
   const freeCourses = useMemo(
     () => sortFreeCourses((data?.courses ?? []).filter((c) => c.access_type === "gratuit" && !HIDDEN_FREE_COURSE_IDS.has(c.id))),
