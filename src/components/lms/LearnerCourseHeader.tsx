@@ -5,6 +5,7 @@ import {
   Bell, BookOpen, ChevronDown, HelpCircle, LogOut, Menu, Shield, Sparkles, User,
 } from "lucide-react";
 import SupertiltLogo from "@/components/SupertiltLogo";
+import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,7 +21,11 @@ export default function LearnerCourseHeader({
   isPreview,
   onToggleSidebar,
   editHref,
+  progressLabel,
+  sidebarOpen,
 }: {
+  progressLabel?: string;
+  sidebarOpen?: boolean;
   courseTitle: string;
   learnerEmail: string;
   isPreview: boolean;
@@ -29,43 +34,21 @@ export default function LearnerCourseHeader({
   editHref?: string;
 }) {
   return (
-    <header
-      className="sticky top-0 z-30 flex items-center gap-3 h-16 px-6 bg-white shrink-0"
-      style={{ borderBottom: "1px solid #EDEDED" }}
-    >
-      <button
-        onClick={onToggleSidebar}
-        className="w-9 h-9 flex items-center justify-center rounded-lg transition-colors hover:bg-black/5 shrink-0"
-        aria-label="Ouvrir/fermer le menu de parcours"
-      >
-        <Menu size={18} style={{ color: "#101820" }} />
-      </button>
-
-      <a
-        href={learnerEmail && !isPreview ? "/espace-apprenant" : "/lms"}
-        className="shrink-0 flex items-center"
-        title="Retour aux formations"
-      >
-        <SupertiltLogo className="h-8" />
+    <header className="academy-header">
+      <a href={learnerEmail && !isPreview ? "/espace-apprenant" : "/lms"}
+        className="academy-brand" aria-label="SuperTilt Academy · Mes formations" title="Mes formations">
+        <SupertiltLogo className="h-8 sm:h-9" />
+        <span>Academy</span>
       </a>
-
-      <div className="hidden lg:block w-px h-7 shrink-0" style={{ background: "#EDEDED" }} />
-
-      <div className="flex-1 min-w-0">
-        <p
-          className="text-[11px] font-medium leading-none mb-0.5 hidden lg:block"
-          style={{ color: "#9CA3AF" }}
-        >
-          Mes formations
-        </p>
-        <p
-          className="text-sm font-semibold truncate leading-tight"
-          style={{ color: "#101820" }}
-        >
-          {courseTitle}
-        </p>
-      </div>
-
+      <nav aria-label="Fil d’Ariane" className="academy-breadcrumb">
+        <a href="/espace-apprenant/mes-formations">Mes formations</a>
+        <span aria-hidden="true">/</span><span>{courseTitle}</span>
+      </nav>
+      <Button variant="ghost" onClick={onToggleSidebar} className="academy-summary-toggle"
+        aria-expanded={sidebarOpen} aria-label={`Sommaire${progressLabel ? ` · ${progressLabel}` : ""}`}>
+        <Menu size={18} /><span>Sommaire</span>{progressLabel && <span className="academy-summary-progress">{progressLabel}</span>}
+      </Button>
+      <div className="flex-1 lg:hidden" />
       <div className="flex items-center gap-2 shrink-0">
         <AdminBackLink />
 
@@ -243,7 +226,7 @@ export function LearnerAccountMenu({
         >
           <div
             className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 select-none"
-            style={{ background: "#FFD100", color: "#101820" }}
+            style={{ background: "var(--st-ink-08)", color: "var(--st-ink)" }}
           >
             {initials}
           </div>

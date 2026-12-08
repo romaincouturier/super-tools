@@ -352,9 +352,13 @@ function DepositForm({
       )}
 
       {config.expected_deliverable && (
-        <p className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Livrable attendu :</span> {config.expected_deliverable}
-        </p>
+        <div className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Livrable attendu :</span>
+          <div
+            className="prose prose-sm max-w-none break-words mt-1 [&_p]:my-0"
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(config.expected_deliverable) }}
+          />
+        </div>
       )}
 
       <div>

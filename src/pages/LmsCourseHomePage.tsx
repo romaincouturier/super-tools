@@ -24,6 +24,7 @@ import {
   homeDashboardGridClass,
 } from "@/lib/lmsCourseHome";
 import SupertiltLogo from "@/components/SupertiltLogo";
+import { academyCharte } from "@/lib/academyCharte";
 import {
   ChevronRight,
   ChevronDown,
@@ -53,8 +54,10 @@ import {
   AlertCircle,
   Bell,
 } from "lucide-react";
-import CourseHomeSidebar, { CommunityCtaButton, communityUrlWithContext, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
+import CourseHomeSidebar, { CommunitySidebarPreview, CommunityCtaButton, communityUrlWithContext, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
 import LmsCourseLayout from "@/components/lms/LmsCourseLayout";
+import AcademyIllustration from "@/components/lms/AcademyIllustration";
+import { academyIllustration } from "@/lib/academyIllustrations";
 import HomeIntroBox from "@/components/lms/HomeIntroBox";
 import CourseLoadState from "@/components/lms/CourseLoadState";
 import { videoEmbed } from "@/lib/lmsVideoEmbed";
@@ -245,7 +248,7 @@ function CalendarView({
                     aria-label={`Voir le replay : ${m.title}`}
                   >
                     {(() => {
-                      const poster = videoThumbnail(m.replay_url!);
+                      const poster = videoThumbnail(m.replay_url ?? "");
                       return poster ? (
                         <img src={poster} alt="" className="absolute inset-0 w-full h-full object-cover" />
                       ) : null;
@@ -345,23 +348,15 @@ function ProgressCard({
   completedModules: number;
   totalModules: number;
 }) {
+  const pct = Math.max(0, Math.min(100, completionPct));
   return (
-    <div className="rounded-2xl p-5 flex flex-col gap-4" style={{ background: "#fff", boxShadow: "0 2px 8px rgba(16,24,32,0.06)", border: "1px solid rgba(16,24,32,0.06)" }}>
-      <p className="text-sm font-semibold" style={{ color: "var(--st-ink)" }}>Votre progression</p>
-      <div className="flex items-center gap-4">
-        <ProgressCircle pct={completionPct} />
-        <div className="flex flex-col gap-1.5">
-          <div>
-            <p className="text-base font-bold leading-tight" style={{ color: "var(--st-ink)" }}>{completedModules}/{totalModules} modules</p>
-            <p className="text-xs" style={{ color: "var(--st-ink-muted)" }}>terminés</p>
-          </div>
-          <div>
-            <p className="text-base font-bold leading-tight" style={{ color: "var(--st-ink)" }}>{completedLessons}/{totalLessons} séquences</p>
-            <p className="text-xs" style={{ color: "var(--st-ink-muted)" }}>complétées</p>
-          </div>
-        </div>
+    <section className="academy-home-progress" aria-label="Votre progression">
+      <p className="academy-eyebrow">Votre progression</p>
+      <div className="academy-home-progress-bar">
+        <progress className="academy-progress" value={pct} max={100} aria-label="Progression de la formation" />
       </div>
-    </div>
+      <p className="academy-path-label">{completedLessons} sur {totalLessons} leçons terminées · {completedModules} sur {totalModules} modules</p>
+    </section>
   );
 }
 
@@ -493,7 +488,7 @@ function HeroSection({
   completionPct,
   onContinue,
 }: {
-  course: { cover_image_url: string | null; welcome_video_url?: string | null; welcome_text?: string | null; home_config?: CourseHomeConfig | null };
+  course: { title?: string; cover_image_url: string | null; welcome_video_url?: string | null; welcome_text?: string | null; home_config?: CourseHomeConfig | null };
   completionPct: number;
   onContinue: () => void;
 }) {
@@ -506,57 +501,22 @@ function HeroSection({
   const videoPoster = videoUrl ? videoThumbnail(videoUrl) : null;
 
   return (
-    <section
-      className="grid lg:grid-cols-2 gap-8 items-center p-6 lg:p-8"
-      style={{
-        background: "#fff",
-        borderRadius: 20,
-        boxShadow: "0 2px 8px rgba(16,24,32,0.06)",
-        border: "1px solid rgba(16,24,32,0.06)",
-      }}
-    >
-      {/* Welcome text — LEFT */}
-      <div className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold leading-tight mb-3 pb-1" style={{ letterSpacing: "-0.02em" }}>
-            <span style={{ color: "var(--st-ink)" }}>{course.home_config?.welcome_title_1 ?? "Bienvenue dans"} </span>
-            <span
-              style={{
-                color: "var(--st-ink)",
-                backgroundImage: "linear-gradient(transparent 45%, var(--st-yellow) 45%)",
-                padding: "0 0.1em",
-                borderRadius: "0.15em",
-                boxDecorationBreak: "clone",
-                WebkitBoxDecorationBreak: "clone",
-              }}
-            >{course.home_config?.welcome_title_2 ?? "votre formation"}</span>
-          </h1>
+    <section className="academy-course-welcome">
+      <p className="academy-eyebrow">Votre formation</p>
+      <h1 className="academy-title academy-title-sketch">{course.title}</h1>
+      <div className="academy-intro academy-intro-shape">
+        <div className="min-w-0 flex-1">
+          <h2>{course.home_config?.welcome_title_1 ?? "Bienvenue dans"} {course.home_config?.welcome_title_2 ?? "votre formation"}</h2>
+          {course.welcome_text && <div className="prose academy-welcome-copy" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(course.welcome_text) }} />}
+          <div className="flex flex-wrap items-center gap-4 mt-6">
+            <Button onClick={onContinue} className="academy-primary">
+              {homeCtaLabel(course.home_config, completionPct)} <img src={academyCharte.fleche} alt="" width={26} height={18} className="academy-charte-arrow" />
+            </Button>
+            {course.home_config?.plan_url && <a href={course.home_config.plan_url} target="_blank" rel="noopener noreferrer" className="academy-text-link">Voir le plan de la formation</a>}
+          </div>
         </div>
-
-        {/* CTA */}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={onContinue}
-            className="flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold transition-all hover:-translate-y-0.5 active:translate-y-0"
-            style={{ background: "var(--st-yellow)", color: "var(--st-ink)", fontFamily: "inherit", boxShadow: "0 4px 16px rgba(255,209,0,0.35)" }}
-          >
-            {homeCtaLabel(course.home_config, completionPct)}
-            <ChevronRight size={16} />
-          </button>
-          {course.home_config?.plan_url && (
-            <a
-              href={course.home_config.plan_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-sm font-medium"
-              style={{ color: "var(--st-ink-muted)", textDecoration: "none", fontFamily: "inherit" }}
-            >
-              Voir le plan de la formation <ChevronRight size={14} />
-            </a>
-          )}
-        </div>
+        <AcademyIllustration src={academyIllustration(completionPct >= 100 ? "felicitations" : "accueil")} />
       </div>
-
       {/* Media — RIGHT */}
       {heroType === "text" ? (
         <div
@@ -579,11 +539,11 @@ function HeroSection({
         </div>
       ) : heroType === "image" ? (
         <div
-          className="relative rounded-2xl overflow-hidden aspect-video flex items-center justify-center"
-          style={{ boxShadow: "0 8px 32px rgba(16,24,32,0.12)", background: "var(--st-ink-04, rgba(16,24,32,0.03))" }}
+          className="academy-welcome-image"
+          
         >
           {heroImageUrl || course.cover_image_url ? (
-            <img src={heroImageUrl || course.cover_image_url!} alt="" className="w-full h-full object-cover" />
+            <img src={heroImageUrl || course.cover_image_url || ""} alt="" className="max-w-full h-auto" />
           ) : (
             <div className="flex flex-col items-center gap-3 opacity-40">
               <ImageIcon size={40} style={{ color: "var(--st-ink)" }} />
@@ -591,7 +551,7 @@ function HeroSection({
             </div>
           )}
         </div>
-      ) : (
+      ) : videoUrl || course.cover_image_url ? (
         <div
           className="relative rounded-2xl overflow-hidden aspect-video bg-black flex items-center justify-center"
           style={{ boxShadow: "0 8px 32px rgba(16,24,32,0.12)" }}
@@ -610,7 +570,7 @@ function HeroSection({
           ) : videoUrl || course.cover_image_url ? (
             <>
               {(course.cover_image_url || videoPoster) && (
-                <img src={course.cover_image_url || videoPoster!} alt="" className="w-full h-full object-cover" />
+                <img src={course.cover_image_url || videoPoster || ""} alt="" className="w-full h-full object-cover" />
               )}
               {videoUrl && (
                 <button
@@ -634,7 +594,7 @@ function HeroSection({
             </div>
           )}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -1151,11 +1111,13 @@ export default function LmsCourseHomePage() {
     <LmsCourseLayout
       courseTitle={liveData?.training?.training_name || course.formation_configs?.formation_name || course.title}
       learnerEmail={email}
+      progressLabel={showProgress ? `${allLessons.filter(l => regularModuleIds.has(l.module_id) && completedIds.has(l.id)).length}/${totalRegularLessons}` : undefined}
       isPreview={isPreview}
       editHref={isPreview && courseId ? `/lms/${courseId}/home/builder` : undefined}
       sidebar={(closeSidebar) => (
         <CourseHomeSidebar
-          courseId={courseId!}
+          courseTitle={course.title}
+          courseId={courseId ?? ""}
           email={email}
           isPreview={isPreview}
           modules={regularModules}
@@ -1176,37 +1138,6 @@ export default function LmsCourseHomePage() {
         />
       )}
     >
-          {/* Mobile progress bar — only on home view */}
-          {activeView === "home" && (
-            <div
-              className="lg:hidden flex items-center gap-3 px-6 py-3 border-b"
-              style={{ borderColor: "rgba(16,24,32,0.08)", background: "var(--st-white)" }}
-            >
-              {showProgress ? (
-                <>
-                  <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "#EDEDED" }}>
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${completionPct}%`, background: "var(--st-yellow)" }}
-                    />
-                  </div>
-                  <span className="text-xs font-semibold shrink-0" style={{ color: "var(--st-ink)" }}>
-                    {Math.round(completionPct)}%
-                  </span>
-                </>
-              ) : (
-                <div className="flex-1" />
-              )}
-              <button
-                onClick={handleContinue}
-                className="shrink-0 flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full transition-all"
-                style={{ background: "var(--st-yellow)", color: "var(--st-ink)", fontFamily: "inherit" }}
-              >
-                Continuer
-              </button>
-            </div>
-          )}
-
           {/* Back button for non-home views */}
           {activeView !== "home" && (
             <div className="px-6 sm:px-10 lg:px-12 pt-7">
@@ -1221,7 +1152,7 @@ export default function LmsCourseHomePage() {
             </div>
           )}
 
-          <div className="px-6 sm:px-10 lg:px-12 py-8 flex flex-col gap-8 max-w-[1440px] mx-auto w-full">
+          <div className="academy-content academy-home-content">
             {activeView === "home" && (
               <>
                 <HeroSection
@@ -1230,7 +1161,7 @@ export default function LmsCourseHomePage() {
                   onContinue={handleContinue}
                 />
                 {visibleDashboardBlocks > 0 && (
-                <div className={homeDashboardGridClass(visibleDashboardBlocks)}>
+                <div className="academy-home-overview">
                   {showProgress && (
                     <ProgressCard
                       completionPct={completionPct}
@@ -1246,13 +1177,11 @@ export default function LmsCourseHomePage() {
                       onViewCalendar={() => setActiveView("calendar")}
                     />
                   )}
-                  {showCommunityCard && (
-                    <CommunityInfoCard courseId={courseId!} email={email} isPreview={isPreview} />
-                  )}
                   <HomeIntroBox config={course.home_config} />
                 </div>
                 )}
                 <InfoCardsGrid config={course.home_config} />
+                {showCommunityCard && <section className="academy-home-community"><CommunitySidebarPreview email={email} courseId={courseId} isPreview={isPreview} /></section>}
               </>
             )}
 

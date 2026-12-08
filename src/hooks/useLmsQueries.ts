@@ -110,6 +110,7 @@ export interface LmsLesson {
   module_id: string;
   title: string;
   lesson_type: string;
+  description?: string | null;
   content_html: string | null;
   video_url: string | null;
   video_duration_seconds: number | null;

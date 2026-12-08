@@ -1,0 +1,2 @@
+- Learner LMS presentation is scoped to `.lms-learner`; `learnerDesign` block wrappers are opt-in, because shared builder previews must retain their DOM, styles and interaction rules.
+- Academy lesson illustrations are selected deterministically from one thematic catalogue without lesson writes, because visual presentation must not alter course content.

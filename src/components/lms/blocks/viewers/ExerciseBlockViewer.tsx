@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import AcademyIllustration from "@/components/lms/AcademyIllustration";
+import { academyIllustrations } from "@/lib/academyIllustrations";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronRight, Download, FileSpreadsheet, FileText, Pencil } from "lucide-react";
@@ -12,9 +14,25 @@ import HtmlEmbedBlockViewer from "./HtmlEmbedBlockViewer";
 
 interface Props {
   content: ExerciseBlockContent;
+  learnerDesign?: boolean;
 }
 
-export default function ExerciseBlockViewer({ content }: Props) {
+function LearnerShell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="academy-exercise">
+      <div className="academy-exercise-head">
+        <div className="min-w-0">
+          <p className="academy-eyebrow">Exercice</p>
+          <h3 className="academy-exercise-title">{title}</h3>
+        </div>
+        <AcademyIllustration src={academyIllustrations.action[0]} className="academy-exercise-picto" />
+      </div>
+      <div className="academy-exercise-body">{children}</div>
+    </section>
+  );
+}
+
+export default function ExerciseBlockViewer({ content, learnerDesign = false }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
@@ -33,8 +51,8 @@ export default function ExerciseBlockViewer({ content }: Props) {
 
   const videoUrl = content.video_url;
 
-  return (
-    <ActionBlockShell icon={Pencil} label={content.title || "Exercice"}>
+  const body = (
+    <>
       {imageUrls.length === 1 && (
         <div className="mb-3">
           <ImageWithLightbox
@@ -95,44 +113,48 @@ export default function ExerciseBlockViewer({ content }: Props) {
       )}
 
       {checklistItems.length > 0 && (
-        <div className="mt-3 rounded-lg border bg-card px-4 py-3">
+        <div className={learnerDesign ? "academy-exercise-steps" : "mt-3 rounded-lg border bg-card px-4 py-3"}>
           {content.checklist_title && (
-            <p className="font-semibold mb-2 break-words">{content.checklist_title}</p>
+            <p className={learnerDesign ? "academy-exercise-instruction" : "font-semibold mb-2 break-words"}>{content.checklist_title}</p>
           )}
           <ul className="space-y-2">
-            {checklistItems.map((item) => (
-              <li key={item.id} className="flex items-start gap-2">
-                <Checkbox
-                  id={`ex-check-${item.id}`}
-                  checked={!!checked[item.id]}
-                  onCheckedChange={() => toggle(item.id)}
-                  className="mt-0.5 shrink-0"
-                />
-                <label
-                  htmlFor={`ex-check-${item.id}`}
-                  className={cn(
-                    "cursor-pointer flex-1 min-w-0 break-words",
-                    checked[item.id] && "line-through text-muted-foreground",
-                  )}
-                >
-                  {item.label}
-                </label>
-              </li>
-            ))}
+            {checklistItems.map((item, index) => {
+              const itemId = item.id || `item-${index}`;
+              return (
+                <li key={itemId} className={cn("flex items-start gap-2", learnerDesign && "academy-check-row")}>
+                  <Checkbox
+                    id={`ex-check-${itemId}`}
+                    checked={!!checked[itemId]}
+                    onCheckedChange={() => toggle(itemId)}
+                    className={learnerDesign ? "academy-checkbox" : "mt-0.5 shrink-0"}
+                  />
+                  <label
+                    htmlFor={`ex-check-${itemId}`}
+                    className={cn(
+                      "cursor-pointer flex-1 min-w-0 break-words",
+                      checked[itemId] && (learnerDesign ? "academy-check-done" : "line-through text-muted-foreground"),
+                    )}
+                  >
+                    {item.label}
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
 
       {(content.answer_html || content.answer_video_url || content.answer_image_urls?.length) && (
-        <div className="border-t pt-3 mt-3">
+        <div className={learnerDesign ? "academy-exercise-answer" : "border-t pt-3 mt-3"}>
           <Button
-            variant="ghost"
+            variant={learnerDesign ? "secondary" : "ghost"}
             size="sm"
+            className={learnerDesign ? "academy-secondary" : undefined}
             onClick={() => setRevealed((v) => !v)}
             aria-expanded={revealed}
           >
             {revealed ? <ChevronDown className="h-4 w-4 mr-1" /> : <ChevronRight className="h-4 w-4 mr-1" />}
-            {revealed ? "Masquer le corrigé" : "Voir le corrigé"}
+            {learnerDesign ? (revealed ? "Masquer la proposition" : "Voir la proposition") : (revealed ? "Masquer le corrigé" : "Voir le corrigé")}
           </Button>
           {revealed && (
             <div className="mt-2 space-y-3">
@@ -159,6 +181,10 @@ export default function ExerciseBlockViewer({ content }: Props) {
           )}
         </div>
       )}
-    </ActionBlockShell>
+    </>
   );
+
+  return learnerDesign
+    ? <LearnerShell title={content.title || "Exercice"}>{body}</LearnerShell>
+    : <ActionBlockShell icon={Pencil} label={content.title || "Exercice"}>{body}</ActionBlockShell>;
 }

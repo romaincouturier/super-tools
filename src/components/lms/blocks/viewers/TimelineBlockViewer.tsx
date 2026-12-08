@@ -19,10 +19,10 @@ export default function TimelineBlockViewer({ content }: { content: TimelineBloc
           const selected = active.id === step.id;
           return <Button key={step.id} type="button" variant="outline" aria-expanded={selected} aria-controls={panelId}
             onClick={(e) => { e.stopPropagation(); setActiveId(step.id); }}
-            className={cn("h-auto min-w-0 flex-col whitespace-normal border-2 p-4 text-center text-foreground hover:bg-muted", selected && "border-[var(--timeline-accent)] bg-card ring-2 ring-[var(--timeline-accent)] ring-offset-2 ring-offset-background")}>
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-bold", selected ? "bg-[var(--timeline-accent)] text-primary-foreground" : "bg-muted text-foreground")}>{i + 1}</span>
+            className="h-auto min-w-0 flex-col items-start whitespace-normal border-0 bg-transparent p-3 text-left text-foreground shadow-none hover:bg-muted">
+            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-bold", selected ? "bg-[#101820] text-white" : "bg-[#F2F4F4] text-[#101820]")}>{i + 1}</span>
             {step.icon_url && <img src={step.icon_url} alt="" className="h-14 w-14 shrink-0 object-contain" />}
-            <span className="w-full break-words text-xl font-bold leading-snug">{step.title}</span>
+            <span className={cn("w-full break-words text-xl leading-snug", selected ? "font-bold" : "font-normal")}>{step.title}</span>
             <ChevronDown aria-hidden="true" className={cn("h-5 w-5 transition-transform motion-reduce:transition-none", selected && "rotate-180")} />
           </Button>;
         })}

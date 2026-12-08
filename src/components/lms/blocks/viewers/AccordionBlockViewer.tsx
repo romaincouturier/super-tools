@@ -25,7 +25,7 @@ export default function AccordionBlockViewer({ content }: Props) {
   if (items.length === 0) return null;
 
   return (
-    <div className="max-w-[800px] w-full space-y-2">
+    <div className="max-w-[800px] w-full">
       {content.title && (
         <p className="font-bold text-base mb-3" style={{ color: "#101820" }}>{content.title}</p>
       )}
@@ -34,20 +34,16 @@ export default function AccordionBlockViewer({ content }: Props) {
         return (
           <div
             key={item.id}
-            style={{
-              borderRadius: 12,
-              border: `1.5px solid ${isOpen ? "rgba(255,209,0,0.5)" : "#e5e7eb"}`,
-              overflow: "hidden",
-              transition: "border-color 0.15s",
-            }}
+            className="[&+&]:border-t"
+            style={{ borderColor: "rgba(16,24,32,0.08)" }}
           >
             <button
               type="button"
               onClick={() => setOpenId(isOpen ? null : item.id)}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
-              style={{ background: isOpen ? "#FFFBEA" : "#ffffff", fontFamily: "inherit" }}
+              className="w-full flex items-center justify-between gap-3 py-4 text-left"
+              style={{ background: "transparent", fontFamily: "inherit" }}
             >
-              <span className="font-semibold text-sm" style={{ color: "#101820" }}>{item.question}</span>
+              <span className="font-semibold text-base" style={{ color: "#101820" }}>{item.question}</span>
               <ChevronDown
                 size={16}
                 style={{
@@ -60,8 +56,7 @@ export default function AccordionBlockViewer({ content }: Props) {
             </button>
             {isOpen && (
               <div
-                className="px-4 pb-4 pt-2"
-                style={{ background: "#ffffff", borderTop: "1px solid rgba(255,209,0,0.25)" }}
+                className="pb-4"
               >
                 <div
                   className="prose prose-sm max-w-none [&_a]:text-primary [&_a]:underline"

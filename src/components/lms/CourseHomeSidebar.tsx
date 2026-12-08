@@ -9,7 +9,9 @@ import {
   Video,
   Users,
   Home,
+  Circle,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { usePracticePosts } from "@/hooks/usePracticeFeed";
 import type { CourseLiveMeeting } from "@/hooks/useLmsQueries";
@@ -72,18 +74,13 @@ export function CommunityCtaButton({ email, courseId, lessonId, isPreview = fals
   };
 
   return (
-    <button
-      onClick={goToCommunity}
-      className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all hover:-translate-y-px hover:shadow-md"
-      style={{ background: "var(--st-yellow)", color: "#101820", fontFamily: "inherit" }}
-    >
-      <Users size={13} />
-      Aller à la communauté
-    </button>
+    <Button variant="ghost" onClick={goToCommunity} className="academy-community-link">
+      <Users size={16} /> Communauté
+    </Button>
   );
 }
 
-function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }: { email: string; courseId?: string | null; lessonId?: string | null; isPreview: boolean }) {
+export function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }: { email: string; courseId?: string | null; lessonId?: string | null; isPreview: boolean }) {
   const postsFilter = courseId ? { courseId } : undefined;
   const { data: posts = [] } = usePracticePosts(email || null, 2, postsFilter);
   const goToCommunity = async () => {
@@ -180,6 +177,7 @@ function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }: { ema
 }
 
 export interface CourseHomeSidebarProps {
+  courseTitle: string;
   courseId: string;
   email: string;
   isPreview: boolean;
@@ -204,6 +202,7 @@ export interface CourseHomeSidebarProps {
 }
 
 export default function CourseHomeSidebar({
+  courseTitle,
   courseId,
   email,
   isPreview,
@@ -234,193 +233,71 @@ export default function CourseHomeSidebar({
   }, [activeModuleId]);
   const toggleModule = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  const total = modules.reduce((n, m) => n + (lessonCountByModule[m.id] ?? 0), 0);
+  const done = modules.reduce((n, m) => n + (lessonsDoneByModule[m.id] ?? 0), 0);
+  const next = [...meetings].filter(m => new Date(m.scheduled_at).getTime() >= Date.now())
+    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0];
   return (
-    <aside
-      className="flex flex-col w-full"
-      style={{ background: "var(--st-white)" }}
-    >
-      {/* Live et replays */}
-      {showNextLive && meetings.length > 0 && (() => {
-        const now = Date.now();
-        const next = [...meetings]
-          .filter((m) => new Date(m.scheduled_at).getTime() >= now)
-          .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0];
-        const nextLabel = next
-          ? new Date(next.scheduled_at).toLocaleString("fr-FR", {
-              weekday: "short", day: "numeric", month: "short",
-              hour: "2-digit", minute: "2-digit",
-            })
-          : "Aucun live à venir";
-        return (
-          <div className="p-3 pb-3 border-b" style={{ borderColor: "rgba(16,24,32,0.06)", background: "#101820" }}>
-            <p className="text-xs font-semibold uppercase tracking-wider mb-1 px-2" style={{ color: "rgba(255,209,0,0.7)", letterSpacing: ".06em" }}>
-              Live &amp; Replays
-            </p>
-            <p className="text-xs px-2 mb-2 flex items-center gap-1.5" style={{ color: "#FFD100" }}>
-              <Video size={12} style={{ flexShrink: 0 }} />
-              <span className="truncate">Prochain live · {nextLabel}</span>
-            </p>
-            <ul className="space-y-0.5">
-              <li>
-                <button
-                  onClick={() => onViewChange("calendar")}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors text-sm"
-                  style={{
-                    fontFamily: "inherit",
-                    background: activeView === "calendar" ? "#FFD100" : "rgba(255,209,0,0.1)",
-                    color: activeView === "calendar" ? "#101820" : "#FFD100",
-                    fontWeight: activeView === "calendar" ? 600 : 500,
-                  }}
-                  onMouseEnter={(e) => { if (activeView !== "calendar") (e.currentTarget as HTMLElement).style.background = "rgba(255,209,0,0.2)"; }}
-                  onMouseLeave={(e) => { if (activeView !== "calendar") (e.currentTarget as HTMLElement).style.background = "rgba(255,209,0,0.1)"; }}
-                >
-                  <Calendar size={15} style={{ flexShrink: 0 }} />
-                  <span className="truncate leading-snug">Calendrier des lives</span>
-                </button>
-              </li>
-            </ul>
-          </div>
-        );
-      })()}
-
-
-      {showCommunity && (
-        <CommunitySidebarPreview email={email} courseId={courseId} lessonId={activeLessonId} isPreview={isPreview} />
-      )}
-
-      <div className="p-5 flex-1">
-        <ul className="space-y-1 mb-4">
-          <li>
-            {(() => {
-              const isHomeActive = activeView === "home" && !activeLessonId;
-              return (
-                <button
-                  onClick={() => onViewChange("home")}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
-                    !isHomeActive && "hover:bg-black/5",
-                  )}
-                  style={{
-                    fontFamily: "inherit",
-                    background: isHomeActive ? "#FFD100" : "transparent",
-                    color: "#101820",
-                    fontWeight: isHomeActive ? 600 : 500,
-                  }}
-                >
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-                    style={{ background: isHomeActive ? "rgba(16,24,32,0.08)" : "rgba(16,24,32,0.06)" }}
-                  >
-                    <Home size={16} style={{ color: "#101820" }} />
-                  </div>
-                  <span className="text-sm leading-snug">Accueil</span>
-                </button>
-              );
-            })()}
-          </li>
-        </ul>
-
-        <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--st-ink-muted)" }}>
-          Vos modules
-        </p>
-        <ul className="space-y-1">
-          {modules.map((m, idx) => {
-            const status = moduleStatuses[m.id] ?? "not_started";
-            const total = lessonCountByModule[m.id] ?? 0;
-            const done = lessonsDoneByModule[m.id] ?? 0;
-            const pct = total > 0 ? (done / total) * 100 : 0;
-            const isCompleted = status === "completed";
-            const moduleLessons = (lessonsByModule?.[m.id]) ?? [];
-            const hasLessons = moduleLessons.length > 0;
-            const isOpen = !!expanded[m.id];
-            const isActiveModule = activeModuleId === m.id;
-            return (
-              <li key={m.id}>
-                <div
-                  className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
-                    !isActiveModule && "hover:bg-black/5",
-                  )}
-                  style={{
-                    fontFamily: "inherit",
-                    background: isActiveModule ? "rgba(255,209,0,0.07)" : "transparent",
-                    boxShadow: isActiveModule ? "inset 3px 0 0 #FFD100" : undefined,
-                  }}
-                >
-                  <button
-                    onClick={() => onModuleClick(m.id)}
-                    className="flex items-center gap-3 flex-1 min-w-0 text-left"
-                    style={{ fontFamily: "inherit" }}
-                  >
-                    <ModuleStatusIcon status={status} num={idx + 1} active={isActiveModule} />
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-sm leading-snug line-clamp-2"
-                        style={{ color: "#101820", fontWeight: isActiveModule ? 600 : 500 }}
-                      >
-                        {m.title}
-                      </p>
-                      {showProgress && (
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: "#EDEDED" }}>
-                            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: isCompleted ? "#69C3C4" : "#FFD100" }} />
-                          </div>
-                          <p className="text-[10px] shrink-0" style={{ color: "var(--st-ink-muted)" }}>{done}/{total}</p>
-                        </div>
-                      )}
-                    </div>
-                  </button>
-
-                  {hasLessons && (
-                    <button
-                      onClick={() => toggleModule(m.id)}
-                      className="w-6 h-6 flex items-center justify-center rounded-md shrink-0 hover:bg-black/10 transition-colors"
-                      aria-label={isOpen ? "Replier" : "Déplier"}
-                    >
-                      <ChevronDown
-                        size={14}
-                        style={{ color: "var(--st-ink-muted)", transform: isOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}
-                      />
-                    </button>
-                  )}
-                </div>
-
-                {isOpen && hasLessons && (
-                  <ul className="mt-1 ml-12 space-y-0.5 mb-2">
-                    {moduleLessons.map((lesson) => {
-                      const isActiveLesson = lesson.id === activeLessonId;
-                      const isDone = completedLessonIds?.has(lesson.id) ?? false;
-                      return (
-                        <li key={lesson.id}>
-                          <button
-                            onClick={() => onLessonClick?.(lesson.id)}
-                            className={cn(
-                              "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left transition-colors text-xs",
-                              !isActiveLesson && "hover:bg-black/5",
-                            )}
-                            style={{
-                              fontFamily: "inherit",
-                              background: isActiveLesson ? "rgba(255,209,0,0.16)" : "transparent",
-                              boxShadow: isActiveLesson ? "inset 3px 0 0 #FFD100" : undefined,
-                              color: isActiveLesson ? "#101820" : "var(--st-ink-muted)",
-                              fontWeight: isActiveLesson ? 600 : 400,
-                            }}
-                          >
-                            {isDone
-                              ? <CheckCircle2 size={12} style={{ color: "#69C3C4", flexShrink: 0 }} />
-                              : <Play size={11} style={{ flexShrink: 0, color: isActiveLesson ? "#FFD100" : undefined, opacity: isActiveLesson ? 1 : 0.5 }} />}
-                            <span className="truncate leading-snug">{lesson.title}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+    <div className="academy-path">
+      <div className="academy-path-heading">
+        <p className="academy-eyebrow">Votre parcours</p>
+        <p className="academy-path-title">{courseTitle}</p>
+        {showProgress && <>
+          <progress className="academy-progress" value={done} max={Math.max(total, 1)} aria-label="Progression des leçons" />
+          <p className="academy-meta">{done} sur {total} leçons terminées</p>
+        </>}
       </div>
-    </aside>
+      <Button variant="ghost" onClick={() => onViewChange("home")}
+        className={cn("academy-home-link", activeView === "home" && !activeLessonId && "academy-home-selected")}>
+        <Home size={18} /> Accueil du cours
+      </Button>
+      <ul className="academy-modules">
+        {modules.map((m, idx) => {
+          const status = moduleStatuses[m.id] ?? "not_started";
+          const moduleLessons = lessonsByModule?.[m.id] ?? [];
+          const isOpen = !!expanded[m.id];
+          return (
+            <li key={m.id}>
+              <div className="academy-module-heading">
+                <Button variant="ghost" onClick={() => onModuleClick(m.id)} className="academy-module-link">
+                  <span className="academy-eyebrow">Module {String(idx + 1).padStart(2, "0")}</span>
+                  <span className="academy-module-title">{m.title}</span>
+                  {showProgress && status === "completed" && <span className="academy-module-complete"><CheckCircle2 size={16} /> Module terminé</span>}
+                </Button>
+                {moduleLessons.length > 0 && <Button variant="ghost" size="icon" onClick={() => toggleModule(m.id)}
+                  aria-expanded={isOpen} aria-label={`${isOpen ? "Replier" : "Déplier"} ${m.title}`}>
+                  <ChevronDown size={18} className={cn("transition-transform", isOpen && "rotate-180")} />
+                </Button>}
+              </div>
+              {isOpen && moduleLessons.length > 0 && <ul className="academy-lessons">
+                {moduleLessons.map(lesson => {
+                  const active = lesson.id === activeLessonId;
+                  const finished = completedLessonIds?.has(lesson.id) ?? false;
+                  return <li key={lesson.id}>
+                    <Button variant="ghost" onClick={() => onLessonClick ? onLessonClick(lesson.id) : onModuleClick(m.id)}
+                      className={cn("academy-lesson-link", active && "academy-lesson-active")}
+                      aria-current={active ? "step" : undefined}>
+                      {finished ? <CheckCircle2 size={16} className="academy-check" /> : <Circle size={16} />}
+                      <span>{lesson.title}</span>
+                      <span className="sr-only">{finished ? "Terminée" : active ? "En cours" : "À venir"}</span>
+                    </Button>
+                  </li>;
+                })}
+              </ul>}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="academy-path-secondary">
+        {showNextLive && meetings.length > 0 && <div className="academy-live-link">
+          <p className="academy-eyebrow">Lives et replays</p>
+          {next && <p className="academy-meta">Prochain live · {new Date(next.scheduled_at).toLocaleString("fr-FR", {
+            day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
+          })}</p>}
+          <Button variant="ghost" onClick={() => onViewChange("calendar")}><Calendar size={16} /> Calendrier des lives</Button>
+        </div>}
+        {showCommunity && <CommunityCtaButton email={email} courseId={courseId} lessonId={activeLessonId} isPreview={isPreview} />}
+      </div>
+    </div>
   );
 }

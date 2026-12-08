@@ -10,7 +10,7 @@ export default function FlipCardsBlockViewer({ content }: { content: FlipCardsBl
   const twoColumns = cards.length === 2 || cards.length === 4;
   if (!cards.length) return null;
   return (
-    <div className="flex min-w-0 flex-wrap justify-center gap-4">
+    <div className="flex min-w-0 flex-wrap justify-start gap-4">
       {cards.map((card) => (
         <Button key={card.id} type="button" variant="ghost"
           aria-label={flipped.has(card.id) ? "Retourner (recto)" : "Retourner (verso)"}
@@ -41,7 +41,7 @@ function CardFace({ card, isBack, hidden }: { card: FlipCard; isBack: boolean; h
   const text = isBack ? card.back_text : card.front_text;
   return (
     <span aria-hidden={hidden} className={cn(
-      "absolute inset-0 flex h-full min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border-2 border-border px-4 py-3 text-card-foreground [backface-visibility:hidden] [-webkit-backface-visibility:hidden] group-hover:border-accent",
+      "absolute inset-0 flex h-full min-w-0 flex-col items-start justify-center gap-2 text-left overflow-hidden rounded-lg border-2 border-border px-4 py-3 text-card-foreground [backface-visibility:hidden] [-webkit-backface-visibility:hidden] group-hover:border-accent",
       isBack ? "bg-accent/10 [transform:rotateY(180deg)]" : "bg-card",
     )}>
       {image && <img src={image} alt="" className={cn("w-full min-h-0 shrink-0 object-contain", !text ? "h-full" : isBack ? "h-[45%]" : "h-[68%]")} />}

@@ -3,9 +3,10 @@ import LessonVideoPlayer from "./LessonVideoPlayer";
 
 interface Props {
   content: VideoBlockContent;
+  learnerDesign?: boolean;
 }
 
-export default function VideoBlockViewer({ content }: Props) {
+export default function VideoBlockViewer({ content, learnerDesign = false }: Props) {
   const url = content.url;
   if (!url) return null;
 
@@ -18,7 +19,10 @@ export default function VideoBlockViewer({ content }: Props) {
   const containerRadius = content.container_radius ?? 20;
   const videoRadius = content.video_radius ?? 20;
   const padding = content.padding ?? 24;
-  const bgColor = content.bg_color || "#FFD100";
+  const authorColor = content.bg_color || "#FFD100";
+  const bgColor = learnerDesign && authorColor.toLowerCase() === "#ffd100"
+    ? "var(--academy-quiet)"
+    : authorColor;
 
   return (
     <LessonVideoPlayer

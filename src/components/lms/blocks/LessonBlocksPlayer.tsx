@@ -76,6 +76,7 @@ import CodeBlockViewer from "./viewers/CodeBlockViewer";
 
 interface Props {
   blocks: LessonBlock[];
+  learnerDesign?: boolean;
   /** Renderer injected by the page so the QuizPlayer keeps its external context. */
   renderQuiz?: (quizId: string, lessonId: string) => ReactNode;
   /** Renderer injected by the page so the AssignmentSubmitter keeps its context. */
@@ -94,7 +95,7 @@ interface Props {
  * blocks are deferred to the parent page via render props so they receive
  * the learner email and completion callbacks.
  */
-export default function LessonBlocksPlayer({ blocks, renderQuiz, renderAssignment, renderWorkDeposit, learnerEmail, shortcodeCourseId }: Props) {
+export default function LessonBlocksPlayer({ blocks, learnerDesign = false, renderQuiz, renderAssignment, renderWorkDeposit, learnerEmail, shortcodeCourseId }: Props) {
   const tree = buildBlockTree(blocks).filter((n) => !n.block.hidden);
   if (tree.length === 0) return null;
   return (
@@ -103,6 +104,7 @@ export default function LessonBlocksPlayer({ blocks, renderQuiz, renderAssignmen
         <NodeRenderer
           key={node.block.id}
           node={node}
+          learnerDesign={learnerDesign}
           renderQuiz={renderQuiz}
           renderAssignment={renderAssignment}
           renderWorkDeposit={renderWorkDeposit}
@@ -116,6 +118,7 @@ export default function LessonBlocksPlayer({ blocks, renderQuiz, renderAssignmen
 
 interface RenderProps {
   node: BlockTreeNode;
+  learnerDesign?: boolean;
   renderQuiz?: (quizId: string, lessonId: string) => ReactNode;
   renderAssignment?: (lessonId: string) => ReactNode;
   renderWorkDeposit?: (lessonId: string, config: WorkDepositBlockContent) => ReactNode;
@@ -123,7 +126,12 @@ interface RenderProps {
   shortcodeCourseId?: string | null;
 }
 
-function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, learnerEmail, shortcodeCourseId }: RenderProps) {
+function NodeRenderer(props: RenderProps) {
+  if (!props.learnerDesign) return <NodeContent {...props} />;
+  return <div data-lms-block={props.node.block.type}><NodeContent {...props} /></div>;
+}
+
+function NodeContent({ node, learnerDesign, renderQuiz, renderAssignment, renderWorkDeposit, learnerEmail, shortcodeCourseId }: RenderProps) {
   const { block, children } = node;
   const visibleChildren = children
     .filter((c) => !c.block.hidden)
@@ -131,6 +139,7 @@ function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, l
       <NodeRenderer
         key={c.block.id}
         node={c}
+        learnerDesign={learnerDesign}
         renderQuiz={renderQuiz}
         renderAssignment={renderAssignment}
         renderWorkDeposit={renderWorkDeposit}
@@ -145,7 +154,7 @@ function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, l
     case "table":
       return <TableBlockViewer content={block.content as TableBlockContent} />;
     case "video":
-      return <VideoBlockViewer content={block.content as VideoBlockContent} />;
+      return <VideoBlockViewer content={block.content as VideoBlockContent} learnerDesign={learnerDesign} />;
     case "image":
       return <ImageBlockViewer content={block.content as ImageBlockContent} />;
     case "gallery":
@@ -191,7 +200,7 @@ function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, l
       const c = block.content as ExerciseBlockContent;
       return (
         <>
-          <ExerciseBlockViewer content={c} />
+          <ExerciseBlockViewer content={c} learnerDesign={learnerDesign} />
           {c.work_deposit_enabled && c.work_deposit && renderWorkDeposit
             ? renderWorkDeposit(block.lesson_id, c.work_deposit)
             : null}
@@ -226,6 +235,7 @@ function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, l
             <NodeRenderer
               key={c.block.id}
               node={c}
+              learnerDesign={learnerDesign}
               renderQuiz={renderQuiz}
               renderAssignment={renderAssignment}
               renderWorkDeposit={renderWorkDeposit}
@@ -251,6 +261,7 @@ function NodeRenderer({ node, renderQuiz, renderAssignment, renderWorkDeposit, l
           element: (
             <NodeRenderer
               node={c}
+              learnerDesign={learnerDesign}
               renderQuiz={renderQuiz}
               renderAssignment={renderAssignment}
               renderWorkDeposit={renderWorkDeposit}

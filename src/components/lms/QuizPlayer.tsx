@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -226,14 +227,16 @@ export default function QuizPlayer({ quizId, learnerEmail, onComplete }: Props) 
                       </p>
                     )}
                     {(q.explanation || q.feedback_incorrect) && !isCorrect && (
-                      <p className="text-xs text-muted-foreground italic">
-                        💡 {q.feedback_incorrect || q.explanation}
-                      </p>
+                      <div
+                        className="text-xs text-muted-foreground italic prose prose-sm max-w-none [&_p]:my-0"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.feedback_incorrect || q.explanation || "") }}
+                      />
                     )}
                     {q.feedback_correct && isCorrect && (
-                      <p className="text-xs text-emerald-700 italic">
-                        ✓ {q.feedback_correct}
-                      </p>
+                      <div
+                        className="text-xs text-emerald-700 italic prose prose-sm max-w-none [&_p]:my-0"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.feedback_correct) }}
+                      />
                     )}
                   </div>
                 </div>
@@ -397,17 +400,17 @@ export default function QuizPlayer({ quizId, learnerEmail, onComplete }: Props) 
             </div>
             {/* Per-question feedback */}
             {feedbackCorrect && currentAnswer && q.feedback_correct && (
-              <p className="text-sm">{q.feedback_correct}</p>
+              <div className="text-sm prose prose-sm max-w-none [&_p]:my-0" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.feedback_correct) }} />
             )}
             {!feedbackCorrect && q.feedback_incorrect && (
-              <p className="text-sm">{q.feedback_incorrect}</p>
+              <div className="text-sm prose prose-sm max-w-none [&_p]:my-0" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.feedback_incorrect) }} />
             )}
             {/* Generic explanation */}
             {q.explanation && (
-              <p className="text-sm flex items-start gap-1.5">
+              <div className="text-sm flex items-start gap-1.5">
                 <HelpCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                {q.explanation}
-              </p>
+                <div className="prose prose-sm max-w-none [&_p]:my-0" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.explanation) }} />
+              </div>
             )}
           </div>
         )}

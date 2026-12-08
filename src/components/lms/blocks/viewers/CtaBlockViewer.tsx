@@ -8,11 +8,11 @@ interface Props {
 
 const INK = "#101820";
 
-/** Trait souligné dessiné à la main, sous le petit label. */
-function HandDrawnUnderline({ color }: { color: string }) {
+/** Crayonné jaune plein, posé sous les lettres du segment accentué. */
+function HandDrawnUnderline() {
   return (
-    <svg viewBox="0 0 120 10" className="absolute -bottom-1.5 left-0 w-full h-2.5" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M3 7 C 28 2, 62 9, 117 4" stroke={color} strokeWidth="4" strokeLinecap="round" fill="none" />
+    <svg viewBox="0 0 120 10" className="absolute bottom-0 left-0 w-full h-2" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M3 7 C 28 2, 62 9, 117 4" stroke="#FFD100" strokeWidth="4" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
@@ -28,13 +28,14 @@ function HandDrawnArrow() {
 }
 
 /** Rend le titre en surlignant les segments entourés d'astérisques : `*mot*`. */
-function renderAccentedTitle(title: string, accent: string) {
+function renderAccentedTitle(title: string) {
   const parts = title.split(/\*([^*]+)\*/g);
   if (parts.length === 1) return title;
   return parts.map((part, i) =>
     i % 2 === 1 ? (
-      <span key={i} style={{ background: `linear-gradient(transparent 60%, ${accent} 60%)`, padding: "0 0.1em" }}>
+      <span key={i} className="relative inline-block pb-2">
         {part}
+        <HandDrawnUnderline />
       </span>
     ) : (
       <span key={i}>{part}</span>
@@ -52,7 +53,7 @@ export default function CtaBlockViewer({ content }: Props) {
   const linkTarget = newTab ? { target: "_blank", rel: "noopener noreferrer" } : {};
 
   const primaryButtonClass =
-    "inline-flex items-center gap-2 justify-center whitespace-normal text-center font-bold text-[0.9375rem] rounded-full px-7 py-3 transition-all hover:-translate-y-px hover:shadow-lg";
+    "inline-flex items-center gap-2 justify-start whitespace-normal text-left font-bold text-[0.9375rem] rounded-full px-7 py-3 transition-all hover:-translate-y-px hover:shadow-lg";
   const primaryButtonStyle: React.CSSProperties = {
     background: INK,
     color: accent,
@@ -80,24 +81,12 @@ export default function CtaBlockViewer({ content }: Props) {
       <div className={`grid gap-8 items-center ${content.image_url ? "md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]" : ""}`}>
         <div className="min-w-0">
           {content.label && (
-            <span className="inline-flex items-center gap-2.5">
-              <span
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full"
-                style={{ background: accent, color: INK }}
-                aria-hidden="true"
-              >
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </span>
-              <span className="relative inline-block text-xs font-bold uppercase tracking-[0.14em] pb-1" style={{ color: INK }}>
-                {content.label}
-                <HandDrawnUnderline color={accent} />
-              </span>
-            </span>
+            <p className="text-base font-bold" style={{ color: INK }}>{content.label}</p>
           )}
 
           {content.title && (
             <h3 className="mt-3 text-2xl sm:text-3xl font-extrabold leading-tight break-words" style={{ color: INK }}>
-              {renderAccentedTitle(content.title, accent)}
+              {renderAccentedTitle(content.title)}
             </h3>
           )}
           {content.subtitle && (
@@ -115,20 +104,10 @@ export default function CtaBlockViewer({ content }: Props) {
           )}
 
           {benefits.length > 0 && (
-            <ul className="mt-5 flex flex-wrap gap-2.5" aria-label="Bénéfices">
+            <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2" aria-label="Bénéfices">
               {benefits.map((b) => (
-                <li
-                  key={b}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold"
-                  style={{ border: "1px solid #F1F1F4", color: INK, boxShadow: "0 2px 10px rgba(16, 24, 32, 0.08)" }}
-                >
-                  <span
-                    className="grid h-4 w-4 shrink-0 place-items-center rounded-full"
-                    style={{ background: accent, color: INK }}
-                    aria-hidden="true"
-                  >
-                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                  </span>
+                <li key={b} className="inline-flex items-center gap-2 text-[15px] font-semibold" style={{ color: INK }}>
+                  <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                   {b}
                 </li>
               ))}

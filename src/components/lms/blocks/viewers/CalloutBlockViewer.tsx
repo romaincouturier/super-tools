@@ -1,4 +1,7 @@
 import DOMPurify from "dompurify";
+import { BookOpen, Info, Lightbulb, Pin, TriangleAlert, type LucideIcon } from "lucide-react";
+
+const LEVEL_ICONS: Record<string, LucideIcon> = { info: Info, warning: TriangleAlert, tip: Lightbulb, example: Pin, resource: BookOpen };
 import { CALLOUT_PALETTE, CALLOUT_LEVELS } from "../callout-colors";
 import type { CalloutBlockContent } from "@/types/lms-blocks";
 
@@ -28,7 +31,7 @@ export default function CalloutBlockViewer({ content }: Props) {
     >
       {(content.title || levelEntry) && (
         <p className="text-lg font-bold mb-2 break-words flex items-center gap-2">
-          {showIcon && levelEntry && <span aria-hidden="true" className="text-xl leading-none">{levelEntry.icon}</span>}
+          {showIcon && content.level && LEVEL_ICONS[content.level] && (() => { const LevelIcon = LEVEL_ICONS[content.level!]; return <LevelIcon aria-hidden="true" size={18} className="shrink-0" style={{ color: "#101820" }} />; })()}
           {content.title || (levelEntry ? levelEntry.defaultTitle : null)}
         </p>
       )}

@@ -81,7 +81,7 @@ export default function RevealBlockViewer({ content, items }: Props) {
         );
       })}
       {showButton && (
-        <div className="flex justify-center">
+        <div className="flex justify-start">
           <button
             type="button"
             onClick={handleClick}

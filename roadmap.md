@@ -77,6 +77,21 @@
 - [x] Sept fonctions déployées ; 3 477 tests, 103 règles et compilation OK. Reprise réelle réussie sans génération ni notification : 6/6 morceaux, 3 068 secondes, 31 632 caractères, statut prêt.
 - [x] Ticket résolu avec note vérifiée ; aucun email, cron, droit ou autre enregistrement modifié.
 
+## Seconde revue visuelle Academy du 25/11/2026 (brouillon uniquement)
+- [x] Une colonne de 760 px centrée pour tous les contenus ; vidéos et embeds sur le même axe que le texte, sans média plus large dans les exemples contrôlés.
+- [x] Vrais fichiers WOFF2 Metropolis servis en `font/woff2` et appliqués à tous les éléments apprenants ; navigateur : `document.fonts.check('16px Metropolis')` vrai, trois graisses chargées, H1/paragraphe/menu calculés en Metropolis.
+- [x] Fonds jaunes d’affichage des vidéos et images remplacés par #F2F4F4 côté apprenant uniquement ; padding 24 px et rayon 20 px conservés, données auteur et builder inchangés.
+- [x] Conseils d’accueil sur toute la colonne ; Introduction en module 01, Les fondamentaux techniques en 02, Sketchnoting et scribing en 03, puis les deux modules d’exemple.
+- [x] Huit captures relues en 1440/390 sur l’accueil et les trois leçons réelles : blocs desktop à x=484 et 760 px, mobile à x=16 et 358 px, cadres gris confirmés, aucun débordement. 3 480 tests, typecheck, 103 règles et compilation OK. Rien publié.
+
+## Corrections design Academy du 25/11/2026 (brouillon uniquement)
+- [x] Motif parcours supprimé de l’accueil et des fins de module ; barre de 6 px et compteur réel sur l’accueil, fichiers WebP conservés sans référence.
+- [x] Token générique `--st-block-width: 760px` appliqué à tous les blocs, médias et formulaires intégrés exceptés ; blocs imbriqués contrôlés.
+- [x] Accroches génériques supprimées ; seule une description réelle peut alimenter le panneau, absent des exemples fournis.
+- [x] « Academy » aligné sur la ligne de base de « Super », vérification au pixel sur capture zoomée.
+- [x] Trois leçons fournies reproduites et une quatrième ajoutée avec les 35 types de blocs couverts ; exemples persistés dans `db/seed.sql` et appliqués en une transaction, aucun contenu supprimé.
+- [x] Accueil et quatre leçons vérifiés connectés en 1440/390 : 2/23 leçons, zéro débordement, zéro motif, images publiques chargées ; 3 480 tests, typecheck, 103 règles et compilation OK. Avertissement React des anciennes étapes d’exercice corrigé avec test. Rien publié.
+
 ## Progression audit Qualiopi (2026-11-24)
 - [x] Contrôles documentés (oui ou non) séparés des corrections ouvertes ; focus limité à deux contrôles encore à documenter, places libérées complétées, verdicts et expiration des preuves inchangés.
 - [x] Écran et bilan quotidien alignés, run-qualiopi-audit déployée ; 38 tests ciblés, 103 règles et compilation OK. Avec Romain et les preuves existantes : focus 4/8, corrections 18/1, lien vers l’indicateur 1 et affichage mobile vérifiés ; aucune écriture de données, aucun email ni changement de planification. Impact sécurité : aucun changement d’authentification, de droits ou de RLS.
@@ -482,3 +497,9 @@
 - [x] Questionnaire participant natif à 30 jours ouvrés
 - [x] Suivi sur la fiche formation et la page Évaluations, action d'amélioration, analyse IA
 - [x] MCP update_training : notes, objectifs, prérequis, programme, copie catalogue
+
+## Refonte espace apprenant LMS
+- [x] Grille, navigation, Metropolis hébergée et habillage isolé du builder.
+- [x] Catalogue pictos, accroches et pied de leçon sans modifier les contenus existants.
+- [x] Parcours connecté et progression relue, 35 types de blocs sans débordement desktop/tablette/mobile, Metropolis chargée ; 3 479 tests réussis, 103 règles et compilation automatique OK. Exemples fictifs uniquement dans ce brouillon.
+- [ ] Pictos WebP (URLs refusées 403), arcs, crayonnés, soleil et flèche : fichiers de charte attendus.

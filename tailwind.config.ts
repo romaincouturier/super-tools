@@ -14,6 +14,10 @@ export default {
     },
     extend: {
       colors: {
+        academy: "hsl(var(--academy-ink))",
+        "academy-surface": "hsl(var(--academy-surface))",
+        "academy-accent": "hsl(var(--academy-yellow))",
+        "academy-muted": "hsl(var(--academy-muted))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

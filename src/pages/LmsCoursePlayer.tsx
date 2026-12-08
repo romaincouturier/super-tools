@@ -22,6 +22,9 @@ import QuizPlayer from "@/components/lms/QuizPlayer";
 import LessonComments from "@/components/lms/LessonComments";
 import LessonBlocksPlayer from "@/components/lms/blocks/LessonBlocksPlayer";
 import CourseHomeSidebar, { CommunityCtaButton, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
+import LessonHero from "@/components/lms/LessonHero";
+import LessonFooter from "@/components/lms/LessonFooter";
+import LessonMilestone from "@/components/lms/LessonMilestone";
 import LmsCourseLayout from "@/components/lms/LmsCourseLayout";
 import { shouldShowProgress } from "@/lib/lmsCourseHome";
 import { useLessonBlocks } from "@/hooks/useLmsBlocks";
@@ -30,7 +33,7 @@ import type { ExerciseBlockContent, WorkDepositBlockContent } from "@/types/lms-
 import {
   BookOpen, CheckCircle2, ChevronRight, ChevronLeft, ChevronDown,
   Clock, Paperclip, Download, Menu, Bell, MessageSquare, Sparkles, Home,
-  User, HelpCircle, LogOut,
+  User, HelpCircle, LogOut, Upload,
 } from "lucide-react";
 import SupertiltLogo from "@/components/SupertiltLogo";
 import { useToast } from "@/hooks/use-toast";
@@ -424,6 +427,7 @@ export default function LmsCoursePlayer() {
       isPreview={isPreview}
       mainRef={mainRef}
       scrollable
+      progressLabel={showSidebarProgress ? `${completedRegularCount}/${orderedLessons.length}` : undefined}
       previewBanner={isPreview && (
         <div className="bg-amber-500 text-white text-center text-sm py-1 font-medium">
           🔍 Mode prévisualisation admin — les progressions ne sont pas enregistrées
@@ -431,6 +435,7 @@ export default function LmsCoursePlayer() {
       )}
       sidebar={(closeSidebar) => courseId ? (
         <CourseHomeSidebar
+          courseTitle={course.title}
           courseId={courseId}
           email={learnerEmail}
           isPreview={isPreview}
@@ -454,22 +459,18 @@ export default function LmsCoursePlayer() {
       ) : null}
     >
           {selectedLesson ? (
-            <div className="p-4 sm:p-6">
+            <div className="academy-content academy-player">
               <div className="flex flex-col gap-6 items-stretch">
 
                 {/* ── Center column ──────────────────────────────────────── */}
                 <div className="space-y-4 w-full">
 
               {/* ── Card 1 : titre + contenu pédagogique ─────────────────── */}
-              <div style={{ background: "#ffffff", borderRadius: 20, padding: "1.75rem", boxShadow: "0 2px 8px rgba(16,24,32,0.05)" }}>
-                <div className="flex items-start gap-3 mb-6">
-                  <h1
-                    className="text-2xl sm:text-4xl font-bold flex-1 leading-tight"
-                    style={{ color: "#101820" }}
-                  >
-                    {selectedLesson.title}
-                  </h1>
-                </div>
+              <div className="academy-lesson-body">
+                <LessonHero id={selectedLesson.id} title={selectedLesson.title} description={selectedLesson.description} type={selectedLesson.lesson_type}
+                  minutes={selectedLesson.estimated_minutes}
+                  moduleNumber={sidebarModules.findIndex(m => m.id === selectedLesson.module_id) + 1}
+                  lessonNumber={(lessonsByModule[selectedLesson.module_id] ?? []).findIndex(l => l.id === selectedLesson.id) + 1} />
                 <LessonContent
                   lessonId={selectedLesson.id}
                   courseId={courseId}
@@ -495,7 +496,7 @@ export default function LmsCoursePlayer() {
                     <>
                       {selectedLesson.lesson_type === "text" && selectedLesson.content_html && (
                         <div
-                          className="prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
+                          className="academy-legacy-content prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
                           dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selectedLesson.content_html) }}
                         />
                       )}
@@ -531,7 +532,7 @@ export default function LmsCoursePlayer() {
                         <div className="space-y-4">
                           {selectedLesson.content_html && (
                             <div
-                              className="prose prose-sm max-w-none"
+                              className="academy-legacy-content prose prose-sm max-w-none"
                               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selectedLesson.content_html) }}
                             />
                           )}
@@ -551,7 +552,7 @@ export default function LmsCoursePlayer() {
                           )}
                           {selectedLesson.content_html && (
                             <div
-                              className="prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
+                              className="academy-legacy-content prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
                               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selectedLesson.content_html) }}
                             />
                           )}
@@ -581,7 +582,7 @@ export default function LmsCoursePlayer() {
                           )}
                           {selectedLesson.content_html && (
                             <div
-                              className="prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
+                              className="academy-legacy-content prose prose-sm max-w-none prose-img:max-w-full prose-img:h-auto prose-img:rounded-lg"
                               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selectedLesson.content_html) }}
                             />
                           )}
@@ -594,9 +595,9 @@ export default function LmsCoursePlayer() {
 
               {/* ── Card 2 : commentaires ────────────────────────────────── */}
               {!isPreview && learnerEmail && (
-                <div style={{ background: "#ffffff", borderRadius: 20, padding: "1.5rem 1.75rem", boxShadow: "0 2px 8px rgba(16,24,32,0.05)" }}>
+                <div className="academy-comments">
                   <LessonComments
-                    courseId={courseId!}
+                    courseId={courseId ?? ""}
                     lessonId={selectedLesson.id}
                     learnerEmail={learnerEmail}
                     learnerName={learnerEmail}
@@ -604,34 +605,26 @@ export default function LmsCoursePlayer() {
                 </div>
               )}
 
+              {(() => {
+                if (!completedIds.has(selectedLesson.id)) return null;
+                if (orderedLessons.length > 0 && completedRegularCount === orderedLessons.length) return <LessonMilestone kind="course" moduleTitle={selectedLesson.title} />;
+                const mod = modules.find((m) => m.id === selectedLesson.module_id);
+                const modLessons = mod ? lessonsByModule[mod.id] || [] : [];
+                if (!mod || mod.is_special_section || modLessons[modLessons.length - 1]?.id !== selectedLesson.id) return null;
+                return lessonsDoneByModule[mod.id] === modLessons.length ? <LessonMilestone kind="module" moduleTitle={mod.title} /> : null;
+              })()}
+
               {/* ── Card 3 : navigation précédent / terminé / suivant ────── */}
-              <div style={{ background: "#ffffff", borderRadius: 20, padding: "1.25rem", boxShadow: "0 2px 8px rgba(16,24,32,0.05)" }}>
-                <div className="flex items-center gap-3">
-                  <Button variant="outline" className="flex-1" onClick={goPrev} disabled={currentIndex <= 0}>
-                    <ChevronLeft className="w-4 h-4 mr-1" /> Précédent
+              <LessonFooter current={currentIndex + 1} total={orderedLessons.length} onPrevious={goPrev} onNext={goNext}>
+                {!completedIds.has(selectedLesson.id) && selectedLesson.lesson_type !== "quiz" ? (
+                  <Button variant="ghost" onClick={handleMarkComplete} disabled={markComplete.isPending} className="academy-complete-button">
+                    {markComplete.isPending ? <Spinner className="mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                    Marquer comme terminée
                   </Button>
-                  {!completedIds.has(selectedLesson.id) && selectedLesson.lesson_type !== "quiz" ? (
-                    <Button
-                      onClick={handleMarkComplete}
-                      disabled={markComplete.isPending}
-                      className="flex-1"
-                      style={{ background: "#FFD100", color: "#101820", fontWeight: 700 }}
-                    >
-                      {markComplete.isPending
-                        ? <Spinner className="mr-2" />
-                        : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                      Terminé
-                    </Button>
-                  ) : completedIds.has(selectedLesson.id) ? (
-                    <div className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold" style={{ color: "#69c3c4" }}>
-                      <CheckCircle2 className="w-4 h-4" /> Terminé
-                    </div>
-                  ) : null}
-                  <Button variant="outline" className="flex-1" onClick={goNext} disabled={currentIndex >= orderedLessons.length - 1}>
-                    Suivant <ChevronRight className="w-4 h-4 ml-1" />
-                  </Button>
-                </div>
-              </div>
+                ) : completedIds.has(selectedLesson.id) ? (
+                  <span className="academy-completed"><CheckCircle2 size={16} /> Leçon terminée</span>
+                ) : null}
+              </LessonFooter>
 
                 </div>{/* end center column */}
 
@@ -686,7 +679,7 @@ function ModuleProgressWidget({
           </div>
         </div>
         <div>
-          <p className="text-base font-bold leading-tight" style={{ color: "#101820" }}>{done} / {total} séquences</p>
+          <p className="text-base font-bold leading-tight" style={{ color: "#101820" }}>{done} / {total} leçons</p>
           <p className="text-xs mt-0.5" style={{ color: "rgba(16,24,32,0.45)" }}>terminées</p>
         </div>
       </div>
@@ -694,7 +687,7 @@ function ModuleProgressWidget({
         className="mt-4 flex items-center gap-1 text-xs font-medium"
         style={{ color: "rgba(16,24,32,0.45)", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", padding: 0 }}
       >
-        Voir toutes les séquences <ChevronRight size={12} />
+        Voir toutes les leçons <ChevronRight size={12} />
       </button>
     </div>
   );
@@ -873,6 +866,7 @@ function LessonContent({
   return (
     <LessonBlocksPlayer
       blocks={blocks}
+      learnerDesign
       renderQuiz={renderQuiz}
       renderAssignment={renderAssignment}
       renderWorkDeposit={renderWorkDeposit}
@@ -883,9 +877,12 @@ function LessonContent({
 }
 
 // ---- Assignment Submitter ----
+const ASSIGNMENT_ACCEPT = ".pdf,.doc,.docx,.zip,.jpg,.png,.mp4";
+
 function AssignmentSubmitter({ lessonId, learnerEmail }: { lessonId: string; learnerEmail: string }) {
   const [comment, setComment] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const submitAssignment = useSubmitAssignment();
   const { data: submissions = [] } = useLearnerSubmissions(lessonId, learnerEmail);
@@ -938,34 +935,39 @@ function AssignmentSubmitter({ lessonId, learnerEmail }: { lessonId: string; lea
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Remettre votre travail</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label>Fichier</Label>
-            <Input
-              type="file"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-              accept=".pdf,.doc,.docx,.zip,.jpg,.png,.mp4"
-            />
-            {file && <p className="text-xs text-muted-foreground mt-1">{file.name} ({(file.size / 1024 / 1024).toFixed(1)} Mo)</p>}
+      <div className="space-y-4">
+        <h4 className="text-base font-bold">Remettre votre travail</h4>
+        <div>
+          <Label>Fichier</Label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ""; }}
+            accept={ASSIGNMENT_ACCEPT}
+          />
+          {file && <p className="text-sm text-muted-foreground mt-1 break-words">{file.name} ({(file.size / 1024 / 1024).toFixed(1)} Mo)</p>}
+          <div className="mt-2">
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="w-full sm:w-auto">
+              <Upload className="h-4 w-4 mr-2" />
+              {file ? "Choisir un autre fichier" : "Choisir un fichier"}
+            </Button>
+            <p className="text-sm text-muted-foreground mt-1.5">Formats acceptés : PDF, DOC, DOCX, ZIP, JPG, PNG, MP4</p>
           </div>
-          <div>
-            <Label>Commentaire (optionnel)</Label>
-            <Textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Un commentaire pour le formateur..."
-              rows={3}
-            />
-          </div>
-          <Button onClick={handleSubmit} disabled={uploading || (!file && !comment)}>
-            {uploading ? "Envoi en cours..." : "Soumettre le devoir"}
-          </Button>
-        </CardContent>
-      </Card>
+        </div>
+        <div>
+          <Label>Commentaire (optionnel)</Label>
+          <Textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Un commentaire pour le formateur..."
+            rows={3}
+          />
+        </div>
+        <Button onClick={handleSubmit} disabled={uploading || (!file && !comment)}>
+          {uploading ? "Envoi en cours..." : "Soumettre le devoir"}
+        </Button>
+      </div>
     </div>
   );
 }
