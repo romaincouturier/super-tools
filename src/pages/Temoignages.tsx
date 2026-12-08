@@ -298,7 +298,8 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
       await remove(testimonial);
       toast({ title: "Témoignage supprimé" });
       onClose();
-    } catch {
+    } catch (e) {
+      console.error("[Temoignages] suppression", e);
       toastError(toast, "Impossible de supprimer");
     }
   };
