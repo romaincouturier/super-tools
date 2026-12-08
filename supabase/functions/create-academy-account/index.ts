@@ -5,6 +5,7 @@ import {
   createJsonResponse,
   handleCorsPreflightIfNeeded,
 } from "../_shared/cors.ts";
+import { isStrongPassword, weakPasswordBody } from "../_shared/password-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -18,7 +19,7 @@ function validationError(error: unknown): Response | null {
   const message = authError?.message?.toLowerCase() ?? "";
   const code = authError?.code ?? "";
   if (authError?.name === "AuthWeakPasswordError" || code === "weak_password" || message.includes("password") && /weak|easy to guess|at least|too short|too long|invalid|characters|length/.test(message)) {
-    return createErrorResponse("weak_password", 400);
+    return createJsonResponse(weakPasswordBody(), 400);
   }
   if (["email_exists", "user_already_exists"].includes(code) || /already|registered|exists/.test(message)) {
     return createErrorResponse("already_exists", 409);
@@ -49,7 +50,9 @@ serve(async (req) => {
     const lastName = body.lastName?.trim() ?? "";
 
     if (!isValidEmail(email)) return createErrorResponse("invalid_email", 400);
-    if (password.length < 8) return createErrorResponse("weak_password", 400);
+    // Même règle que le formulaire, contrôlée ici : un appel direct à la
+    // fonction ne doit pas créer de compte avec un mot de passe simple.
+    if (!isStrongPassword(password)) return createJsonResponse(weakPasswordBody(), 400);
     if (!firstName || !lastName) return createErrorResponse("Veuillez renseigner votre prénom et votre nom.", 400);
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {

@@ -18,7 +18,7 @@ export class AcademyAccountExistsError extends Error {
 export class AcademyAccountValidationError extends Error {
   constructor(public readonly code: "weak_password" | "invalid_email") {
     super(code === "weak_password"
-      ? "Ce mot de passe est trop courant ou ne respecte pas les règles de sécurité. Choisissez-en un autre, par exemple une phrase de plusieurs mots avec une majuscule, un chiffre et un symbole."
+      ? "Le mot de passe doit contenir au moins 8 caractères, avec une majuscule, une minuscule, un chiffre et un symbole, et ne pas être trop courant. Choisissez-en un autre."
       : "Cette adresse email ne semble pas valide. Vérifiez-la et réessayez.");
     this.name = "AcademyAccountValidationError";
   }
