@@ -95,10 +95,10 @@ serve(async (req) => {
       const wanted = String(body?.test_to ?? "").trim().toLowerCase();
       let adminId: string | null = null;
       if (await isCronOrServiceRole(req, "ELEARNING_CRON_SECRET")) {
-        const { data: profile, error: profileError } = await supabase.from("profiles")
-          .select("user_id").eq("email", wanted).maybeSingle();
-        if (profileError) throw profileError;
-        adminId = profile?.user_id ?? null;
+        // Simple recherche d'identifiant : le droit est vérifié par is_admin plus bas.
+        const lookup = await supabase.from("profiles").select("user_id").eq("email", wanted).maybeSingle();
+        if (lookup.error) throw lookup.error;
+        adminId = lookup.data?.user_id ?? null;
       } else {
         const user = await verifyAuth(req.headers.get("Authorization"));
         if (user && String(user.email ?? "").trim().toLowerCase() === wanted) adminId = user.id;
