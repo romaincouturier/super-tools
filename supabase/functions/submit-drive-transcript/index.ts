@@ -58,7 +58,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         if (!accessToken) throw new Error("No Google Drive access token");
 
         const { data: row, error: rowError } = await admin.from("transcripts").select("metadata,external_id,status,assemblyai_id,updated_at").eq("id", transcript_id).single();
-        if (rowError || !row || row.external_id !== drive_file_id || row.status !== "processing") throw new Error("Transcript Drive introuvable ou incompatible.");
+        if (rowError || !row) throw new Error("Fiche transcript introuvable pour l'envoi Drive.");
+        if (row.external_id !== drive_file_id) throw new Error("Le fichier Drive transmis ne correspond pas à la fiche transcript.");
+        // Demande tardive ou en double sur une fiche déjà finalisée : ne rien écrire, ne rien signaler.
+        if (row.status !== "processing") {
+          console.log("[submit-drive-transcript] ignoré : fiche plus en cours", { transcript_id, status: row.status });
+          return;
+        }
         if (row.assemblyai_id) return;
         const metadata = row.metadata ?? {};
         const startedAt = new Date().toISOString();
@@ -107,7 +113,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
             status: "error",
             error_message: err instanceof Error ? err.message : String(err),
           })
-          .eq("id", transcript_id);
+          .eq("id", transcript_id)
+          .eq("status", "processing");
         const { data: failedRow } = await admin.from("transcripts").select("metadata").eq("id", transcript_id).single();
         if (failedRow?.metadata?.repair_log_id) await admin.from("transcript_repair_logs").update({ status: "error", error_message: String(err) }).eq("id", failedRow.metadata.repair_log_id);
         await reportDriveTranscriptionError(err, { fn: "submit-drive-transcript", transcript_id, drive_file_id });
