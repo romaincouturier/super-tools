@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { logActivity } from "@/services/activityLog";
 
 export type TestimonialStatus = "pending_review" | "published" | "rejected";
 
@@ -88,6 +89,7 @@ interface UpdateTestimonialPayload {
   client_name?: string;
   company?: string;
   service_type?: string;
+  video_url?: string | null;
   reviewer_notes?: string;
   raw_transcript?: string;
   status?: TestimonialStatus;
@@ -109,6 +111,40 @@ export function useUpdateTestimonial() {
         .single();
       if (error) throw error;
       return data as Testimonial;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["testimonials"] });
+      qc.invalidateQueries({ queryKey: ["testimonials-counts"] });
+    },
+  });
+}
+
+export function useDeleteTestimonial() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (t: Testimonial) => {
+      const { data, error } = await (supabase as any)
+        .from("testimonials")
+        .delete()
+        .eq("id", t.id)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Suppression refusée");
+      const { data: auth } = await supabase.auth.getUser();
+      await logActivity({
+        actionType: "testimonial_deleted",
+        recipientEmail: auth.user?.email ?? "",
+        userId: auth.user?.id,
+        details: {
+          testimonial_id: t.id,
+          client_name: t.client_name,
+          company: t.company,
+          service_type: t.service_type,
+          status: t.status,
+          video_url: t.video_url,
+          drive_file_id: t.drive_file_id,
+        },
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["testimonials"] });

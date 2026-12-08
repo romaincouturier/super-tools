@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskText } from "@/lib/demoMask";
-import { Star, CheckCircle2, XCircle, Clock, RefreshCw, Download, Wand2, Plus } from "lucide-react";
+import { Star, CheckCircle2, XCircle, Clock, RefreshCw, Download, Wand2, Plus, Pencil, Trash2 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { invokeEdge } from "@/lib/invokeEdge";
 import { PollingIndicator } from "@/components/shared/PollingIndicator";
@@ -15,6 +15,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -25,6 +35,7 @@ import {
   useTestimonialCounts,
   useUpdateTestimonial,
   useCreateTestimonial,
+  useDeleteTestimonial,
   isWrittenTestimonial,
   type Testimonial,
   type TestimonialStatus,
@@ -155,13 +166,12 @@ function PublishedTestimonialCard({ t, onEdit }: { t: Testimonial; onEdit: () =>
           <p className="text-xs text-muted-foreground truncate">{isDemoMode ? maskText(t.client_name) || "Client inconnu" : t.client_name || "Client inconnu"}</p>
         </div>
         <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0 px-2 text-xs"
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
-          title="Éditer"
         >
-          <Wand2 className="h-3.5 w-3.5" />
+          <Pencil className="h-3 w-3 mr-1" />Modifier
         </Button>
       </div>
       {!isWrittenTestimonial(t) && (
@@ -253,9 +263,12 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
   const [serviceType, setServiceType] = useState(testimonial.service_type ?? "");
   const [reviewerNotes, setReviewerNotes] = useState(testimonial.reviewer_notes ?? "");
   const written = isWrittenTestimonial(testimonial);
-  const videoUrl = testimonial.drive_file_id
+  const driveUrl = testimonial.drive_file_id
     ? `https://drive.google.com/file/d/${testimonial.drive_file_id}/view`
-    : testimonial.video_url;
+    : null;
+  const [videoLink, setVideoLink] = useState(testimonial.video_url ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { mutateAsync: remove, isPending: isDeleting } = useDeleteTestimonial();
   const [quote, setQuote] = useState(testimonial.raw_transcript ?? "");
   const { mutateAsync: update, isPending } = useUpdateTestimonial();
   const { toast } = useToast();
@@ -280,9 +293,24 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
     }
   };
 
-  const save = async (status?: TestimonialStatus) => {
+  const deleteTestimonial = async () => {
     try {
-      await update({ id: testimonial.id, client_name: clientName, company, service_type: serviceType, reviewer_notes: reviewerNotes, ...(written ? { raw_transcript: quote } : {}), status });
+      await remove(testimonial);
+      toast({ title: "Témoignage supprimé" });
+      onClose();
+    } catch {
+      toastError(toast, "Impossible de supprimer");
+    }
+  };
+
+  const save = async (status?: TestimonialStatus) => {
+    const link = videoLink.trim();
+    if (link && !/^https?:\/\//i.test(link)) {
+      toastError(toast, "Le lien vidéo doit commencer par http:// ou https://");
+      return;
+    }
+    try {
+      await update({ id: testimonial.id, client_name: clientName, company, service_type: serviceType, video_url: link || null, reviewer_notes: reviewerNotes, ...(written ? { raw_transcript: quote } : {}), status });
       toast({ title: status === "published" ? "Témoignage publié" : status === "rejected" ? "Témoignage rejeté" : "Modifications sauvegardées" });
       onClose();
     } catch {
@@ -294,7 +322,7 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="w-full sm:max-w-xl flex flex-col">
         <SheetHeader className="shrink-0">
-          <SheetTitle>Validation du témoignage</SheetTitle>
+          <SheetTitle>{testimonial.status === "published" ? "Modifier le témoignage" : "Validation du témoignage"}</SheetTitle>
           <StatusBadge status={testimonial.status} />
         </SheetHeader>
 
@@ -320,21 +348,19 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
               </div>
             </div>
 
-            {videoUrl && (
-              <>
-                <Separator />
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lien vidéo</p>
-                  <a
-                    href={videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-primary hover:underline break-all"
-                  >
-                    {videoUrl}
-                  </a>
-                </div>
-              </>
+            <Separator />
+            <div className="space-y-1">
+              <Label htmlFor="video-link">Lien de la vidéo</Label>
+              <Input id="video-link" type="url" value={videoLink} onChange={(e) => setVideoLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
+              <p className="text-xs text-muted-foreground">Lien vers la vidéo finale montée (YouTube ou autre). Il remplace la vidéo d'origine sur la carte.</p>
+            </div>
+            {driveUrl && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vidéo d'origine (Drive)</p>
+                <a href={driveUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline break-all">
+                  {driveUrl}
+                </a>
+              </div>
             )}
 
             <Separator />
@@ -372,6 +398,9 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
         </ScrollArea>
 
         <SheetFooter className="flex gap-2 shrink-0">
+          <Button variant="ghost" className="text-destructive hover:text-destructive sm:mr-auto" onClick={() => setConfirmDelete(true)} disabled={isPending || isDeleting}>
+            <Trash2 className="h-4 w-4 mr-1" />Supprimer
+          </Button>
           <Button variant="outline" onClick={() => save()} disabled={isPending}>
             {isPending ? <Spinner className="h-4 w-4" /> : "Sauvegarder"}
           </Button>
@@ -387,6 +416,23 @@ function ValidationSheet({ testimonial, onClose }: ValidationSheetProps) {
           )}
         </SheetFooter>
       </SheetContent>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce témoignage ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La carte sera supprimée définitivement.
+              {driveUrl && " La vidéo d'origine est encore dans le dossier Drive des témoignages : si elle y reste, elle reviendra dans « À valider ». Pour l'écarter sans la retirer du Drive, utilisez plutôt « Rejeter »."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={deleteTestimonial} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }
