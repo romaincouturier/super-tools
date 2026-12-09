@@ -57,7 +57,7 @@ import {
 import CourseHomeSidebar, { CommunitySidebarPreview, CommunityCtaButton, communityUrlWithContext, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
 import LmsCourseLayout from "@/components/lms/LmsCourseLayout";
 import AcademyIllustration from "@/components/lms/AcademyIllustration";
-import { academyIllustration } from "@/lib/academyIllustrations";
+import { academyIllustration, customHeaderIllustration } from "@/lib/academyIllustrations";
 import HomeIntroBox from "@/components/lms/HomeIntroBox";
 import CourseLoadState from "@/components/lms/CourseLoadState";
 import { videoEmbed } from "@/lib/lmsVideoEmbed";
@@ -497,6 +497,7 @@ function HeroSection({
   const heroImageUrl = course.home_config?.hero_image_url ?? null;
   const heroText = course.home_config?.hero_text ?? null;
   const videoUrl = course.welcome_video_url ?? null;
+  const defaultIllustration = academyIllustration(completionPct >= 100 ? "felicitations" : "accueil");
   const embedUrl = videoUrl ? videoEmbed(videoUrl) : null;
   const videoPoster = videoUrl ? videoThumbnail(videoUrl) : null;
 
@@ -515,7 +516,7 @@ function HeroSection({
             {course.home_config?.plan_url && <a href={course.home_config.plan_url} target="_blank" rel="noopener noreferrer" className="academy-text-link">Voir le plan de la formation</a>}
           </div>
         </div>
-        <AcademyIllustration src={academyIllustration(completionPct >= 100 ? "felicitations" : "accueil")} />
+        <AcademyIllustration src={customHeaderIllustration(course.home_config) ?? defaultIllustration} fallbackSrc={defaultIllustration} />
       </div>
       {/* Media — RIGHT */}
       {heroType === "text" ? (

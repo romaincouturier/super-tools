@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
-import { Plus, Trash2, Save, Upload, X } from "lucide-react";
+import { Images, Plus, Trash2, Save, Upload, X } from "lucide-react";
 import { useUpdateCourse, uploadLmsImage } from "@/hooks/useLms";
 import type { CourseHomeConfig, CourseHeroMediaType } from "@/hooks/useLmsQueries";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +26,11 @@ import {
 } from "@/lib/lmsCourseHome";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import HomeIntroBox from "@/components/lms/HomeIntroBox";
+import SocialMediaPicker from "@/components/social/SocialMediaPicker";
+import { useMediaLibrary, type MediaItem } from "@/hooks/useMedia";
+import { isLearnerVisibleImageUrl } from "@/lib/academyIllustrations";
+
+const learnerVisibleMedia = (item: MediaItem) => isLearnerVisibleImageUrl(item.file_url);
 
 type Props = {
   course: {
@@ -40,6 +45,10 @@ export default function HomePageEditor({ course }: Props) {
   const { toast } = useToast();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const illustrationInputRef = useRef<HTMLInputElement>(null);
+  const [illustrationUploading, setIllustrationUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const { data: library = [] } = useMediaLibrary({ enabled: pickerOpen });
 
   const [videoUrl, setVideoUrl] = useState(course.welcome_video_url || "");
   const [home, setHome] = useState<CourseHomeConfig>({
@@ -65,6 +74,24 @@ export default function HomePageEditor({ course }: Props) {
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleIllustrationUpload = async (file: File) => {
+    setIllustrationUploading(true);
+    try {
+      const url = await uploadLmsImage(file, course.id);
+      setHome((h) => ({ ...h, header_illustration_url: url }));
+      toast({ title: `Illustration importée (${formatFileSize(file.size)})` });
+    } catch (err) {
+      toastError(toast, err instanceof Error ? err : "Erreur d'upload");
+    } finally {
+      setIllustrationUploading(false);
+    }
+  };
+
+  const handleIllustrationPick = (mediaId: string) => {
+    const item = library.find((m) => m.id === mediaId);
+    if (item) setHome((h) => ({ ...h, header_illustration_url: item.file_url }));
   };
 
   const handleSave = async () => {
@@ -93,6 +120,60 @@ export default function HomePageEditor({ course }: Props) {
             value={home.welcome_title_2 ?? ""}
             onChange={(e) => setHome({ ...home, welcome_title_2: e.target.value })}
             placeholder="votre formation"
+          />
+        </div>
+
+        <div className="space-y-3 border-t pt-4">
+          <Label>Illustration d'en-tête</Label>
+          <p className="text-xs text-muted-foreground">
+            Image affichée à droite du message de bienvenue. Sans image, un picto par défaut est utilisé.
+          </p>
+          <input
+            ref={illustrationInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleIllustrationUpload(f);
+              e.target.value = "";
+            }}
+          />
+          {home.header_illustration_url && (
+            <div className="relative h-44 w-44 rounded-lg border bg-muted/40">
+              <img src={home.header_illustration_url} alt="Illustration d'en-tête" className="h-full w-full object-contain" />
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                className="absolute top-2 right-2 h-7 w-7"
+                onClick={() => setHome({ ...home, header_illustration_url: null })}
+                aria-label="Retirer l'illustration d'en-tête"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
+              <Images className="w-4 h-4 mr-2" />
+              Choisir dans la médiathèque
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => illustrationInputRef.current?.click()}
+              disabled={illustrationUploading}
+            >
+              {illustrationUploading ? <Spinner className="mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
+              {illustrationUploading ? "Upload…" : "Téléverser une image"}
+            </Button>
+          </div>
+          <SocialMediaPicker
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            onSelect={handleIllustrationPick}
+            filter={learnerVisibleMedia}
           />
         </div>
 

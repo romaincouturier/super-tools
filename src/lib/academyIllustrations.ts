@@ -39,3 +39,16 @@ export function academyIllustration(theme: AcademyIllustrationTheme, id = ""): s
 export function showLessonIntro(title: string, firstInModule: boolean): boolean {
   return firstInModule || /introduction|bienvenue|decouvrir/.test(normalized(title));
 }
+
+/** Illustration d'en-tête choisie pour un cours (home_config), sinon null : le picto par défaut s'applique. */
+export function customHeaderIllustration(config?: { header_illustration_url?: string | null } | null): string | null {
+  const url = config?.header_illustration_url?.trim();
+  return url && /^https:\/\//i.test(url) ? url : null;
+}
+
+const PRIVATE_BUCKETS = /\/storage\/v1\/object\/(?:public|sign|authenticated)\/(?:book-productions|crm-attachments)\//;
+
+/** Une image de la médiathèque n'est proposée que si les apprenant·es peuvent la charger (stockage public). */
+export function isLearnerVisibleImageUrl(url: string): boolean {
+  return /^https:\/\//i.test(url) && !PRIVATE_BUCKETS.test(url);
+}

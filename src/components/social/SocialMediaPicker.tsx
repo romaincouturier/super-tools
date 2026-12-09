@@ -15,6 +15,8 @@ interface SocialMediaPickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (mediaId: string) => void;
+  /** Restreint les images proposées (défaut : toutes). */
+  filter?: (item: MediaItem) => boolean;
 }
 
 /** Nom affiché d'un média, masqué en mode démo (règle [065]). */
@@ -29,7 +31,7 @@ export function SocialMediaThumb({ item }: { item: MediaItem }) {
 }
 
 /** Choix d'une image de la Médiathèque existante, sans aucun envoi de fichier. */
-export default function SocialMediaPicker({ open, onOpenChange, onSelect }: SocialMediaPickerProps) {
+export default function SocialMediaPicker({ open, onOpenChange, onSelect, filter }: SocialMediaPickerProps) {
   const { data: media = [], isLoading, isError } = useMediaLibrary({ enabled: open });
   const { isDemoMode } = useDemoMode();
   const [search, setSearch] = useState("");
@@ -43,9 +45,9 @@ export default function SocialMediaPicker({ open, onOpenChange, onSelect }: Soci
       ? [mediaDisplayName(m, true), maskText(m.source_label)]
       : [m.file_name, m.source_label, ...(m.tags || [])]);
     return media
-      .filter((m) => m.file_type === "image")
+      .filter((m) => m.file_type === "image" && (!filter || filter(m)))
       .filter((m) => !q || haystack(m).some((v) => v.toLowerCase().includes(q)));
-  }, [media, search, isDemoMode]);
+  }, [media, search, isDemoMode, filter]);
 
   const close = (next: boolean) => {
     if (!next) setSearch("");

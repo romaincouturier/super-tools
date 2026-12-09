@@ -31,6 +31,8 @@ export interface CourseHomeConfig {
   hero_media_type?: CourseHeroMediaType;
   hero_image_url?: string | null;
   hero_text?: string | null;
+  /** Illustration d'en-tête de l'accueil du cours ; absente = picto par défaut. */
+  header_illustration_url?: string | null;
   /** Lignes de l'encadré d'introduction (historiquement les conseils). */
   tips?: string[];
   /**
