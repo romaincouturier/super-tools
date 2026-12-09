@@ -569,6 +569,9 @@ verify_jwt = false
 [functions.upload-crm-image]
 verify_jwt = false
 
+[functions.store-media-thumbnail]
+verify_jwt = false
+
 [functions.upload-participant-convention]
 verify_jwt = false
 

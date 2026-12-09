@@ -7855,6 +7855,7 @@ export type Database = {
           source_ref: string | null
           source_type: string
           tags: string[] | null
+          thumbnail_url: string | null
           transcript: string | null
           transcription_audio_seconds: number | null
           transcription_error: string | null
@@ -7881,6 +7882,7 @@ export type Database = {
           source_ref?: string | null
           source_type: string
           tags?: string[] | null
+          thumbnail_url?: string | null
           transcript?: string | null
           transcription_audio_seconds?: number | null
           transcription_error?: string | null
@@ -7906,6 +7908,7 @@ export type Database = {
           source_ref?: string | null
           source_type?: string
           tags?: string[] | null
+          thumbnail_url?: string | null
           transcript?: string | null
           transcription_audio_seconds?: number | null
           transcription_error?: string | null

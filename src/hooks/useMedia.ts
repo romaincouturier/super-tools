@@ -24,6 +24,8 @@ export interface MediaItem {
   file_type: "image" | "video" | "video_link" | "audio" | "document";
   mime_type: string | null;
   file_size: number | null;
+  /** Vignette réduite mémorisée (grandes photos, image figée d'une vidéo). */
+  thumbnail_url?: string | null;
   position: number;
   source_type: MediaSourceType;
   source_id: string;

@@ -10,6 +10,7 @@ import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskFileName, maskText } from "@/lib/demoMask";
 import { useResolvedStorageUrl } from "@/hooks/useResolvedStorageUrl";
 import { resolveStorageUrl, storageThumbnailUrl } from "@/lib/storageUrl";
+import { canStoreMediaThumbnail, storeMediaThumbnail } from "@/services/mediaThumbnails";
 
 const sourceIcon = (sourceType: string) => {
   switch (sourceType) {
@@ -29,15 +30,23 @@ const sourceIconLarge = (sourceType: string) => {
   }
 };
 
-/** Vignette image : résout les URLs des buckets privés en URL signée. */
+/** Vignette image : vignette mémorisée, sinon vignette calculée, sinon fichier d'origine. */
 export const MediaThumb = ({ item, thumbnail = false }: { item: MediaItem; thumbnail?: boolean }) => {
-  const src = useResolvedStorageUrl(item.file_url);
-  const small = thumbnail ? storageThumbnailUrl(item.file_url) : null;
-  const [useOriginal, setUseOriginal] = useState(false);
+  const original = useResolvedStorageUrl(item.file_url);
+  const candidates = thumbnail
+    ? [item.thumbnail_url, storageThumbnailUrl(item.file_url)].filter((u): u is string => !!u)
+    : [];
+  const [step, setStep] = useState(0);
+  const onOriginal = step >= candidates.length;
+  // La vignette calculée a échoué (photo trop grande) : on mémorise celle de l'original.
+  const heal = thumbnail && onOriginal && candidates.length > 0 && canStoreMediaThumbnail(item);
   return (
     <img
-      src={(small && !useOriginal ? small : src) ?? undefined}
-      onError={() => { if (small && !useOriginal) setUseOriginal(true); }}
+      key={onOriginal ? "original" : candidates[step]}
+      src={(onOriginal ? original : candidates[step]) ?? undefined}
+      crossOrigin={heal ? "anonymous" : undefined}
+      onError={() => { if (!onOriginal) setStep((s) => s + 1); }}
+      onLoad={heal ? (e) => { void storeMediaThumbnail(item.id, e.currentTarget); } : undefined}
       decoding="async"
       alt={item.file_name}
       className="w-full h-full object-cover will-change-transform"
@@ -46,21 +55,60 @@ export const MediaThumb = ({ item, thumbnail = false }: { item: MediaItem; thumb
   );
 };
 
-/** Vignette vidéo : même résolution d'URL, image figée à 0,1 s. */
-export const MediaVideoThumb = ({ item }: { item: MediaItem }) => {
+/** Image figée d'une vidéo, chargée seulement quand la tuile approche de l'écran. */
+const LazyVideoFrame = ({ item }: { item: MediaItem }) => {
   const src = useResolvedStorageUrl(item.file_url);
+  const holderRef = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const heal = canStoreMediaThumbnail(item);
+
+  useEffect(() => {
+    const holder = holderRef.current;
+    if (!holder || near) return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) setNear(true); },
+      { rootMargin: "200px" },
+    );
+    observer.observe(holder);
+    return () => observer.disconnect();
+  }, [near]);
+
   return (
-    <video
-      src={src ? `${src}#t=0.1` : undefined}
-      className="w-full h-full object-cover"
-      preload="metadata"
-      muted
-      playsInline
-      onError={(e) => {
-        e.currentTarget.style.display = "none";
-      }}
-    />
+    <div ref={holderRef} className="w-full h-full">
+      {near && src && (
+        <video
+          src={`${src}#t=0.1`}
+          crossOrigin={heal ? "anonymous" : undefined}
+          className="w-full h-full object-cover"
+          preload="metadata"
+          muted
+          playsInline
+          onLoadedData={heal ? (e) => { void storeMediaThumbnail(item.id, e.currentTarget); } : undefined}
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      )}
+    </div>
   );
+};
+
+/** Vignette vidéo : image mémorisée si elle existe, sinon image figée à 0,1 s. */
+export const MediaVideoThumb = ({ item }: { item: MediaItem }) => {
+  const [posterFailed, setPosterFailed] = useState(false);
+  if (item.thumbnail_url && !posterFailed) {
+    return (
+      <img
+        src={item.thumbnail_url}
+        alt={item.file_name}
+        className="w-full h-full object-cover"
+        loading="lazy"
+        decoding="async"
+        onError={() => setPosterFailed(true)}
+      />
+    );
+  }
+  return <LazyVideoFrame item={item} />;
 };
 
 interface MediaGridProps {

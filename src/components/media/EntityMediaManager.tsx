@@ -39,6 +39,7 @@ import { useOfflineImageCache } from "@/hooks/useOfflineImageCache";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MediaLightbox from "@/components/media/MediaLightbox";
+import { MediaThumb, MediaVideoThumb } from "@/components/media/MediaGrid";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskFileName, demoBlur } from "@/lib/demoMask";
 import { todayAsISO } from "@/lib/dateFormatters";
@@ -74,6 +75,9 @@ interface EntityMediaManagerProps {
   /** Also allow PDF document uploads (e.g. a LinkedIn carousel as proof) */
   allowDocuments?: boolean;
 }
+
+/** Tuiles affichées d'emblée, puis ajoutées par paquets à l'approche du bas de la grille. */
+const GRID_PAGE_SIZE = 40;
 
 const MAX_DOCUMENT_SIZE = 50 * 1024 * 1024; // 50 Mo — matches the storage bucket limit
 
@@ -112,6 +116,8 @@ const EntityMediaManager = ({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [visibleCount, setVisibleCount] = useState(GRID_PAGE_SIZE);
+  const moreRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   // Filter out video_link for display/download purposes
@@ -129,6 +135,26 @@ const EntityMediaManager = ({
   const gridItems = allowReorder
     ? displayItems
     : [...downloadableMedia].sort((a, b) => (b.is_deliverable ? 1 : 0) - (a.is_deliverable ? 1 : 0));
+
+  const visibleGridItems = gridItems.slice(0, visibleCount);
+  const hasMoreGridItems = visibleCount < gridItems.length;
+
+  useEffect(() => {
+    setVisibleCount(GRID_PAGE_SIZE);
+  }, [sourceType, sourceId]);
+
+  useEffect(() => {
+    const sentinel = moreRef.current;
+    if (!sentinel || !hasMoreGridItems) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setVisibleCount((n) => n + GRID_PAGE_SIZE);
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreGridItems, visibleCount]);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -641,7 +667,7 @@ const EntityMediaManager = ({
                   )}
                 </div>
 
-                {gridItems.map((item) => {
+                {visibleGridItems.map((item) => {
                   const isSelected = selectedIds.has(item.id);
                   const canSelect = item.file_type !== "video_link";
                   const card = (
@@ -670,12 +696,19 @@ const EntityMediaManager = ({
                       }}
                     >
                       {item.file_type === "image" ? (
-                        <img
-                          src={displayUrl(item)}
-                          alt={isDemoMode ? maskFileName(item.file_name) : item.file_name}
-                          className="w-full h-full object-cover will-change-transform"
-                          loading="lazy"
-                        />
+                        offlineImages.get(item.file_url) ? (
+                          <img
+                            src={displayUrl(item)}
+                            alt={isDemoMode ? maskFileName(item.file_name) : item.file_name}
+                            className="w-full h-full object-cover will-change-transform"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <MediaThumb
+                            item={isDemoMode ? { ...item, file_name: maskFileName(item.file_name) } : item}
+                            thumbnail
+                          />
+                        )
                       ) : item.file_type === "audio" ? (
                         <div className="p-3 space-y-2">
                           <div className="flex items-center gap-2">
@@ -753,17 +786,7 @@ const EntityMediaManager = ({
                         </div>
                       ) : (
                         <div className="w-full h-full relative bg-muted">
-                          <video
-                            src={`${item.file_url}#t=0.1`}
-                            className="w-full h-full object-cover"
-                            preload="metadata"
-                            muted
-                            playsInline
-                            onError={(e) => {
-                              const el = e.currentTarget;
-                              el.style.display = "none";
-                            }}
-                          />
+                          <MediaVideoThumb item={item} />
                           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/20">
                             <Play className="h-8 w-8 text-white drop-shadow" />
                             {item.file_name.toLowerCase().endsWith(".mov") && (
@@ -890,12 +913,13 @@ const EntityMediaManager = ({
                     <SortableThumb key={item.id} id={item.id}>{card}</SortableThumb>
                   ) : card;
                 })}
+                {hasMoreGridItems && <div ref={moreRef} className="col-span-full h-px" aria-hidden />}
               </div>
             );
             if (!allowReorder) return grid;
             return (
               <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                <SortableContext items={gridItems.map((m) => m.id)} strategy={rectSortingStrategy}>
+                <SortableContext items={visibleGridItems.map((m) => m.id)} strategy={rectSortingStrategy}>
                   {grid}
                 </SortableContext>
               </DndContext>

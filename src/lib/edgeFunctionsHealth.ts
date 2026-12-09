@@ -192,6 +192,7 @@ export const EXPECTED_FUNCTIONS = [
   "supertilt-restock-email",
   "supertilt-send-email",
   "supertilt-webhook",
+  "store-media-thumbnail",
   "support-analyze-ticket",
   "time-tracker-github-import",
   "training-survey-reminders",
