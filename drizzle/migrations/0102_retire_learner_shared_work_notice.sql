@@ -1,0 +1,1 @@
+COMMENT ON COLUMN public.learner_profiles.shared_work_notice_seen_at IS 'DEPRECATED: first-share notice cancelled; no longer read or written by the app.';

@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { formatFileSize } from "@/lib/file-utils";
 import { ANONYMOUS_LEARNER } from "@/components/learner/community/authorDisplay";
-import { useLearnerProfile, useUpsertLearnerProfile } from "@/hooks/useLearnerProfile";
+import { useLearnerProfile } from "@/hooks/useLearnerProfile";
 import {
   useMyDeposits,
   useVisibleDeposits,
@@ -44,17 +44,11 @@ import {
   type WorkDeposit,
   type WorkDepositConfig,
   type UpdateWorkDepositInput,
-  type DepositVisibility,
 } from "@/types/lms-work-deposit";
 import DepositFilePreview from "@/components/lms/DepositFilePreview";
 
 const MAX_DEPOSIT_FILES = 10;
 
-/** Deux options de même poids, sans choix par défaut. */
-const DEPOSIT_VISIBILITY_CHOICES: { value: DepositVisibility; label: string; description: string; icon: typeof Users }[] = [
-  { value: "shared", label: "Partager avec la communauté", description: "Visible des participant·es du thème, qui peuvent réagir et commenter.", icon: Users },
-  { value: "private", label: "Garder pour moi et l'équipe pédagogique", description: "Visible de vous et de l'équipe SuperTilt uniquement.", icon: Lock },
-];
 const SHOW_PEERS_STORAGE_KEY = "lms_show_peer_deposits";
 
 /** Label shown for a deposit author — never the raw e-mail address. */
@@ -92,8 +86,6 @@ export default function WorkDepositSection({
   const createDeposit = useCreateDeposit(lessonId, learnerEmail);
   const updateDeposit = useUpdateDeposit(lessonId, learnerEmail);
   const deleteDeposit = useDeleteDeposit(lessonId, learnerEmail);
-  const upsertProfile = useUpsertLearnerProfile();
-  const shareNoticeSeen = !!myProfile?.shared_work_notice_seen_at;
 
   if (isLoading) {
     return (
@@ -156,8 +148,7 @@ export default function WorkDepositSection({
         config={config}
         hasExisting={myDeposits.length > 0}
         submitting={createDeposit.isPending}
-        showShareNotice={!shareNoticeSeen}
-        onSubmit={async ({ files, comment, visibility }) => {
+        onSubmit={async ({ files, comment }) => {
           for (const file of files) {
             const upload = await uploadDepositFile(file, lessonId, learnerEmail);
             await createDeposit.mutateAsync({
@@ -171,12 +162,8 @@ export default function WorkDepositSection({
               file_size: upload.size,
               file_mime: upload.mime,
               comment: comment.trim() || null,
-              visibility,
+              visibility: "shared",
             });
-          }
-          if (visibility === "shared" && !shareNoticeSeen) {
-            // L'information de premier partage n'est affichée qu'une fois.
-            upsertProfile.mutate({ email: learnerEmail, shared_work_notice_seen_at: new Date().toISOString() });
           }
           onDeposited?.();
           toast({
@@ -284,24 +271,18 @@ function DepositForm({
   config,
   hasExisting,
   submitting,
-  showShareNotice,
   onSubmit,
   onError,
 }: {
   config: Required<WorkDepositConfig>;
   hasExisting: boolean;
   submitting: boolean;
-  /** Vrai tant que la personne n'a jamais partagé : on explique la portée du partage. */
-  showShareNotice: boolean;
-  onSubmit: (input: { files: File[]; comment: string; visibility: DepositVisibility }) => Promise<void>;
+  onSubmit: (input: { files: File[]; comment: string }) => Promise<void>;
   onError: (err: unknown) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [comment, setComment] = useState("");
-  // Aucun choix par défaut : la personne décide explicitement à chaque dépôt.
-  // Si le partage est désactivé sur le bloc, le dépôt reste privé.
-  const [visibility, setVisibility] = useState<DepositVisibility | null>(config.sharing_allowed ? null : "private");
   const [formatError, setFormatError] = useState<string | null>(null);
   const sendingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
@@ -343,17 +324,12 @@ function DepositForm({
       onError(new Error("Sélectionnez au moins un fichier à déposer."));
       return;
     }
-    if (!visibility) {
-      onError(new Error("Choisissez qui pourra voir votre travail."));
-      return;
-    }
     sendingRef.current = true;
     setUploading(true);
     try {
-      await onSubmit({ files, comment, visibility });
+      await onSubmit({ files, comment });
       setFiles([]);
       setComment("");
-      setVisibility(config.sharing_allowed ? null : "private");
     } catch (err) {
       onError(err);
     } finally {
@@ -450,44 +426,8 @@ function DepositForm({
         />
       </div>
 
-      {config.sharing_allowed && (
-        <fieldset disabled={busy} className="space-y-2">
-          <legend className="text-sm font-medium">Qui pourra voir ce travail ?</legend>
-          <div role="radiogroup" aria-label="Qui pourra voir ce travail ?" className="grid gap-2 sm:grid-cols-2">
-            {DEPOSIT_VISIBILITY_CHOICES.map((choice) => {
-              const selected = visibility === choice.value;
-              const Icon = choice.icon;
-              return (
-                <button
-                  key={choice.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setVisibility(choice.value)}
-                  className={cn(
-                    "flex items-start gap-3 rounded-md border p-3 text-left transition-colors",
-                    selected ? "border-foreground bg-muted" : "bg-background hover:bg-muted/40",
-                  )}
-                >
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    <span className="block text-sm font-semibold">{choice.label}</span>
-                    <span className="block text-xs text-muted-foreground">{choice.description}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {visibility === "shared" && showShareNotice && (
-            <p role="status" className="rounded-md bg-muted/60 p-3 text-xs">
-              Un travail partagé est visible des participant·es de toutes les formations du même thème, au-delà de votre session. Vous pourrez changer ce choix à tout moment.
-            </p>
-          )}
-        </fieldset>
-      )}
-
       <div className="flex justify-end pt-2">
-        <Button onClick={handleSubmit} disabled={files.length === 0 || !visibility || busy} className="w-full sm:w-auto">
+        <Button onClick={handleSubmit} disabled={files.length === 0 || busy} className="w-full sm:w-auto">
           {busy ? <Spinner className="mr-2" /> : null}
           {files.length > 1 ? `Envoyer mes ${files.length} travaux` : "Envoyer mon travail"}
         </Button>
