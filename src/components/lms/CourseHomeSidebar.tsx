@@ -3,7 +3,7 @@ import LessonStatusIcon from "@/components/lms/LessonStatusIcon";
 import { upcomingLive } from "@/lib/lmsCourseHome";
 import { renderPostContent } from "@/components/learner/community/postContent";
 import { authorDisplayName, authorInitialsFromPost } from "@/components/learner/community/authorDisplay";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   CheckCircle2,
@@ -205,9 +205,22 @@ export default function CourseHomeSidebar({
     : null;
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeModuleExpanded = activeModuleId ? !!expanded[activeModuleId] : false;
   useEffect(() => {
     if (activeModuleId) setExpanded((prev) => (prev[activeModuleId] ? prev : { ...prev, [activeModuleId]: true }));
   }, [activeModuleId]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!activeLessonId || !activeModuleExpanded || !list?.closest(".academy-mobile-sidebar")) return;
+    const frame = requestAnimationFrame(() => {
+      const active = list.querySelector<HTMLElement>('[aria-current="step"]');
+      if (!active) return;
+      const offset = active.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      list.scrollTo({ top: list.scrollTop + offset - (list.clientHeight - active.offsetHeight) / 2, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeLessonId, activeModuleExpanded]);
   const toggleModule = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const total = modules.reduce((n, m) => n + (lessonCountByModule[m.id] ?? 0), 0);
@@ -223,6 +236,7 @@ export default function CourseHomeSidebar({
           <p className="academy-meta">{done} sur {total} leçons terminées</p>
         </>}
       </div>
+      <div className="academy-path-scroll" ref={listRef}>
       <Button variant="ghost" onClick={() => onViewChange("home")}
         className={cn("academy-home-link", activeView === "home" && !activeLessonId && "academy-home-selected")}>
         <Home size={18} /> Accueil du cours
@@ -273,6 +287,7 @@ export default function CourseHomeSidebar({
           <Button variant="ghost" onClick={() => onViewChange("calendar")}><Calendar size={16} /> Calendrier des lives</Button>
         </div>}
         {showCommunity && <CommunityCtaButton email={email} courseId={courseId} lessonId={activeLessonId} isPreview={isPreview} />}
+      </div>
       </div>
     </div>
   );
