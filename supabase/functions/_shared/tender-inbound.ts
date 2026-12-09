@@ -18,7 +18,7 @@
  */
 
 import { parseEmailAddress } from "./email-address.ts";
-import { awsCourierRef, dedupKey, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { awsCourierRef, dedupKey, describeAlertOutcome, FILTERED_OUT_STATUS, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender, tenderFilterReason } from "./tender-tools.ts";
 import { ingestTenderEmailNotices, parseTenderEmailNotices } from "./tender-email-notices.ts";
 import { ingestPlaceAlert, isPlaceAlert } from "./tender-place.ts";
 
@@ -162,8 +162,8 @@ export async function routeTenderEmail(
     if (place.notices > 0) {
       return { routed: true, source: "place", created: place.created > 0, failed: place.errors.length > 0,
         reason: place.errors.length
-          ? `${place.created} consultations PLACE retenues sur ${place.notices}, erreurs : ${place.errors.join("; ")}`
-          : `${place.created} consultations PLACE retenues sur ${place.notices}` };
+          ? `${describeAlertOutcome(place.created, place.notices, "consultations PLACE retenues")}, erreurs : ${place.errors.join("; ")}`
+          : describeAlertOutcome(place.created, place.notices, "consultations PLACE retenues") };
     }
   }
 
@@ -171,17 +171,32 @@ export async function routeTenderEmail(
   if (parseTenderEmailNotices(email.body).length >= 2) {
     const ingest = await ingestTenderEmailNotices(supabase, { ...email, body: email.body ?? "", source });
     return { routed: true, source, created: ingest.created > 0,
-      reason: `${ingest.created} avis retenus sur ${ingest.notices}` };
+      reason: describeAlertOutcome(ingest.created, ingest.notices) };
   }
 
   const config = await loadTenderFilterConfig(supabase);
   const objet = (email.subject ?? "").trim() || "(alerte sans objet)";
-  const match = matchTender({ objet, extraText: email.body }, config);
+  const match = matchTender({ objet, extraText: email.body, alert: true }, config);
 
-  // Une exclusion évidente est écartée sans créer de ligne : c'est le rôle du
-  // préfiltre déterministe, avant tout traitement plus coûteux.
+  // Une exclusion évidente n'entre pas dans la revue, mais l'avis est conservé
+  // avec son motif pour pouvoir être repêché.
   if (match.excludedBy) {
-    return { routed: true, source, created: false, reason: `exclu (${match.excludedBy})` };
+    const { error } = await supabase.rpc("upsert_tender_opportunity", {
+      p_source: source,
+      p_source_ref: email.messageId,
+      p_initial_status: FILTERED_OUT_STATUS,
+      p_payload: {
+        source_email_id: email.id,
+        objet,
+        nature: "APPEL_OFFRE",
+        matched_on: [],
+        filter_reason: tenderFilterReason(match),
+        dedup_key: dedupKey({ objet }),
+        raw: { subject: email.subject, from: email.from, body: email.body },
+      },
+    });
+    if (error) return { routed: true, source, created: false, reason: error.message, failed: true };
+    return { routed: true, source, created: false, reason: `exclu (${match.excludedBy}), avis conservé comme écarté` };
   }
 
   // Même raison que pour le connecteur BOAMP : un upsert réécrirait `status`
@@ -224,7 +239,7 @@ export async function routeTenderEmail(
         routed: true,
         source,
         created: ingest.created > 0,
-        reason: `${ingest.created} avis retenus sur ${ingest.notices}`,
+        reason: describeAlertOutcome(ingest.created, ingest.notices),
       };
     }
   }

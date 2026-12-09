@@ -858,3 +858,13 @@ direct.
 - `_shared/tender-place.ts` découpe le tableau HTML : une opportunité par ligne, `source='place'`, `source_ref` = `id` de l'URL « Voir>> », `url_avis` = ce lien, `objet` = intitulé, `acheteur` = Organisme, `nature` = procédure, `type_marche` = catégorie, `dateparution`, `datelimitereponse` (heure de Paris), `cpv_codes` = CPV du rappel de critères, `source_email_id`, `dedup_key` calculée comme BOAMP/TED (acheteur, objet, jour limite).
 - Même préfiltre `matchTender` que les autres sources (mots-clés, CPV suivis, exclusions), statut initial `to_review`. Sans ligne reconnue, le mail suit le circuit générique.
 - Rejeu : une seule alerte PLACE dans Gmail (03/12/2026, consultation 3115072, CCI Loir-et-Cher), écartée par le préfiltre (exclusion « mobilier » trouvée dans « immobilier ») : rien à importer.
+
+## Avis écartés conservés et mots-clés des alertes (09/12/2026)
+
+- Chaque avis lu dans une alerte mail (AWS, PLACE) est enregistré. Retenu : `to_review`. Écarté par le préfiltre : `filtered_out` avec le motif dans `filter_reason` (« Mot d'exclusion : « x » » ou « Aucun mot-clé suivi dans l'objet »). Onglet « Écartés par le filtre » de l'écran Marchés publics, bouton « Repêcher » (passe en `to_review`).
+- `upsert_tender_opportunity` fait passer un `filtered_out` en `to_review` quand un rejeu le retient ; il ne rétrograde jamais un statut décidé par un humain.
+- `tender_alert_keywords` : mots-clés larges appliqués uniquement à l'objet des avis d'alertes mail, en début de mot. BOAMP et TED ne les utilisent pas. PLACE : intitulé et ligne « Objet ».
+- La santé des sources ignore les `filtered_out` : une source dont rien n'est retenu reste signalée.
+- BOAMP et TED n'enregistrent toujours pas les avis non retenus (volume) : hors périmètre de cette évolution.
+- PLACE : il n'existe aucune règle Gmail de transfert pour `nepasrepondre@marches-publics.gouv.fr` (seule celle d'AWS existe, vers `marches@inbound.supertilt.fr`). La créer à la main : même destination, le traitement reconnaît PLACE à l'expéditeur. Alertes des 04/12 et 09/12/2026 importées à la main depuis Gmail.
+

@@ -50,8 +50,21 @@ describe("alertes PLACE", () => {
     const config = { cpvCodes: [], keywords: ["facilitation graphique"], exclusions: ["mobilier"] };
     const notice = { intitule: "ACCORD-CADRE CONCEPTION D'OUTILS DE COMMUNICATION - GRAPHISME", text: "Objet : outils de communication" };
     expect(matchPlaceNotice(notice, { cpv: ["79822500"], keywords: "facilitation graphique" }, config))
-      .toEqual({ keep: true, matched: ["facilitation graphique (critère de l'alerte PLACE)"] });
-    expect(matchPlaceNotice(notice, { cpv: ["79822500"], keywords: "" }, config).keep).toBe(false);
+      .toEqual({ keep: true, matched: ["facilitation graphique (critère de l'alerte PLACE)"], reason: null });
+    expect(matchPlaceNotice(notice, { cpv: ["79822500"], keywords: "" }, config))
+      .toEqual({ keep: false, matched: [], reason: "Aucun mot-clé suivi dans l'objet" });
     expect(matchPlaceNotice({ ...notice, text: "Objet : mobilier de bureau" }, { cpv: [], keywords: "facilitation graphique" }, config).keep).toBe(false);
+  });
+  it("applique les mots-clés larges des alertes à l'intitulé et à l'objet (alerte du 09/12/2026)", () => {
+    const config = { cpvCodes: [], keywords: [], exclusions: [], alertKeywords: ["formation", "managérial", "accompagnement"] };
+    const alert = { cpv: ["79400000"], keywords: "" };
+    expect(matchPlaceNotice({ intitule: "Marché d'accompagnement managérial et formation RPS", text: "" }, alert, config).matched)
+      .toEqual(["formation", "managérial", "accompagnement"]);
+    expect(matchPlaceNotice({
+      intitule: "Prestation Transition Écologique",
+      objet: "Prestation d'accompagnement RH dans le domaine de la transition écologique",
+      text: "",
+    }, alert, config).keep).toBe(true);
+    expect(matchPlaceNotice({ intitule: "Assistance technique pour le système qualité", text: "" }, alert, config).keep).toBe(false);
   });
 });

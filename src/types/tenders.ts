@@ -1,7 +1,8 @@
 // Appels d'offres publics détectés (BOAMP, PLACE, AWS) avant qualification.
 // Voir docs/marches-publics.md.
 
-export type TenderStatus = "raw" | "to_review" | "go" | "no_go" | "expired";
+/** `filtered_out` : lu dans une alerte mail mais écarté par le préfiltre, repêchable. */
+export type TenderStatus = "raw" | "to_review" | "go" | "no_go" | "expired" | "filtered_out";
 
 /** Motifs de No Go. Liste fermée : c'est la donnée qui affine le filtrage. */
 export type TenderNoGoReason =
@@ -32,6 +33,7 @@ export const tenderSourceConfig: Record<string, string> = {
   ted: "TED",
   place: "PLACE",
   aws: "AWS",
+  marches: "AWS",
   mail: "Alerte mail",
 };
 
@@ -76,6 +78,8 @@ export interface TenderOpportunity {
   matched_on: string[];
   score: number;
   status: TenderStatus;
+  /** Motif du rejet automatique, pour un avis `filtered_out`. */
+  filter_reason: string | null;
   no_go_reason: string | null;
   no_go_detail: string | null;
   reviewed_at: string | null;

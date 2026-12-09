@@ -12446,6 +12446,7 @@ export type Database = {
           dedup_key: string | null
           duplicate_of: string | null
           famille_libelle: string | null
+          filter_reason: string | null
           id: string
           matched_on: string[]
           nature: string | null
@@ -12481,6 +12482,7 @@ export type Database = {
           dedup_key?: string | null
           duplicate_of?: string | null
           famille_libelle?: string | null
+          filter_reason?: string | null
           id?: string
           matched_on?: string[]
           nature?: string | null
@@ -12515,6 +12517,7 @@ export type Database = {
           dedup_key?: string | null
           duplicate_of?: string | null
           famille_libelle?: string | null
+          filter_reason?: string | null
           id?: string
           matched_on?: string[]
           nature?: string | null

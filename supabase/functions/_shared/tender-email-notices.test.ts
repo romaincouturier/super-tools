@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseFrenchDeadline, parseTenderEmailNotices } from "./tender-email-notices.ts";
+import { ingestTenderEmailNotices, parseFrenchDeadline, parseTenderEmailNotices } from "./tender-email-notices.ts";
 import { routeTenderEmail } from "./tender-inbound.ts";
 
 const body = `Référence Avis Rectificatif : 20260130S2638
@@ -38,8 +38,25 @@ describe("alertes AWS", () => {
     }) }) };
     const result = await routeTenderEmail(client, { id: "email", messageId: "message", subject: "ALERTE", from: "courrier@aws-france.com", body, recipients: ["marches@inbound.supertilt.fr"] });
     expect(result.created).toBe(true);
-    expect(rpc).toHaveBeenCalledTimes(1);
+    // Les deux avis sont conservés : le premier à décider, le second écarté avec son motif.
+    expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc.mock.calls[0][1].p_source).toBe("marches");
     expect(rpc.mock.calls[0][1].p_source_ref).toBe("20260130S2638");
+    expect(rpc.mock.calls[0][1].p_initial_status).toBe("to_review");
+    expect(rpc.mock.calls[1][1].p_initial_status).toBe("filtered_out");
+    expect(rpc.mock.calls[1][1].p_payload.filter_reason).toMatch(/^Mot d'exclusion : « (nettoyage|bâtiment) »$/);
+    expect(result.reason).toBe("1 avis retenus sur 2, 1 écarté par le filtre (à repêcher dans Marchés publics)");
+  });
+  it("conserve aussi l'avis unique d'une alerte rejouée sans fiche d'arrivée", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: "id", error: null });
+    const client = { rpc, from: (table: string) => ({ select: () => ({
+      eq: () => Promise.resolve({ data: [] }),
+      in: async () => ({ data: [{ setting_key: "tender_keywords", setting_value: "facilitation" }] }),
+    }) }) };
+    const single = "VOS APPELS D'OFFRES AWS\n\n" + "-".repeat(80) + "\n\nRéférence Avis : C_26001\nAcheteur : Association\nCP : 74940 - Ville : ANNECY\nObjet : AMI - Agences officielles\nDate limite : 11/12/2026 à 12h00\nhttp://www.marches-publics.info/Annonces/AAPC_1906917.htm\n\n" + "-".repeat(80) + "\n\nPied de mail";
+    const result = await ingestTenderEmailNotices(client, { id: "email", messageId: "m", subject: "AW Solutions - ALERTE SUR APPEL D'OFFRE", from: "courrier@aws-france.com", body: single });
+    expect(result).toMatchObject({ notices: 1, created: 0, skipped: 1 });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_source: "marches", p_source_ref: "C_26001", p_initial_status: "filtered_out" });
+    expect(rpc.mock.calls[0][1].p_payload.filter_reason).toBe("Aucun mot-clé suivi dans l'objet");
   });
 });

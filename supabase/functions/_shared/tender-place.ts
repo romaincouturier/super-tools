@@ -5,7 +5,7 @@
  * consultation de l'URL « Voir>> », dans le même circuit que les autres
  * sources (préfiltre `matchTender`, statut `to_review`, `dedup_key` commune).
  */
-import { dedupKey, loadTenderFilterConfig, matchTender, type TenderFilterConfig } from "./tender-tools.ts";
+import { dedupKey, FILTERED_OUT_STATUS, loadTenderFilterConfig, matchTender, tenderFilterReason, type TenderFilterConfig } from "./tender-tools.ts";
 import { parseFrenchDeadline } from "./tender-email-notices.ts";
 
 export interface PlaceNotice {
@@ -67,17 +67,20 @@ export function parsePlaceKeywords(text: string): string {
  * l'alerte suffit donc à retenir ses consultations. L'exclusion l'emporte.
  */
 export function matchPlaceNotice(
-  notice: Pick<PlaceNotice, "intitule" | "text">,
+  notice: Pick<PlaceNotice, "intitule" | "text"> & { objet?: string | null },
   alert: { cpv: string[]; keywords: string },
   config: TenderFilterConfig,
-): { keep: boolean; matched: string[] } {
-  const match = matchTender({ objet: notice.intitule, cpvCodes: alert.cpv, extraText: notice.text }, config);
-  if (match.excludedBy) return { keep: false, matched: [] };
+): { keep: boolean; matched: string[]; reason: string | null } {
+  // L'intitulé PLACE est souvent un titre court (« Prestation Transition
+  // Écologique ») : la ligne « Objet » qui le détaille compte aussi.
+  const objet = [notice.intitule, notice.objet].filter(Boolean).join(" — ");
+  const match = matchTender({ objet, cpvCodes: alert.cpv, extraText: notice.text, alert: true }, config);
+  if (match.excludedBy) return { keep: false, matched: [], reason: tenderFilterReason(match) };
   const viaAlert = matchTender({ objet: alert.keywords }, { cpvCodes: [], exclusions: [], keywords: config.keywords })
     .matched.filter((word) => !match.matched.includes(word))
     .map((word) => `${word} (critère de l'alerte PLACE)`);
   const matched = [...match.matched, ...viaAlert];
-  return { keep: matched.length > 0, matched };
+  return { keep: matched.length > 0, matched, reason: matched.length ? null : tenderFilterReason(match) };
 }
 
 export function parsePlaceAlert(body: string | null | undefined): { notices: PlaceNotice[]; cpv: string[]; keywords: string } {
@@ -137,12 +140,13 @@ export async function ingestPlaceAlert(
   const config = await loadTenderFilterConfig(supabase);
   for (const n of notices) {
     const match = matchPlaceNotice(n, { cpv, keywords }, config);
-    if (!match.keep) { result.skipped++; continue; }
     const { error } = await supabase.rpc("upsert_tender_opportunity", {
       p_source: "place",
       p_source_ref: n.consultationId,
-      p_initial_status: "to_review",
+      // Écartée : conservée avec son motif, repêchable depuis l'écran.
+      p_initial_status: match.keep ? "to_review" : FILTERED_OUT_STATUS,
       p_payload: {
+        filter_reason: match.reason,
         source_email_id: email.id,
         url_avis: n.url,
         objet: n.intitule,
@@ -160,7 +164,8 @@ export async function ingestPlaceAlert(
     if (error) {
       console.error(`[tender-place] import ${n.consultationId} failed:`, error.message);
       result.errors.push(`${n.consultationId}: ${error.message}`);
-    } else result.created++;
+    } else if (match.keep) result.created++;
+    else result.skipped++;
   }
   return result;
 }

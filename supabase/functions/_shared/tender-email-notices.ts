@@ -10,7 +10,7 @@
  * peut les filtrer comme ceux du BOAMP.
  */
 
-import { dedupKey, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender } from "./tender-tools.ts";
+import { dedupKey, describeAlertOutcome, FILTERED_OUT_STATUS, isAwsAcknowledgement, isAwsCourier, isAwsGenericAlert, loadTenderFilterConfig, matchTender, tenderFilterReason } from "./tender-tools.ts";
 
 export interface ParsedNotice {
   reference: string | null;
@@ -117,7 +117,7 @@ export function describeNoticeIngest(subject: string | null | undefined, result:
   if (isAwsCourier(subject)) return "courrier AWS, pas un avis";
   if (isAwsAcknowledgement(subject)) return "accusé AWS, pas un avis";
   if (result.notices === 0) return "aucun avis reconnu dans le mail";
-  return `${result.created} avis retenus sur ${result.notices}`;
+  return describeAlertOutcome(result.created, result.notices);
 }
 
 /**
@@ -158,13 +158,15 @@ export async function ingestTenderEmailNotices(
   result.notices = notices.length;
 
   // ── Mail contenant un seul avis (ou aucun bloc reconnu) ───────────────
-  if (notices.length < 2) {
+  // Un avis unique sans fiche d'arrivée à compléter (rejeu, alerte d'un seul
+  // avis) suit le circuit des digests : il est conservé, retenu ou écarté.
+  if (notices.length < 2 && (existing?.[0] || !notices.length)) {
     const notice = notices[0] ?? null;
     const target = existing?.[0];
     if (!target) return result;
 
     const objet = notice?.objet || target.raw?.subject || email.subject || "(alerte sans objet)";
-    const match = matchTender({ objet, extraText: email.body }, config);
+    const match = matchTender({ objet, extraText: email.body, alert: true }, config);
     const raw = target.raw && typeof target.raw === "object" && !Array.isArray(target.raw)
       ? target.raw
       : {};
@@ -198,19 +200,17 @@ export async function ingestTenderEmailNotices(
   }
 
   // ── Digest : une fiche par avis retenu ───────────────────────────────
-  for (const notice of notices) {
-    const match = matchTender({ objet: notice.objet, extraText: notice.text }, config);
-    if (!match.keep) {
-      result.skipped++;
-      continue;
-    }
+  for (const [index, notice] of notices.entries()) {
+    const match = matchTender({ objet: notice.objet, extraText: notice.text, alert: true }, config);
 
+    // Un avis écarté est conservé avec son motif : il reste consultable et
+    // repêchable, et rejoint la revue si les critères le retiennent plus tard.
     const { error } = await supabase.rpc("upsert_tender_opportunity", {
       p_source: source,
       // Référence de l'avis (ou son lien) : stable d'une alerte à l'autre,
       // donc un rectificatif met à jour la fiche au lieu d'en créer une.
-      p_source_ref: notice.reference ?? notice.url ?? `${email.messageId}#${result.created}`,
-      p_initial_status: "to_review",
+      p_source_ref: notice.reference ?? notice.url ?? `${email.messageId}#${index}`,
+      p_initial_status: match.keep ? "to_review" : FILTERED_OUT_STATUS,
       p_payload: {
         source_email_id: email.id,
         objet: notice.objet,
@@ -220,6 +220,7 @@ export async function ingestTenderEmailNotices(
         datelimitereponse: notice.datelimitereponse,
         code_departement: departementFromCp(notice.cp),
         matched_on: match.matched,
+        filter_reason: match.keep ? null : tenderFilterReason(match),
         dedup_key: dedupKey({
           objet: notice.objet,
           acheteur: notice.acheteur,
@@ -236,7 +237,8 @@ export async function ingestTenderEmailNotices(
       },
     });
     if (error) throw new Error(`Import avis ${notice.reference}: ${error.message}`);
-    else result.created++;
+    if (match.keep) result.created++;
+    else result.skipped++;
   }
 
   // La fiche créée à l'arrivée portait le sujet du mail, pas un avis : elle

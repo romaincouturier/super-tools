@@ -40,7 +40,9 @@ function todayParis(): string {
 
 // ── Liste à décider ──────────────────────────────────────────
 
-export const useTenderOpportunities = (status: "open" | "decided" = "open") => {
+export type TenderListStatus = "open" | "decided" | "filtered";
+
+export const useTenderOpportunities = (status: TenderListStatus = "open") => {
   return useQuery({
     queryKey: [TENDERS_QUERY_KEY, status],
     // Un onglet resté ouvert affichait encore la liste d'avant une purge ou une
@@ -71,15 +73,24 @@ export const useTenderOpportunities = (status: "open" | "decided" = "open") => {
             // d'expiration ne passe qu'une fois par jour, et sans ce filtre la
             // liste s'ouvre sur des marchés morts.
             .or(`datelimitereponse.is.null,datelimitereponse.gte.${new Date().toISOString()}`)
-        : query.in("status", ["go", "no_go", "expired"]);
+        : status === "filtered"
+          // Lus dans une alerte mais écartés par le préfiltre : gardés pour
+          // pouvoir repêcher un avis pertinent que les critères ont manqué.
+          ? query
+              .eq("status", "filtered_out")
+              .or(`datelimitereponse.is.null,datelimitereponse.gte.${new Date().toISOString()}`)
+          : query.in("status", ["go", "no_go", "expired"]);
 
       // Les avis sans date limite connue passent EN PREMIER : une échéance
       // inconnue peut être imminente, c'est le cas le plus urgent à vérifier.
       const PAGE_MAX = 200;
-      const { data, error, count } = await query
-        .order("datelimitereponse", { ascending: true, nullsFirst: true })
-        .order("dateparution", { ascending: false })
-        .limit(PAGE_MAX);
+      // Écartés : les plus récents d'abord, c'est l'alerte du jour qu'on relit.
+      const ordered = status === "filtered"
+        ? query.order("created_at", { ascending: false })
+        : query
+            .order("datelimitereponse", { ascending: true, nullsFirst: true })
+            .order("dateparution", { ascending: false });
+      const { data, error, count } = await ordered.limit(PAGE_MAX);
       if (error) throw error;
 
       const rows = (data || []) as unknown as TenderOpportunity[];
@@ -233,6 +244,23 @@ export const useTenderReopen = () =>
       if (error) throw error;
     },
     { successMessage: "Opportunité remise en revue", invalidateKey: [TENDERS_QUERY_KEY] },
+  );
+
+/**
+ * Repêche un avis écarté par le filtre automatique : il rejoint la liste à
+ * décider. Le motif du rejet est conservé, il sert à ajuster les critères.
+ */
+export const useTenderRescue = () =>
+  useCrmMutation(
+    async (id: string) => {
+      const { error } = await supabase
+        .from("tender_opportunities")
+        .update({ status: "to_review" })
+        .eq("id", id)
+        .eq("status", "filtered_out");
+      if (error) throw error;
+    },
+    { successMessage: "Avis repêché : il est dans « À décider »", invalidateKey: [TENDERS_QUERY_KEY] },
   );
 
 // ── Go : promotion en carte CRM ──────────────────────────────

@@ -37,6 +37,11 @@ const FIELDS = [
     help: "Un avis est retenu si un mot-clé apparaît, même sans code CPV surveillé.",
   },
   {
+    key: "tender_alert_keywords",
+    label: "Mots-clés larges des alertes mail (AWS, PLACE)",
+    help: "Appliqués uniquement à l'objet des avis reçus par alerte mail, en début de mot : « formation » retient « formations », pas « information ». Le BOAMP et TED ne les utilisent pas.",
+  },
+  {
     key: "tender_exclusions",
     label: "Mots d'exclusion",
     help: "L'exclusion gagne toujours : un avis qui contient l'un de ces mots n'entre pas dans la file.",

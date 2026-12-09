@@ -20,6 +20,8 @@ import {
   useTenderNoGo,
   useTenderOpportunities,
   useTenderReopen,
+  useTenderRescue,
+  type TenderListStatus,
 } from "@/hooks/crm/useTenderOpportunities";
 import { TenderCard } from "@/components/crm/TenderCard";
 import { TenderDetailDialog } from "@/components/crm/TenderDetailDialog";
@@ -44,14 +46,16 @@ const SOURCE_FILTERS = [
 const NAMED_SOURCES = SOURCE_FILTERS.filter((s) => s.key !== "autre").map((s) => s.key as string);
 
 function sourceBucket(source: string): string {
-  const s = (source ?? "").toLowerCase();
+  let s = (source ?? "").toLowerCase();
+  // Les alertes AWS arrivent sur marches@… : la source enregistrée est « marches ».
+  if (s === "marches") s = "aws";
   return NAMED_SOURCES.includes(s) ? s : "autre";
 }
 
 export default function CrmTenders() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [tab, setTab] = useState<"open" | "decided">("open");
+  const [tab, setTab] = useState<TenderListStatus>("open");
   const [sources, setSources] = useState<string[]>([]);
   const [goTarget, setGoTarget] = useState<TenderWithContext | null>(null);
   const [noGoTarget, setNoGoTarget] = useState<TenderWithContext | null>(null);
@@ -64,6 +68,7 @@ export default function CrmTenders() {
   const goMutation = useTenderGo();
   const noGoMutation = useTenderNoGo();
   const reopenMutation = useTenderReopen();
+  const rescueMutation = useTenderRescue();
 
   const actorEmail = user?.email ?? "";
   const targetColumn = useMemo(
@@ -109,10 +114,13 @@ export default function CrmTenders() {
         backTo="/crm"
       />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "open" | "decided")} className="mt-4">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TenderListStatus)} className="mt-4">
         <TabsList>
           <TabsTrigger value="open">
             À décider{tab === "open" && total > 0 ? ` (${total})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="filtered">
+            Écartés par le filtre{tab === "filtered" && total > 0 ? ` (${total})` : ""}
           </TabsTrigger>
           <TabsTrigger value="decided">Historique</TabsTrigger>
         </TabsList>
@@ -156,6 +164,14 @@ export default function CrmTenders() {
           </div>
 
 
+          {tab === "filtered" && (
+            <p className="text-sm text-muted-foreground">
+              Avis lus dans les alertes AWS et PLACE mais non retenus par le filtre, avec le motif
+              du rejet. « Repêcher » envoie l'avis dans « À décider ». Seuls les avis dont la date
+              limite n'est pas dépassée sont affichés.
+            </p>
+          )}
+
           {tab === "open" && urgent > 0 && (
             <p className="text-sm text-destructive">
               {urgent} avis à moins de {TENDER_URGENT_DAYS} jours de la date limite.
@@ -179,7 +195,9 @@ export default function CrmTenders() {
                 ? "Aucun avis pour les sources sélectionnées."
                 : tab === "open"
                   ? "Aucun appel d'offres en attente de décision."
-                  : "Aucune décision enregistrée pour l'instant."}
+                  : tab === "filtered"
+                    ? "Aucun avis écarté par le filtre."
+                    : "Aucune décision enregistrée pour l'instant."}
             </p>
 
           ) : (
@@ -188,6 +206,8 @@ export default function CrmTenders() {
                 key={tender.id}
                 tender={tender}
                 decided={tab === "decided"}
+                filtered={tab === "filtered"}
+                onRescue={() => rescueMutation.mutate(tender.id)}
                 onGo={() => setGoTarget(tender)}
                 onNoGo={() => setNoGoTarget(tender)}
                 onOpen={() => setDetailId(tender.id)}
@@ -202,7 +222,7 @@ export default function CrmTenders() {
         tender={detailTarget}
         open={!!detailTarget}
         onOpenChange={(v) => !v && setDetailId(null)}
-        decided={tab === "decided"}
+        decided={tab !== "open"}
         onGo={() => setGoTarget(detailTarget)}
         onNoGo={() => setNoGoTarget(detailTarget)}
       />

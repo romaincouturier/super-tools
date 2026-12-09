@@ -11,6 +11,7 @@ import { getSupabaseClient, verifyAuth } from "../_shared/supabase-client.ts";
 import * as inbound from "../_shared/resend-inbound-content.ts";
 import { describeNoticeIngest, ingestTenderEmailNotices } from "../_shared/tender-email-notices.ts";
 import { matchTenderRecipient, recordTenderOutcome } from "../_shared/tender-inbound.ts";
+import { describeAlertOutcome } from "../_shared/tender-tools.ts";
 import { ingestPlaceAlert, isPlaceAlert } from "../_shared/tender-place.ts";
 
 const corsHeaders = extendCorsHeaders({});
@@ -44,7 +45,7 @@ async function syncTenderBody(
       if (result.notices > 0) {
         await recordTenderOutcome(supabase, email.id, {
           ok: result.errors.length === 0,
-          note: `Veille AO : ${result.created} consultations PLACE retenues sur ${result.notices}` +
+          note: `Veille AO : ${describeAlertOutcome(result.created, result.notices, "consultations PLACE retenues")}` +
             (result.errors.length ? `, erreurs : ${result.errors.join("; ")}` : ""),
         });
         return result;

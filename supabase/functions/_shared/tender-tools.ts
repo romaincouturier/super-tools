@@ -14,6 +14,12 @@ export interface TenderFilterConfig {
   cpvCodes: string[];
   keywords: string[];
   exclusions: string[];
+  /**
+   * Mots-clés larges réservés aux alertes mail (AWS, PLACE) : ces alertes sont
+   * déjà ciblées par les critères saisis sur la plateforme, on peut donc y
+   * retenir « formation » ou « accompagnement » sans noyer le BOAMP et TED.
+   */
+  alertKeywords?: string[];
 }
 
 export interface TenderMatch {
@@ -28,6 +34,7 @@ const SETTING_KEYS = {
   cpv: "tender_cpv_codes",
   keywords: "tender_keywords",
   exclusions: "tender_exclusions",
+  alertKeywords: "tender_alert_keywords",
 } as const;
 
 /** Découpe une valeur de réglage « a,b , c » en liste normalisée. */
@@ -55,6 +62,7 @@ export async function loadTenderFilterConfig(supabase: any): Promise<TenderFilte
     cpvCodes: parseSettingList(byKey.get(SETTING_KEYS.cpv)),
     keywords: parseSettingList(byKey.get(SETTING_KEYS.keywords)),
     exclusions: parseSettingList(byKey.get(SETTING_KEYS.exclusions)),
+    alertKeywords: parseSettingList(byKey.get(SETTING_KEYS.alertKeywords)),
   };
 }
 
@@ -73,7 +81,13 @@ export function normalizeText(value: string | null | undefined): string {
  * accident.
  */
 export function matchTender(
-  input: { objet?: string | null; cpvCodes?: string[]; extraText?: string | null },
+  input: {
+    objet?: string | null;
+    cpvCodes?: string[];
+    extraText?: string | null;
+    /** Avis issu d'une alerte mail : les mots-clés larges s'appliquent à l'objet. */
+    alert?: boolean;
+  },
   config: TenderFilterConfig,
 ): TenderMatch {
   const haystack = normalizeText(`${input.objet ?? ""} ${input.extraText ?? ""}`);
@@ -89,8 +103,46 @@ export function matchTender(
   for (const word of config.keywords) {
     if (word && haystack.includes(normalizeText(word))) matched.push(word);
   }
+  if (input.alert) {
+    const objet = normalizeText(input.objet);
+    for (const word of config.alertKeywords ?? []) {
+      if (word && !matched.includes(word) && startsWord(objet, normalizeText(word))) matched.push(word);
+    }
+  }
 
   return { matched, excludedBy: null, keep: matched.length > 0 };
+}
+
+/**
+ * Le mot commence-t-il un mot du texte ? « formation » retient « formations »
+ * mais ni « information » ni « transformation » ; « organisation » retient
+ * « organisationnel ».
+ */
+function startsWord(text: string, word: string): boolean {
+  let from = 0;
+  while (true) {
+    const at = text.indexOf(word, from);
+    if (at < 0) return false;
+    if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
+    from = at + 1;
+  }
+}
+
+/** Statut des avis lus dans une alerte mais écartés par le préfiltre. */
+export const FILTERED_OUT_STATUS = "filtered_out";
+
+/** Motif lisible du rejet, conservé avec l'avis écarté. */
+export function tenderFilterReason(match: Pick<TenderMatch, "excludedBy">): string {
+  return match.excludedBy
+    ? `Mot d'exclusion : « ${match.excludedBy} »`
+    : "Aucun mot-clé suivi dans l'objet";
+}
+
+/** Trace portée par le mail : retenus, et écartés conservés pour repêchage. */
+export function describeAlertOutcome(kept: number, total: number, label = "avis retenus"): string {
+  const filtered = total - kept;
+  return `${kept} ${label} sur ${total}` +
+    (filtered > 0 ? `, ${filtered} écarté${filtered > 1 ? "s" : ""} par le filtre (à repêcher dans Marchés publics)` : "");
 }
 
 /**

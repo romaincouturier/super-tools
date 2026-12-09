@@ -39,6 +39,9 @@ export async function fetchTenderSourceHealth(supabase: any, now = new Date()): 
   const states = await Promise.all(sources.map(async (source) => {
     const { data, error } = await supabase.from("tender_opportunities")
       .select("created_at").eq("source", source)
+      // Un avis écarté par le filtre n'est pas un avis importé : la source
+      // reste signalée tant que rien n'est retenu.
+      .neq("status", "filtered_out")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Santé AO ${source}: ${error.message}`);
     const lastImport = data?.created_at ?? null;

@@ -35,6 +35,9 @@ interface TenderCardProps {
   /** Ouvre la fiche détaillée : texte intégral de l'avis, lots, contact. */
   onOpen: () => void;
   decided?: boolean;
+  /** Avis écarté par le filtre automatique : motif affiché, bouton « Repêcher ». */
+  filtered?: boolean;
+  onRescue?: () => void;
 }
 
 function DeadlineBadge({
@@ -103,7 +106,7 @@ function DeadlineBadge({
 }
 
 
-export function TenderCard({ tender, onGo, onNoGo, onReopen, onOpen, decided }: TenderCardProps) {
+export function TenderCard({ tender, onGo, onNoGo, onReopen, onOpen, decided, filtered, onRescue }: TenderCardProps) {
   const { isDemoMode } = useDemoMode();
   const d = tender.decision ?? {};
   const prix = d.criteres?.find((c) => /prix/i.test(c.libelle));
@@ -133,7 +136,7 @@ export function TenderCard({ tender, onGo, onNoGo, onReopen, onOpen, decided }: 
             </p>
           </div>
           <div className="flex flex-col items-end gap-1.5 shrink-0">
-            <DeadlineBadge tender={tender} decided={decided} />
+            <DeadlineBadge tender={tender} decided={decided || filtered} />
             <Badge variant="secondary" className="text-[10px]">
               {tenderSourceConfig[tender.source] ?? tender.source}
             </Badge>
@@ -213,6 +216,12 @@ export function TenderCard({ tender, onGo, onNoGo, onReopen, onOpen, decided }: 
         )}
 
 
+        {filtered && (
+          <p className="text-xs text-muted-foreground">
+            Écarté par le filtre : {tender.filter_reason || "motif non enregistré"}
+          </p>
+        )}
+
         {tender.parse_error && (
           <p className="text-[11px] text-destructive">Avis partiellement illisible : {tender.parse_error}</p>
         )}
@@ -254,7 +263,11 @@ export function TenderCard({ tender, onGo, onNoGo, onReopen, onOpen, decided }: 
 
 
           <div className="ml-auto flex items-center gap-2">
-            {decided ? (
+            {filtered ? (
+              <Button size="sm" onClick={onRescue}>
+                Repêcher
+              </Button>
+            ) : decided ? (
               <>
                 {tender.status === "expired" && !tender.no_go_reason && (
                   <span className="text-xs text-muted-foreground">Échéance dépassée</span>

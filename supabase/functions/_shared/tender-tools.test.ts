@@ -5,6 +5,7 @@ import {
   matchTender,
   normalizeText,
   parseSettingList,
+  tenderFilterReason,
   type TenderFilterConfig,
 } from "./tender-tools.ts";
 
@@ -155,5 +156,38 @@ describe("daysUntil", () => {
   it("rend null sur une date absente ou illisible", () => {
     expect(daysUntil(null, now)).toBeNull();
     expect(daysUntil("pas une date", now)).toBeNull();
+  });
+});
+
+
+describe("mots-clés larges des alertes mail", () => {
+  const ALERT: TenderFilterConfig = {
+    ...CONFIG,
+    alertKeywords: ["formation", "managérial", "accompagnement", "organisation", "transformation"],
+  };
+  const keep = (objet: string, alert = true) => matchTender({ objet, alert }, ALERT);
+
+  it("retient les avis AWS du 09/12/2026 écartés à tort", () => {
+    expect(keep('REALISATION D\'ACTIONS DE FORMATION SUR LE THEME "CULTURE ET ANIMATION MANAGERIALE"').matched)
+      .toEqual(["formation", "managérial"]);
+    expect(keep("Accompagnement managérial").keep).toBe(true);
+    expect(keep("AMO pour une mission d'accompagnement organisationnel").matched)
+      .toEqual(["accompagnement", "organisation"]);
+  });
+
+  it("ne retient qu'en début de mot", () => {
+    expect(keep("Système d'information des ressources humaines").keep).toBe(false);
+    expect(keep("Achat de fournitures de bureau").keep).toBe(false);
+  });
+
+  it("ne s'applique pas aux sources hors alerte mail (BOAMP, TED)", () => {
+    expect(keep("Accompagnement managérial", false).keep).toBe(false);
+  });
+
+  it("l'exclusion l'emporte et donne le motif", () => {
+    const m = keep("Formation aux métiers du bâtiment");
+    expect(m.keep).toBe(false);
+    expect(tenderFilterReason(m)).toBe("Mot d'exclusion : « bâtiment »");
+    expect(tenderFilterReason(keep("Achat de fournitures"))).toBe("Aucun mot-clé suivi dans l'objet");
   });
 });
