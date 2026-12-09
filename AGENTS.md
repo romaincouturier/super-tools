@@ -91,9 +91,9 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - CRM opportunity values come from `_shared/opportunity-value.ts`.
 - Transcript→Réseau links: `link_transcript_to_network_contact` (UI), `_shared/network-tools.ts` (MCP); unlinking keeps the interaction, preserving history.
 - Picto-Dico input and challenge guards are DB triggers mirrored in `_shared/pictodico-validation.ts`; the linked event drives challenge number/date, because the webhook is public.
-- Quote game orders stay internal (`create-devis-order`), never WooCommerce.
+- Quote game orders stay internal (`create-devis-order`), not WooCommerce.
 - CRM card lists load via `crmCardsFetch` (paged; slim noCRM metadata).
 - Social fields: `save_social_content_group` `p_details` + `validate_social_content`, so MCP matches UI.
 - Social images: `social_post_media` via `set_social_post_media`; `media_id` = image 1, for cover readers.
-- Staff comments never mark community posts treated (only the button or a reaction).
+- Staff comments never mark community posts treated (button/reaction only).
 - Academy `?course=`: `academyCourseLink.ts`; only `/academy/inscription` enrolls.
