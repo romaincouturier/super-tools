@@ -62,7 +62,7 @@ export function videoKey(url: string): string {
   return yt ? `youtube:${yt[1]}` : url.split("?")[0];
 }
 
-function videoUrls(block: EstimateBlock): string[] {
+export function videoUrls(block: EstimateBlock): string[] {
   const c = (block.content ?? {}) as Record<string, unknown>;
   if (block.type === "video") return typeof c.url === "string" && c.url ? [c.url] : [];
   if (block.type === "exercise") return typeof c.video_url === "string" && c.video_url ? [c.video_url] : [];
@@ -106,4 +106,46 @@ export function computeLessonEstimate(
     : "reading";
 
   return { minutes, kind, videoCount, unknownVideoCount, videoSeconds, words, exerciseCount, interactiveCount };
+}
+
+/** Vidéos des blocs visibles d'une leçon, sans doublon : `{ key, url }`. */
+export function lessonVideos(blocks: EstimateBlock[]): { key: string; url: string }[] {
+  const seen = new Map<string, string>();
+  for (const block of blocks) {
+    if (block.hidden) continue;
+    for (const url of videoUrls(block)) if (!seen.has(videoKey(url))) seen.set(videoKey(url), url);
+  }
+  return [...seen].map(([key, url]) => ({ key, url }));
+}
+
+/**
+ * Un lecteur bloqué renvoie la même durée factice pour toutes les vidéos :
+ * à partir de 3 vidéos différentes de durée identique, le relevé n'est pas fiable.
+ */
+export function looksLikePlaceholderDurations(durations: Record<string, number | null | undefined>): boolean {
+  const values = Object.values(durations).filter((v): v is number => typeof v === "number" && v > 0);
+  return values.length >= 3 && new Set(values).size === 1;
+}
+
+/** Durées conservées pour la leçon : uniquement celles de ses vidéos actuelles. */
+export function pickLessonDurations(
+  blocks: EstimateBlock[],
+  durations: Record<string, number | null | undefined>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const { key } of lessonVideos(blocks)) {
+    const value = Number(durations[key]);
+    if (value > 0) out[key] = Math.round(value);
+  }
+  return out;
+}
+
+/** Minutes à enregistrer : la saisie manuelle l'emporte toujours sur le calcul. */
+export function minutesToStore(current: number | null | undefined, isManual: boolean, computed: number): number {
+  return isManual && Number(current) > 0 ? Number(current) : computed;
+}
+
+/** Libellé de type montré à l'apprenant : type calculé s'il existe, sinon l'ancien libellé. */
+export function lessonKindLabel(computedKind: string | null | undefined, fallback: string): string {
+  return (computedKind && LESSON_KIND_LABELS[computedKind as LessonKind]) || fallback;
 }

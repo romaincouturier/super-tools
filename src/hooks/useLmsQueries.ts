@@ -128,6 +128,12 @@ export interface LmsLesson {
   /** Work-deposit feature (ST-2026-0043) — set by lesson editor in BO. */
   work_deposit_enabled?: boolean;
   work_deposit_config?: Record<string, unknown> | null;
+  /** Durées des vidéos (secondes) relevées par « Relever les durées ». */
+  video_durations?: Record<string, number> | null;
+  /** Vrai quand `estimated_minutes` a été saisi à la main. */
+  duration_is_manual?: boolean;
+  computed_kind?: string | null;
+  duration_computed_at?: string | null;
   /** Transcript d'origine quand la leçon a été générée depuis un transcript. */
   source_transcript_id?: string | null;
   created_at: string;

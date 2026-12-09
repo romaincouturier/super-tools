@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLessonEstimate, countWords, videoKey } from "./lmsLessonEstimate";
+import { computeLessonEstimate, countWords, lessonKindLabel, lessonVideos, looksLikePlaceholderDurations, minutesToStore, pickLessonDurations, videoKey } from "./lmsLessonEstimate";
 
 const words = (n: number) => `<p>${Array.from({ length: n }, () => "mot").join(" ")}</p>`;
 const video = (url: string, duration_seconds: number | null = null) => ({ type: "video", content: { url, duration_seconds } });
@@ -60,5 +60,45 @@ describe("helpers", () => {
   });
   it("reconnaît la même vidéo YouTube malgré le paramètre de suivi", () => {
     expect(videoKey("https://youtu.be/_LbBPxXOz_4?si=abc")).toBe(videoKey("https://www.youtube.com/watch?v=_LbBPxXOz_4"));
+  });
+});
+
+describe("relevé des durées", () => {
+  const blocks = [
+    video("https://youtu.be/aaaaaa11111?si=x"),
+    video("https://www.youtube.com/watch?v=aaaaaa11111"),
+    { type: "exercise", content: { video_url: "https://youtu.be/bbbbbb22222" } },
+    { type: "video", hidden: true, content: { url: "https://youtu.be/cccccc33333" } },
+  ];
+
+  it("liste chaque vidéo visible une seule fois, exercices compris", () => {
+    expect(lessonVideos(blocks).map((v) => v.key)).toEqual(["youtube:aaaaaa11111", "youtube:bbbbbb22222"]);
+  });
+
+  it("ne garde que les durées des vidéos de la leçon", () => {
+    expect(pickLessonDurations(blocks, { "youtube:aaaaaa11111": 421.6, "youtube:zzzzzz99999": 60, "youtube:bbbbbb22222": null }))
+      .toEqual({ "youtube:aaaaaa11111": 422 });
+  });
+
+  it("la durée saisie à la main reste prioritaire sur le calcul", () => {
+    expect(minutesToStore(40, true, 25)).toBe(40);
+    expect(minutesToStore(5, false, 25)).toBe(25);
+  });
+
+  it("refuse un relevé où toutes les vidéos ont la même durée", () => {
+    expect(looksLikePlaceholderDurations({ a: 120, b: 120, c: 120 })).toBe(true);
+    expect(looksLikePlaceholderDurations({ a: 120, b: 120 })).toBe(false);
+    expect(looksLikePlaceholderDurations({ a: 120, b: 300, c: 120 })).toBe(false);
+  });
+
+  it("utilise la durée relevée dans le calcul", () => {
+    // 22 min de vidéo -> 25 ; sans relevé : forfait 5 min
+    expect(computeLessonEstimate([video("https://youtu.be/aaaaaa11111")], { "youtube:aaaaaa11111": 1320 }).minutes).toBe(25);
+    expect(computeLessonEstimate([video("https://youtu.be/aaaaaa11111")]).minutes).toBe(5);
+  });
+
+  it("affiche le type calculé, sinon l'ancien libellé", () => {
+    expect(lessonKindLabel("mixed", "Lecture")).toBe("Mixte");
+    expect(lessonKindLabel(null, "Lecture")).toBe("Lecture");
   });
 });

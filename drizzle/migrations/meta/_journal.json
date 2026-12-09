@@ -729,6 +729,13 @@
       "when": 1796826284673,
       "tag": "0103_lms_unique_positions_and_deposit_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796827198925,
+      "tag": "0104_lms_lesson_duration_tracking",
+      "breakpoints": true
     }
   ]
 }

@@ -484,7 +484,7 @@ export default function LmsCoursePlayer() {
 
               {/* ── Card 1 : titre + contenu pédagogique ─────────────────── */}
               <div className="academy-lesson-body">
-                <LessonHero id={selectedLesson.id} title={selectedLesson.title} description={selectedLesson.description} type={selectedLesson.lesson_type}
+                <LessonHero id={selectedLesson.id} title={selectedLesson.title} description={selectedLesson.description} type={selectedLesson.lesson_type} kind={selectedLesson.computed_kind}
                   minutes={selectedLesson.estimated_minutes}
                   moduleNumber={sidebarModules.findIndex(m => m.id === selectedLesson.module_id) + 1}
                   lessonNumber={(lessonsByModule[selectedLesson.module_id] ?? []).findIndex(l => l.id === selectedLesson.id) + 1}

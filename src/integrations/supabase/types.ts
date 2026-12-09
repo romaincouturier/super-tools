@@ -6703,8 +6703,11 @@ export type Database = {
       lms_lessons: {
         Row: {
           assignment_id: string | null
+          computed_kind: string | null
           content_html: string | null
           created_at: string
+          duration_computed_at: string | null
+          duration_is_manual: boolean
           estimated_minutes: number | null
           file_name: string | null
           file_size: number | null
@@ -6720,14 +6723,18 @@ export type Database = {
           title: string
           updated_at: string
           video_duration_seconds: number | null
+          video_durations: Json
           video_url: string | null
           work_deposit_config: Json
           work_deposit_enabled: boolean
         }
         Insert: {
           assignment_id?: string | null
+          computed_kind?: string | null
           content_html?: string | null
           created_at?: string
+          duration_computed_at?: string | null
+          duration_is_manual?: boolean
           estimated_minutes?: number | null
           file_name?: string | null
           file_size?: number | null
@@ -6743,14 +6750,18 @@ export type Database = {
           title: string
           updated_at?: string
           video_duration_seconds?: number | null
+          video_durations?: Json
           video_url?: string | null
           work_deposit_config?: Json
           work_deposit_enabled?: boolean
         }
         Update: {
           assignment_id?: string | null
+          computed_kind?: string | null
           content_html?: string | null
           created_at?: string
+          duration_computed_at?: string | null
+          duration_is_manual?: boolean
           estimated_minutes?: number | null
           file_name?: string | null
           file_size?: number | null
@@ -6766,6 +6777,7 @@ export type Database = {
           title?: string
           updated_at?: string
           video_duration_seconds?: number | null
+          video_durations?: Json
           video_url?: string | null
           work_deposit_config?: Json
           work_deposit_enabled?: boolean

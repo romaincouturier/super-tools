@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu, ArrowLeft, Eye, ImageIcon, Mic, FileText, History, AudioLines } from "lucide-react";
+import { Menu, ArrowLeft, Eye, ImageIcon, Mic, FileText, History, AudioLines, Clock } from "lucide-react";
 import { LmsLesson, useCourse, useUpdateCourse } from "@/hooks/useLms";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -9,6 +9,7 @@ import { fetchEmptyLessonsForCourse, deleteLessonsByIds } from "@/services/lms-b
 import BulkImageUploadDialog from "./BulkImageUploadDialog";
 import BulkAudioUploadDialog from "./BulkAudioUploadDialog";
 import CourseAudiosDialog from "./CourseAudiosDialog";
+import CourseDurationsDialog from "./CourseDurationsDialog";
 import TranscriptImportDialog from "./TranscriptImportDialog";
 import LessonVersionsDialog from "./LessonVersionsDialog";
 
@@ -31,6 +32,7 @@ export default function BuilderTopbar({ lesson, courseId, titleValue, onTitleCha
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [audioDialogOpen, setAudioDialogOpen] = useState(false);
   const [audiosListOpen, setAudiosListOpen] = useState(false);
+  const [durationsOpen, setDurationsOpen] = useState(false);
   const [transcriptDialogOpen, setTranscriptDialogOpen] = useState(false);
   const [versionsDialogOpen, setVersionsDialogOpen] = useState(false);
 
@@ -202,6 +204,16 @@ export default function BuilderTopbar({ lesson, courseId, titleValue, onTitleCha
         </button>
         <button
           type="button"
+          title="Relever les durées de toutes les leçons du cours"
+          aria-label="Relever les durées de toutes les leçons du cours"
+          onClick={() => setDurationsOpen(true)}
+          className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg transition-colors hover:bg-black/5"
+          style={{ color: "var(--st-ink)" }}
+        >
+          <Clock size={16} />
+        </button>
+        <button
+          type="button"
           title="Construire des leçons à partir d'un transcript"
           onClick={() => setTranscriptDialogOpen(true)}
           className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg transition-colors hover:bg-black/5"
@@ -250,6 +262,7 @@ export default function BuilderTopbar({ lesson, courseId, titleValue, onTitleCha
         onClose={() => setAudioDialogOpen(false)}
         courseId={courseId}
       />
+      <CourseDurationsDialog open={durationsOpen} onClose={() => setDurationsOpen(false)} courseId={courseId} />
       <CourseAudiosDialog open={audiosListOpen} onClose={() => setAudiosListOpen(false)} courseId={courseId} />
       <TranscriptImportDialog
         open={transcriptDialogOpen}
