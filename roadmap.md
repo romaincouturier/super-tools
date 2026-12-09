@@ -5,8 +5,8 @@
 - [x] Point 3 annulé : partage automatique rétabli, choix de visibilité et information de premier partage supprimés ; champ de profil inutilisé marqué obsolète (suppression physique refusée par la protection contre les changements incompatibles).
 - [x] P2 : « Terminer et continuer », validation après dépôt, état « Terminée » avec coche partout, accueil selon l'état (avant / pendant / après), lives passés sans « Ajouter au calendrier ». État « pendant » vérifié à l'écran ; états « avant » et « après », lives passés et validation après un dépôt réel couverts par tests seulement.
 - [x] P3 points 8, 10, 11, 12, 13 : numérotation « Module n · Leçon k sur m », liens cliquables dans l'aperçu communauté, en-tête unifié, page introuvable en français, libellés accessibles.
-- [ ] P3 point 7 (durée et type calculés) et point 9 (positions uniques) : pas commencés ; demandent un aperçu sur les vraies données, invisibles depuis ce brouillon.
-- [ ] Validation après coup des 7 leçons avec dépôt (6 personnes) : pas faite, même raison.
+- [ ] P3 points 7 et 9 et validation après coup : aperçu en lecture seule envoyé le 09/12 (5 modules avec leçons en doublon, 1 doublon de module sur AI4Product ; aucune des 76 vidéos du cours n'a de durée enregistrée ; 7 validations sur 5 leçons pour 6 personnes). En attente de l'accord de Romain, rien écrit.
+- [ ] Galerie en grille (image entière + légende) et outil MCP `upload_media_from_url` : plan court envoyé le 09/12, en attente de validation ; l'outil MCP ne peut pas être construit depuis ce brouillon.
 - [x] Textes de l'accueil validés et appliqués : « On reprend là où vous en étiez ? » / « Reprendre » pendant ; « Bravo, vous êtes allé·e jusqu'au bout ! » / « Revoir les leçons » après.
 - [ ] Largeurs 834 et 390 px, compte staff en aperçu : non vérifiés à l'écran.
 
