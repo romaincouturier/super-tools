@@ -8,7 +8,7 @@ export type LessonKind = "video" | "exercise" | "mixed" | "reading" | "quiz";
 export const LESSON_KIND_LABELS: Record<LessonKind, string> = {
   video: "Vidéo",
   exercise: "Exercice",
-  mixed: "Mixte",
+  mixed: "Vidéo + exercice",
   reading: "Lecture",
   quiz: "Quiz",
 };

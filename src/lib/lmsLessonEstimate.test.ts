@@ -98,7 +98,7 @@ describe("relevé des durées", () => {
   });
 
   it("affiche le type calculé, sinon l'ancien libellé", () => {
-    expect(lessonKindLabel("mixed", "Lecture")).toBe("Mixte");
+    expect(lessonKindLabel("mixed", "Lecture")).toBe("Vidéo + exercice");
     expect(lessonKindLabel(null, "Lecture")).toBe("Lecture");
   });
 });
