@@ -43,3 +43,6 @@ deposit_reaction_tokens
 backup_storage_manifest
 # Jetons hachés de liens de mot de passe (24 h max) : inutiles à restaurer.
 password_setup_links
+# learner_alias_secret : sel des identifiants anonymes de la communauté. Regénérable (les
+# alias changent, aucune donnée perdue) et à ne pas copier dans les exports.
+learner_alias_secret

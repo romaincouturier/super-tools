@@ -1,4 +1,5 @@
 import { lmsCourseHref, communityHref } from "@/lib/learnerLinks";
+import { courseHomePhase, finishedLiveLabel, homeStateCopy, readLastLesson, resumeLessonId, upcomingLive } from "@/lib/lmsCourseHome";
 import { useLearnerIdentity } from "@/hooks/useLearnerIdentity";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
@@ -20,7 +21,6 @@ import {
 } from "@/hooks/useLms";
 import type { CourseLiveMeeting, CourseLiveData, CourseHomeConfig, CourseTrainingSession } from "@/hooks/useLmsQueries";
 import {
-  homeCtaLabel,
   shouldShowProgress,
   resolveIntroBox,
   homeDashboardGridClass,
@@ -193,6 +193,7 @@ function CalendarView({
           }
           const m = item.meeting;
           const hasReplay = !!m.replay_url;
+          const finishedLabel = finishedLiveLabel(m, new Date());
           return (
             <li key={m.id} className="pl-6 pb-8 relative">
               <span
@@ -221,24 +222,24 @@ function CalendarView({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <a
-                    href={googleCalendarUrl(m, training?.training_name)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-all hover:bg-black/5"
-                    style={{ borderColor: "rgba(16,24,32,0.15)", color: "var(--st-ink)" }}
-                  >
-                    <CalendarPlus size={12} />
-                    Ajouter au calendrier
-                  </a>
-                  {!hasReplay && (
+                  {finishedLabel ? (
                     <span
                       className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full"
                       style={{ color: "var(--st-ink-muted)", background: "rgba(16,24,32,0.04)" }}
                     >
-                      <Play size={11} />
-                      Replay à venir
+                      {finishedLabel}
                     </span>
+                  ) : (
+                    <a
+                      href={googleCalendarUrl(m, training?.training_name)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-all hover:bg-black/5"
+                      style={{ borderColor: "rgba(16,24,32,0.15)", color: "var(--st-ink)" }}
+                    >
+                      <CalendarPlus size={12} aria-hidden="true" />
+                      Ajouter au calendrier
+                    </a>
                   )}
                 </div>
                 {hasReplay && (
@@ -489,10 +490,15 @@ function HeroSection({
   course,
   completionPct,
   onContinue,
+  copy,
+  resumeLessonTitle,
 }: {
   course: { title?: string; cover_image_url: string | null; welcome_video_url?: string | null; welcome_text?: string | null; home_config?: CourseHomeConfig | null };
   completionPct: number;
   onContinue: () => void;
+  copy: ReturnType<typeof homeStateCopy>;
+  /** Leçon visée par « Reprendre », affichée sous le bouton. */
+  resumeLessonTitle: string | null;
 }) {
   const [playing, setPlaying] = useState(false);
   const heroType = course.home_config?.hero_media_type ?? "video";
@@ -509,12 +515,14 @@ function HeroSection({
       <h1 className="academy-title academy-title-sketch">{course.title}</h1>
       <div className="academy-intro academy-intro-shape">
         <div className="min-w-0 flex-1">
-          <h2>{course.home_config?.welcome_title_1 ?? "Bienvenue dans"} {course.home_config?.welcome_title_2 ?? "votre formation"}</h2>
+          <h2>{copy.title}</h2>
+          {copy.note && <p className="academy-meta mt-2">{copy.note}</p>}
           {course.welcome_text && <div className="prose academy-welcome-copy" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(course.welcome_text) }} />}
           <div className="flex flex-wrap items-center gap-4 mt-6">
             <Button onClick={onContinue} className="academy-primary">
-              {homeCtaLabel(course.home_config, completionPct)} <img src={academyCharte.fleche} alt="" width={26} height={18} className="academy-charte-arrow" />
+              {copy.cta} <img src={academyCharte.fleche} alt="" width={26} height={18} className="academy-charte-arrow" />
             </Button>
+            {resumeLessonTitle && <p className="academy-meta basis-full">{resumeLessonTitle}</p>}
             {course.home_config?.plan_url && <a href={course.home_config.plan_url} target="_blank" rel="noopener noreferrer" className="academy-text-link">Voir le plan de la formation</a>}
           </div>
         </div>
@@ -966,11 +974,20 @@ export default function LmsCourseHomePage() {
 
   // Encadrés réellement affichés dans le tableau de bord — pilote le nombre
   // de colonnes de la grille (ST-2026-0255).
-  const showNextLiveCard = course?.home_config?.show_next_live !== false;
+  // Aucun live à venir : le bloc « Prochain live » n'est pas affiché.
+  const showNextLiveCard = course?.home_config?.show_next_live !== false && upcomingLive(meetings, new Date()) !== null;
   const showCommunityCard = course?.home_config?.show_community !== false;
   const showIntroBox = resolveIntroBox(course?.home_config) !== null;
+  const hasOpenedForBlocks = !!(courseId && readLastLesson(courseId));
+  const startTipsVisible = homeStateCopy(course?.home_config, courseHomePhase({
+    now: new Date(),
+    endDate: liveData?.training?.end_date,
+    totalLessons: totalRegularLessons,
+    completedLessons: allLessons.filter((l) => regularModuleIds.has(l.module_id) && completedIds.has(l.id)).length,
+    hasOpenedLesson: hasOpenedForBlocks,
+  }), completionPct).showStartTips;
   const visibleDashboardBlocks =
-    Number(showProgress) + Number(showNextLiveCard) + Number(showCommunityCard) + Number(showIntroBox);
+    Number(showProgress) + Number(showNextLiveCard) + Number(showCommunityCard) + Number(showIntroBox && startTipsVisible);
 
   // Last lesson consulted
   const lastProgress = useMemo(() => {
@@ -1039,6 +1056,25 @@ export default function LmsCourseHomePage() {
     return local.charAt(0).toUpperCase() + local.slice(1);
   }, [email, isPreview]);
 
+  // État de l'accueil : avant, pendant, après.
+  const lastOpenedLessonId = courseId ? readLastLesson(courseId) : null;
+  const homePhase = courseHomePhase({
+    now: new Date(),
+    endDate: liveData?.training?.end_date,
+    totalLessons: totalRegularLessons,
+    completedLessons: allLessons.filter((l) => regularModuleIds.has(l.module_id) && completedIds.has(l.id)).length,
+    hasOpenedLesson: !!lastOpenedLessonId,
+  });
+  const homeCopy = homeStateCopy(course?.home_config, homePhase, completionPct);
+  const orderedRegularLessonIds = modules
+    .filter((m) => !m.is_special_section)
+    .flatMap((m) => (lessonsByModule[m.id] ?? []).map((l) => l.id));
+  const resumeTargetId = resumeLessonId(orderedRegularLessonIds, completedIds, lastOpenedLessonId);
+  const resumeLessonTitle = homePhase === "before" || completionPct >= 100
+    ? null
+    : allLessons.find((l) => l.id === resumeTargetId)?.title ?? null;
+  const hasReplays = meetings.some((m) => !!m.replay_url);
+
   // Navigate to player: "Commencer" → first lesson of first regular module,
   // "Continuer" → first incomplete lesson.
   const handleContinue = () => {
@@ -1050,8 +1086,8 @@ export default function LmsCourseHomePage() {
       (l) => regularModuleIds.has(l.module_id) && !completedIds.has(l.id),
     );
     const targetLesson =
-      completionPct > 0
-        ? firstIncomplete?.id || firstLessonOfFirstModule || allLessons[0]?.id || ""
+      homePhase !== "before"
+        ? resumeTargetId || firstIncomplete?.id || firstLessonOfFirstModule || allLessons[0]?.id || ""
         : firstLessonOfFirstModule || allLessons[0]?.id || "";
     navigate(lmsCourseHref(courseId ?? "", "player", { lessonId: targetLesson || null }));
   };
@@ -1062,22 +1098,7 @@ export default function LmsCourseHomePage() {
   };
 
   // Best meeting for LiveBanner: current live → next upcoming → most recent past
-  const currentOrNextMeeting = useMemo(() => {
-    if (!meetings.length) return null;
-    const now = new Date();
-    const live = meetings.find((m) => {
-      const s = new Date(m.scheduled_at);
-      const e = new Date(s.getTime() + m.duration_minutes * 60_000);
-      return now >= s && now <= e;
-    });
-    if (live) return live;
-    const upcoming = meetings.find((m) => new Date(m.scheduled_at) > now);
-    if (upcoming) return upcoming;
-    const past = [...meetings]
-      .filter((m) => new Date(m.scheduled_at) <= now)
-      .sort((a, b) => new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime());
-    return past[0] ?? null;
-  }, [meetings]);
+  const currentOrNextMeeting = useMemo(() => upcomingLive(meetings, new Date()), [meetings]);
 
   if (courseLoading || !course) {
     return (
@@ -1149,6 +1170,8 @@ export default function LmsCourseHomePage() {
                   course={course}
                   completionPct={completionPct}
                   onContinue={handleContinue}
+                  copy={homeCopy}
+                  resumeLessonTitle={resumeLessonTitle}
                 />
                 {visibleDashboardBlocks > 0 && (
                 <div className="academy-home-overview">
@@ -1167,8 +1190,15 @@ export default function LmsCourseHomePage() {
                       onViewCalendar={() => setActiveView("calendar")}
                     />
                   )}
-                  <HomeIntroBox config={course.home_config} />
+                  {homeCopy.showStartTips && <HomeIntroBox config={course.home_config} />}
                 </div>
+                )}
+                {homePhase === "after" && (
+                  <nav className="academy-home-after" aria-label="Après la formation">
+                    {hasReplays && <Button variant="ghost" className="academy-text-link" onClick={() => setActiveView("calendar")}>Revoir les lives</Button>}
+                    <a className="academy-text-link" href={communityHref({ section: "mes-formations" })}>Votre attestation et votre avis sur la formation</a>
+                    <a className="academy-text-link" href={communityHref({ section: "formations-recommandees" })}>Pour aller plus loin</a>
+                  </nav>
                 )}
                 <InfoCardsGrid config={course.home_config} />
                 {showCommunityCard && <section className="academy-home-community"><CommunitySidebarPreview email={email} courseId={courseId} isPreview={isPreview} /></section>}

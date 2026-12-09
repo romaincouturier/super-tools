@@ -1,2 +1,4 @@
 - Learner LMS presentation is scoped to `.lms-learner`; `learnerDesign` block wrappers are opt-in, because shared builder previews must retain their DOM, styles and interaction rules.
 - Academy lesson illustrations are selected deterministically from one thematic catalogue without lesson writes, because visual presentation must not alter course content.
+- Lesson completion is rendered by `LessonStatusIcon` everywhere (empty circle vs filled success check + "Terminée"); the footer's primary action validates then advances, and a deposit validates its lesson, because progress was never recorded.
+- Course home state (before / during / after) comes from pure helpers in `src/lib/lmsCourseHome.ts`; only future lives are offered as next live.

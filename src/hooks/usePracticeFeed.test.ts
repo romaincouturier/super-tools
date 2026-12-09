@@ -182,8 +182,8 @@ describe("usePracticeComments", () => {
   });
 
   it("returns comments merged with learner profiles", async () => {
-    setTableResult("practice_post_comments", {
-      data: [{ id: "c1", post_id: "p1", author_email: "alice@x.com", content: "Bravo!", created_at: "2026-01-01" }],
+    setTableResult("practice_post_comments_learner", {
+      data: [{ id: "c1", post_id: "p1", author_email: "alice@x.com", author_display_name: "Alice M.", content: "Bravo!", created_at: "2026-01-01" }],
       error: null,
     });
     setTableResult("learner_profiles", {
@@ -194,21 +194,21 @@ describe("usePracticeComments", () => {
     const { result } = renderHook(() => usePracticeComments("p1", "alice@x.com"), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockFrom).toHaveBeenCalledWith("practice_post_comments");
+    expect(mockFrom).toHaveBeenCalledWith("practice_post_comments_learner");
     expect(result.current.data).toEqual([
       expect.objectContaining({
         id: "c1",
         content: "Bravo!",
         author_email: "alice@x.com",
-        author_first_name: "Alice",
-        author_last_name: "Martin",
+        author_first_name: "Alice M.",
+        author_last_name: null,
         author_photo_url: null,
       }),
     ]);
   });
 
   it("returns comments with null profile fields when profile is not found", async () => {
-    setTableResult("practice_post_comments", {
+    setTableResult("practice_post_comments_learner", {
       data: [{ id: "c2", post_id: "p2", author_email: "unknown@x.com", content: "Hello", created_at: "2026-01-01" }],
       error: null,
     });
@@ -243,7 +243,7 @@ describe("useMyPracticeComments", () => {
       data: [{ id: "cm1", post_id: "p1", content: "Mon retour", created_at: "2026-01-01" }],
       error: null,
     });
-    setTableResult("practice_posts", {
+    setTableResult("practice_posts_learner", {
       data: [{ id: "p1", content: "Le post original", author_email: "bob@x.com" }],
       error: null,
     });

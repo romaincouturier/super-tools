@@ -1,5 +1,14 @@
 # Roadmap
 
+## Audit de l'espace apprenant (2026-12-09, dans un brouillon, rien en ligne avant acceptation)
+- [x] P1 : plus d'adresse dans les liens (anciens liens nettoyés, aperçu réservé au staff), noms « Prénom + initiale » à l'écran et côté serveur, adresses des autres participants masquées, visibilité choisie à chaque dépôt avec information au premier partage. Vérifié à l'écran avec un compte apprenant d'exemple.
+- [x] P2 : « Terminer et continuer », validation après dépôt, état « Terminée » avec coche partout, accueil selon l'état (avant / pendant / après), lives passés sans « Ajouter au calendrier ». État « pendant » vérifié à l'écran ; états « avant » et « après », lives passés et validation après un dépôt réel couverts par tests seulement.
+- [x] P3 points 8, 10, 11, 12, 13 : numérotation « Module n · Leçon k sur m », liens cliquables dans l'aperçu communauté, en-tête unifié, page introuvable en français, libellés accessibles.
+- [ ] P3 point 7 (durée et type calculés) et point 9 (positions uniques) : pas commencés ; demandent un aperçu sur les vraies données, invisibles depuis ce brouillon.
+- [ ] Validation après coup des 7 leçons avec dépôt (6 personnes) : pas faite, même raison.
+- [ ] Textes de l'accueil « pendant » et « après » : à valider par Romain.
+- [ ] Largeurs 834 et 390 px, compte staff en aperçu : non vérifiés à l'écran.
+
 ## Appels à l’action des leçons LMS (2026-12-09)
 - [x] Séparer les actions principales et secondaires des interactions pédagogiques, uniquement côté apprenant.
 - [x] Vérifier « Parler d’images », un CTA et un téléchargement réels à 1440/834/390 px ; bouton des sessions vérifié avant retrait du bloc pendant le contrôle. Contrastes 12,25:1 et 17,89:1, focus visible ; 10 tests et 103 règles OK. Pastilles relues dans le code, non vérifiées après chargement.

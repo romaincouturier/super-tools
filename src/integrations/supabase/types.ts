@@ -2896,7 +2896,7 @@ export type Database = {
             foreignKeyName: "deposit_reaction_tokens_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -5120,7 +5120,7 @@ export type Database = {
             foreignKeyName: "group_matching_configs_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: true
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -5159,7 +5159,7 @@ export type Database = {
             foreignKeyName: "group_matching_groups_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -5237,7 +5237,7 @@ export type Database = {
             foreignKeyName: "group_matching_registrations_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -6336,7 +6336,7 @@ export type Database = {
             foreignKeyName: "lms_deposit_comments_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -6381,7 +6381,7 @@ export type Database = {
             foreignKeyName: "lms_deposit_feedback_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -6417,7 +6417,7 @@ export type Database = {
             foreignKeyName: "lms_deposit_reactions_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -10154,7 +10154,7 @@ export type Database = {
             foreignKeyName: "practice_polls_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: true
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -10202,7 +10202,7 @@ export type Database = {
             foreignKeyName: "practice_post_comments_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -10238,7 +10238,7 @@ export type Database = {
             foreignKeyName: "practice_post_hashtags_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -10277,7 +10277,7 @@ export type Database = {
             foreignKeyName: "practice_post_reactions_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -10349,7 +10349,7 @@ export type Database = {
             foreignKeyName: "practice_posts_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: true
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -15392,6 +15392,19 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        Relationships: []
+      }
+      lms_deposit_comments_learner_src: {
+        Row: {
+          author_display_name: string | null
+          author_email: string | null
+          content: string | null
+          created_at: string | null
+          deposit_id: string | null
+          id: string | null
+          status: string | null
+          updated_at: string | null
+        }
         Insert: {
           author_display_name?: never
           author_email?: never
@@ -15424,12 +15437,21 @@ export type Database = {
             foreignKeyName: "lms_deposit_comments_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
       }
       lms_deposit_reactions_learner: {
+        Row: {
+          author_email: string | null
+          created_at: string | null
+          deposit_id: string | null
+          id: string | null
+        }
+        Relationships: []
+      }
+      lms_deposit_reactions_learner_src: {
         Row: {
           author_email: string | null
           created_at: string | null
@@ -15460,12 +15482,37 @@ export type Database = {
             foreignKeyName: "lms_deposit_reactions_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: false
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
       }
       lms_work_deposits_learner: {
+        Row: {
+          author_display_name: string | null
+          comment: string | null
+          course_id: string | null
+          created_at: string | null
+          file_mime: string | null
+          file_name: string | null
+          file_rotation: number | null
+          file_size: number | null
+          file_url: string | null
+          id: string | null
+          learner_email: string | null
+          lesson_id: string | null
+          module_id: string | null
+          pedagogical_status: string | null
+          publication_status: string | null
+          trainer_notified_at: string | null
+          trainer_notify_requested_at: string | null
+          updated_at: string | null
+          visibility: string | null
+          visibility_changed_at: string | null
+        }
+        Relationships: []
+      }
+      lms_work_deposits_learner_src: {
         Row: {
           author_display_name: string | null
           comment: string | null
@@ -15564,6 +15611,16 @@ export type Database = {
           option_id: string | null
           poll_id: string | null
         }
+        Relationships: []
+      }
+      practice_poll_votes_learner_src: {
+        Row: {
+          author_email: string | null
+          created_at: string | null
+          id: string | null
+          option_id: string | null
+          poll_id: string | null
+        }
         Insert: {
           author_email?: never
           created_at?: string | null
@@ -15596,6 +15653,21 @@ export type Database = {
         ]
       }
       practice_post_comments_learner: {
+        Row: {
+          author_display_name: string | null
+          author_email: string | null
+          author_is_staff: boolean | null
+          author_photo_url: string | null
+          content: string | null
+          created_at: string | null
+          id: string | null
+          is_staff_reply: boolean | null
+          post_id: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
+      practice_post_comments_learner_src: {
         Row: {
           author_display_name: string | null
           author_email: string | null
@@ -15644,12 +15716,23 @@ export type Database = {
             foreignKeyName: "practice_post_comments_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
       }
       practice_post_reactions_learner: {
+        Row: {
+          author_display_name: string | null
+          author_email: string | null
+          created_at: string | null
+          id: string | null
+          post_id: string | null
+          reaction_type: string | null
+        }
+        Relationships: []
+      }
+      practice_post_reactions_learner_src: {
         Row: {
           author_display_name: string | null
           author_email: string | null
@@ -15686,12 +15769,36 @@ export type Database = {
             foreignKeyName: "practice_post_reactions_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "practice_posts_learner"
+            referencedRelation: "practice_posts_learner_src"
             referencedColumns: ["id"]
           },
         ]
       }
       practice_posts_learner: {
+        Row: {
+          author_display_name: string | null
+          author_email: string | null
+          author_is_staff: boolean | null
+          author_photo_url: string | null
+          content: string | null
+          course_id: string | null
+          created_at: string | null
+          deposit_id: string | null
+          file_mime: string | null
+          file_name: string | null
+          file_rotation: number | null
+          file_size: number | null
+          file_url: string | null
+          id: string | null
+          is_pinned: boolean | null
+          is_staff_treated: boolean | null
+          lesson_id: string | null
+          updated_at: string | null
+          visibility_scope: string | null
+        }
+        Relationships: []
+      }
+      practice_posts_learner_src: {
         Row: {
           author_display_name: string | null
           author_email: string | null
@@ -15767,7 +15874,7 @@ export type Database = {
             foreignKeyName: "practice_posts_deposit_id_fkey"
             columns: ["deposit_id"]
             isOneToOne: true
-            referencedRelation: "lms_work_deposits_learner"
+            referencedRelation: "lms_work_deposits_learner_src"
             referencedColumns: ["id"]
           },
         ]
@@ -16505,6 +16612,40 @@ export type Database = {
           last_sign_in_at: string
         }[]
       }
+      lms_deposit_comments_learner_rows: {
+        Args: never
+        Returns: {
+          author_display_name: string | null
+          author_email: string | null
+          content: string | null
+          created_at: string | null
+          deposit_id: string | null
+          id: string | null
+          status: string | null
+          updated_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "lms_deposit_comments_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      lms_deposit_reactions_learner_rows: {
+        Args: never
+        Returns: {
+          author_email: string | null
+          created_at: string | null
+          deposit_id: string | null
+          id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "lms_deposit_reactions_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       lms_enrollment_removal_decision: {
         Args: {
           _course_id: string
@@ -16525,6 +16666,37 @@ export type Database = {
           fingerprint: string
           lesson_id: string
         }[]
+      }
+      lms_work_deposits_learner_rows: {
+        Args: never
+        Returns: {
+          author_display_name: string | null
+          comment: string | null
+          course_id: string | null
+          created_at: string | null
+          file_mime: string | null
+          file_name: string | null
+          file_rotation: number | null
+          file_size: number | null
+          file_url: string | null
+          id: string | null
+          learner_email: string | null
+          lesson_id: string | null
+          module_id: string | null
+          pedagogical_status: string | null
+          publication_status: string | null
+          trainer_notified_at: string | null
+          trainer_notify_requested_at: string | null
+          updated_at: string | null
+          visibility: string | null
+          visibility_changed_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "lms_work_deposits_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       mark_attendance_opened: {
         Args: { p_timestamp: string; p_token: string }
@@ -16698,12 +16870,96 @@ export type Database = {
       pictodico_text_is_safe: { Args: { p_text: string }; Returns: boolean }
       pictodico_url_decode: { Args: { t: string }; Returns: string }
       pictodico_word_is_valid: { Args: { p_word: string }; Returns: boolean }
+      practice_poll_votes_learner_rows: {
+        Args: never
+        Returns: {
+          author_email: string | null
+          created_at: string | null
+          id: string | null
+          option_id: string | null
+          poll_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "practice_poll_votes_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       practice_popular_hashtags: {
         Args: { p_limit?: number }
         Returns: {
           post_count: number
           tag: string
         }[]
+      }
+      practice_post_comments_learner_rows: {
+        Args: never
+        Returns: {
+          author_display_name: string | null
+          author_email: string | null
+          author_is_staff: boolean | null
+          author_photo_url: string | null
+          content: string | null
+          created_at: string | null
+          id: string | null
+          is_staff_reply: boolean | null
+          post_id: string | null
+          updated_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "practice_post_comments_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      practice_post_reactions_learner_rows: {
+        Args: never
+        Returns: {
+          author_display_name: string | null
+          author_email: string | null
+          created_at: string | null
+          id: string | null
+          post_id: string | null
+          reaction_type: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "practice_post_reactions_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      practice_posts_learner_rows: {
+        Args: never
+        Returns: {
+          author_display_name: string | null
+          author_email: string | null
+          author_is_staff: boolean | null
+          author_photo_url: string | null
+          content: string | null
+          course_id: string | null
+          created_at: string | null
+          deposit_id: string | null
+          file_mime: string | null
+          file_name: string | null
+          file_rotation: number | null
+          file_size: number | null
+          file_url: string | null
+          id: string | null
+          is_pinned: boolean | null
+          is_staff_treated: boolean | null
+          lesson_id: string | null
+          updated_at: string | null
+          visibility_scope: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "practice_posts_learner_src"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       publish_training_regulation: {
         Args: { p_content: string; p_expected_url: string; p_url: string }

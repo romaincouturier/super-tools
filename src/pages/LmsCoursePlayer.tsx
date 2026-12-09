@@ -1,4 +1,5 @@
 import { lmsCourseHref, readStaffPreview } from "@/lib/learnerLinks";
+import { rememberLastLesson } from "@/lib/lmsCourseHome";
 import DOMPurify from "dompurify";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
@@ -140,6 +141,8 @@ export default function LmsCoursePlayer() {
     if (selectedLessonId && courseId && (learnerEmail || isPreview)) {
       trackView.mutate({ courseId, lessonId: selectedLessonId, learnerEmail: learnerEmail || "admin-preview" });
     }
+    // Mémorise la dernière leçon consultée pour le bouton « Reprendre » de l'accueil.
+    if (selectedLessonId && courseId && !isPreview) rememberLastLesson(courseId, selectedLessonId);
   }, [selectedLessonId, courseId]);
 
   // Scroll to top of lesson content when navigating (defer to next frame so
@@ -321,14 +324,14 @@ export default function LmsCoursePlayer() {
     });
   }, [lessonBlocks]);
 
-  const handleMarkComplete = async () => {
-    if (!selectedLesson || !courseId || !learnerEmail) return;
+  const handleMarkComplete = async (): Promise<boolean> => {
+    if (!selectedLesson || !courseId || !learnerEmail) return false;
     if (requiresDeposit && !myDepositLoading && myDeposits.length === 0) {
       toast({
         title: "Déposez d'abord votre travail",
         description: "Cette leçon ne peut être marquée comme terminée qu'après le dépôt de votre travail.",
       });
-      return;
+      return false;
     }
     try {
       await markComplete.mutateAsync({
@@ -336,12 +339,14 @@ export default function LmsCoursePlayer() {
         lesson_id: selectedLesson.id,
         learner_email: learnerEmail,
       });
+      return true;
     } catch (err) {
       toast({
         title: "Progression non enregistrée",
         description: err instanceof Error ? err.message : "Réessayez dans un instant.",
         variant: "destructive",
       });
+      return false;
     }
   };
 
@@ -356,6 +361,24 @@ export default function LmsCoursePlayer() {
       scrollToTop();
     }
   };
+
+  // « Terminer et continuer » : on n'avance que si la validation a réussi.
+  const completeAndNext = async () => {
+    if (await handleMarkComplete()) goNext();
+  };
+
+  // Un dépôt de travail fait pendant la leçon la valide (une seule fois).
+  const depositCountRef = useRef<{ lessonId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!selectedLessonId || myDepositLoading) return;
+    const previous = depositCountRef.current;
+    depositCountRef.current = { lessonId: selectedLessonId, count: myDeposits.length };
+    if (!previous || previous.lessonId !== selectedLessonId) return;
+    if (myDeposits.length > previous.count && !completedIds.has(selectedLessonId) && courseId && learnerEmail && !isPreview) {
+      markComplete.mutate({ course_id: courseId, lesson_id: selectedLessonId, learner_email: learnerEmail });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myDeposits.length, myDepositLoading, selectedLessonId]);
 
   const goPrev = () => {
     if (currentIndex > 0) {
@@ -462,7 +485,8 @@ export default function LmsCoursePlayer() {
                 <LessonHero id={selectedLesson.id} title={selectedLesson.title} description={selectedLesson.description} type={selectedLesson.lesson_type}
                   minutes={selectedLesson.estimated_minutes}
                   moduleNumber={sidebarModules.findIndex(m => m.id === selectedLesson.module_id) + 1}
-                  lessonNumber={(lessonsByModule[selectedLesson.module_id] ?? []).findIndex(l => l.id === selectedLesson.id) + 1} />
+                  lessonNumber={(lessonsByModule[selectedLesson.module_id] ?? []).findIndex(l => l.id === selectedLesson.id) + 1}
+                  moduleLessonCount={(lessonsByModule[selectedLesson.module_id] ?? []).length} />
                 <LessonContent
                   lessonId={selectedLesson.id}
                   courseId={courseId}
@@ -607,16 +631,18 @@ export default function LmsCoursePlayer() {
               })()}
 
               {/* ── Card 3 : navigation précédent / terminé / suivant ────── */}
-              <LessonFooter current={currentIndex + 1} total={orderedLessons.length} onPrevious={goPrev} onNext={goNext}>
-                {!completedIds.has(selectedLesson.id) && selectedLesson.lesson_type !== "quiz" ? (
-                  <Button variant="ghost" onClick={handleMarkComplete} disabled={markComplete.isPending} className="academy-complete-button">
-                    {markComplete.isPending ? <Spinner className="mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                    Marquer comme terminée
-                  </Button>
-                ) : completedIds.has(selectedLesson.id) ? (
-                  <span className="academy-completed"><CheckCircle2 size={16} /> Leçon terminée</span>
-                ) : null}
-              </LessonFooter>
+              <LessonFooter
+                isFirst={currentIndex <= 0}
+                isLast={currentIndex >= orderedLessons.length - 1}
+                completed={completedIds.has(selectedLesson.id)}
+                canComplete={selectedLesson.lesson_type !== "quiz"}
+                pending={markComplete.isPending}
+                completedCount={completedRegularCount}
+                totalCount={orderedLessons.length}
+                onPrevious={goPrev}
+                onNext={goNext}
+                onCompleteAndNext={completeAndNext}
+              />
 
                 </div>{/* end center column */}
 

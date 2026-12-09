@@ -126,8 +126,9 @@ export function ChatbotWidget() {
         onClick={() => setIsOpen(true)}
         className="chatbot-launcher fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 z-50"
         size="icon"
+        aria-label="Ouvrir l'aide"
       >
-        <MessageCircle className="h-6 w-6" />
+        <MessageCircle className="h-6 w-6" aria-hidden="true" />
       </Button>
     );
   }

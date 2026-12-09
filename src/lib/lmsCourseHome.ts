@@ -107,3 +107,103 @@ export function shouldShowProgress(
   if (mode === "never") return false;
   return totalSequences > 1;
 }
+
+// ── État de l'accueil : avant, pendant, après (audit apprenant déc. 2026) ────
+
+export type CourseHomePhase = "before" | "during" | "after";
+
+function parisDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(date);
+}
+
+/**
+ * Avant : rien n'a été commencé. Après : la date de fin de session est passée,
+ * ou, sans date de fin (session permanente), toutes les leçons sont validées.
+ * Pendant : tout le reste.
+ */
+export function courseHomePhase(input: {
+  now: Date;
+  endDate: string | null | undefined;
+  totalLessons: number;
+  completedLessons: number;
+  hasOpenedLesson: boolean;
+}): CourseHomePhase {
+  const { now, endDate, totalLessons, completedLessons, hasOpenedLesson } = input;
+  if (endDate) {
+    if (parisDay(now) > endDate.slice(0, 10)) return "after";
+  } else if (totalLessons > 0 && completedLessons >= totalLessons) {
+    return "after";
+  }
+  return completedLessons === 0 && !hasOpenedLesson ? "before" : "during";
+}
+
+export interface HomeLiveMeeting { id: string; scheduled_at: string; duration_minutes: number; replay_url?: string | null }
+
+export function isLiveFinished(meeting: HomeLiveMeeting, now: Date): boolean {
+  return new Date(meeting.scheduled_at).getTime() + meeting.duration_minutes * 60_000 < now.getTime();
+}
+
+/** Live en cours ou prochain live à venir ; jamais un live passé. */
+export function upcomingLive<T extends HomeLiveMeeting>(meetings: T[], now: Date): T | null {
+  return [...meetings]
+    .filter((m) => !isLiveFinished(m, now))
+    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0] ?? null;
+}
+
+/** Statut d'un live terminé, ou null tant qu'il est à venir ou en cours. */
+export function finishedLiveLabel(meeting: HomeLiveMeeting, now: Date): string | null {
+  if (!isLiveFinished(meeting, now)) return null;
+  return meeting.replay_url ? "Terminé · replay disponible" : "Terminé";
+}
+
+export const HOME_TITLE_DURING = "Bon retour dans votre formation";
+export const HOME_TITLE_AFTER = "Votre formation est terminée";
+export const HOME_CTA_RESUME = "Reprendre";
+export const HOME_CTA_REVIEW = "Revoir les leçons";
+export const HOME_NOTE_AFTER_UNFINISHED = "Vos leçons restent accessibles.";
+
+/** Titre, bouton et note de l'accueil selon l'état. « Avant » garde les réglages du cours. */
+export function homeStateCopy(
+  config: CourseHomeConfig | null | undefined,
+  phase: CourseHomePhase,
+  completionPct: number,
+): { title: string; cta: string; note: string | null; showStartTips: boolean } {
+  if (phase === "before") {
+    return {
+      title: `${config?.welcome_title_1 ?? "Bienvenue dans"} ${config?.welcome_title_2 ?? "votre formation"}`,
+      cta: homeCtaLabel(config, completionPct),
+      note: null,
+      showStartTips: true,
+    };
+  }
+  const tipsBox = (config?.intro_box_type ?? "tips") === "tips";
+  if (phase === "during") {
+    return { title: HOME_TITLE_DURING, cta: config?.cta_label_resume?.trim() || HOME_CTA_RESUME, note: null, showStartTips: !tipsBox };
+  }
+  const finished = completionPct >= 100;
+  return {
+    title: HOME_TITLE_AFTER,
+    cta: finished ? HOME_CTA_REVIEW : HOME_CTA_RESUME,
+    note: finished ? null : HOME_NOTE_AFTER_UNFINISHED,
+    showStartTips: !tipsBox,
+  };
+}
+
+/**
+ * Leçon visée par « Reprendre » : la dernière consultée si elle n'est pas
+ * terminée, sinon la première non terminée, sinon la première.
+ */
+export function resumeLessonId(orderedLessonIds: string[], completedIds: Set<string>, lastOpenedId: string | null): string | null {
+  if (lastOpenedId && orderedLessonIds.includes(lastOpenedId) && !completedIds.has(lastOpenedId)) return lastOpenedId;
+  return orderedLessonIds.find((id) => !completedIds.has(id)) ?? orderedLessonIds[0] ?? null;
+}
+
+const LAST_LESSON_PREFIX = "academy:last-lesson:";
+
+export function rememberLastLesson(courseId: string, lessonId: string): void {
+  try { window.localStorage.setItem(LAST_LESSON_PREFIX + courseId, lessonId); } catch (error) { console.debug("Dernière leçon non mémorisée", error); }
+}
+
+export function readLastLesson(courseId: string): string | null {
+  try { return window.localStorage.getItem(LAST_LESSON_PREFIX + courseId); } catch (error) { console.debug("Dernière leçon illisible", error); return null; }
+}

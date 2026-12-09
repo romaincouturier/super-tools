@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { isStrongPassword, weakPasswordBody } from "../functions/_shared/password-policy.ts";
 
 const source = ts.transpileModule(readFileSync("supabase/functions/create-academy-account/index.ts", "utf8")
   .replace(/^import[\s\S]*?from ["'][^"']+["'];\s*/gm, ""), {
@@ -14,13 +15,15 @@ async function request(createError: { message: string; name?: string; code?: str
   if (thrown) createUser.mockRejectedValue(createError);
   const errorResponse = vi.fn((error: string, status: number) => new Response(JSON.stringify({ error }), { status }));
   const from = vi.fn().mockReturnValue({ upsert });
-  new Function("serve", "createClient", "Deno", "createErrorResponse", "createJsonResponse", "handleCorsPreflightIfNeeded", source)(
+  new Function("serve", "createClient", "Deno", "createErrorResponse", "createJsonResponse", "handleCorsPreflightIfNeeded", "isStrongPassword", "weakPasswordBody", source)(
     (fn: typeof handler) => { handler = fn; },
     () => ({ auth: { admin: { createUser } }, from }),
     { env: { get: () => "test-only" } },
     errorResponse,
-    (body: unknown) => new Response(JSON.stringify(body)),
+    (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }),
     () => null,
+    isStrongPassword,
+    weakPasswordBody,
   );
   if (!handler) throw new Error("Missing handler");
   const response = await handler(new Request("http://localhost/test", { method: "POST", body: JSON.stringify({ email: "existing@example.com", password: "TestOnly123!", firstName: "Changed", lastName: "Name", ...input }) }));
@@ -36,14 +39,14 @@ describe("Création Academy et profil existant", () => {
   ])("un refus de mot de passe renvoie 400 sans signalement serveur : %j", async (error) => {
     const result = await request(error);
     expect(result.response.status).toBe(400);
-    expect(await result.response.json()).toEqual({ error: "weak_password" });
-    expect(result.errorResponse).toHaveBeenCalledWith("weak_password", 400);
+    expect(await result.response.json()).toEqual(weakPasswordBody());
+    expect(result.errorResponse).not.toHaveBeenCalled();
     expect(result.from).not.toHaveBeenCalled();
   });
   it("intercepte aussi un AuthWeakPasswordError levé", async () => {
     const result = await request({ name: "AuthWeakPasswordError", message: "Rejected" }, {}, true);
     expect(result.response.status).toBe(400);
-    expect(await result.response.json()).toEqual({ error: "weak_password" });
+    expect(await result.response.json()).toEqual(weakPasswordBody());
     expect(result.from).not.toHaveBeenCalled();
   });
   it.each(["email_address_invalid", "email_exists", "user_already_exists"])("classe la validation auth %s sans 500", async (code) => {
@@ -58,7 +61,7 @@ describe("Création Academy et profil existant", () => {
   ])("refuse une saisie invalide avant createUser : %j", async (input, code) => {
     const result = await request(null, input);
     expect(result.response.status).toBe(400);
-    expect(await result.response.json()).toEqual({ error: code });
+    expect(await result.response.json()).toMatchObject({ error: code });
     expect(result.createUser).not.toHaveBeenCalled();
   });
   it("conserve les vraies pannes en 500 avec leur cause", async () => {

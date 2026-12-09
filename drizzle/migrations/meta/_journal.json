@@ -708,6 +708,13 @@
       "when": 1796821835217,
       "tag": "0100_learner_shared_work_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796822318122,
+      "tag": "0101_learner_views_definer_rows",
+      "breakpoints": true
     }
   ]
 }

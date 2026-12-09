@@ -1,4 +1,7 @@
 import { communityHref } from "@/lib/learnerLinks";
+import LessonStatusIcon from "@/components/lms/LessonStatusIcon";
+import { upcomingLive } from "@/lib/lmsCourseHome";
+import { renderPostContent } from "@/components/learner/community/postContent";
 import { authorDisplayName, authorInitialsFromPost } from "@/components/learner/community/authorDisplay";
 import { useEffect, useState } from "react";
 
@@ -23,7 +26,7 @@ export type ModuleStatus = "completed" | "in_progress" | "not_started";
 
 export function ModuleStatusIcon({ status, num, active = false }: { status: ModuleStatus; num: number; active?: boolean }) {
   if (status === "completed") {
-    return <CheckCircle2 size={36} style={{ color: "#69C3C4", flexShrink: 0 }} />;
+    return <CheckCircle2 size={36} className="academy-check" style={{ flexShrink: 0 }} aria-hidden="true" />;
   }
   const borderColor = active ? "#FFD100" : status === "in_progress" ? "#101820" : "#CCCCCC";
   const bg = "transparent";
@@ -99,10 +102,7 @@ export function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }
             const initials = authorInitials(post.author_email, post.author_first_name, post.author_last_name);
             return (
               <li key={post.id}>
-                <button
-                  onClick={goToCommunity}
-                  className="w-full flex items-start gap-2.5 text-left rounded-lg p-1 -m-1 transition-colors hover:bg-black/[0.03]"
-                >
+                <div className="w-full flex items-start gap-2.5 text-left">
                   <div
                     className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center text-[10px] font-bold shrink-0"
                     style={{ background: post.author_photo_url ? "transparent" : "var(--st-yellow)", color: "#101820" }}
@@ -112,10 +112,10 @@ export function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }
                       : initials}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold truncate" style={{ color: "var(--st-ink)" }}>{name}</p>
+                    <button type="button" onClick={goToCommunity} className="text-xs font-semibold truncate hover:underline" style={{ color: "var(--st-ink)", fontFamily: "inherit" }}>{name}</button>
                     {post.content && (
-                      <p className="text-xs line-clamp-2 mt-0.5" style={{ color: "var(--st-ink-muted)" }}>
-                        {post.content}
+                      <p className="text-xs line-clamp-2 mt-0.5 break-words" style={{ color: "var(--st-ink-muted)" }}>
+                        {renderPostContent(post.content)}
                       </p>
                     )}
                     {!post.content && post.file_url && !post.file_mime?.startsWith("image/") && (
@@ -139,7 +139,7 @@ export function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }
                       <span>{post.comment_count} comm.</span>
                     </div>
                   </div>
-                </button>
+                </div>
               </li>
             );
           })}
@@ -212,8 +212,7 @@ export default function CourseHomeSidebar({
 
   const total = modules.reduce((n, m) => n + (lessonCountByModule[m.id] ?? 0), 0);
   const done = modules.reduce((n, m) => n + (lessonsDoneByModule[m.id] ?? 0), 0);
-  const next = [...meetings].filter(m => new Date(m.scheduled_at).getTime() >= Date.now())
-    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0];
+  const next = upcomingLive(meetings, new Date());
   return (
     <div className="academy-path">
       <div className="academy-path-heading">
@@ -239,7 +238,7 @@ export default function CourseHomeSidebar({
                 <Button variant="ghost" onClick={() => onModuleClick(m.id)} className="academy-module-link">
                   <span className="academy-eyebrow">Module {String(idx + 1).padStart(2, "0")}</span>
                   <span className="academy-module-title">{m.title}</span>
-                  {showProgress && status === "completed" && <span className="academy-module-complete"><CheckCircle2 size={16} /> Module terminé</span>}
+                  {showProgress && status === "completed" && <span className="academy-module-complete"><LessonStatusIcon completed /> Module terminé</span>}
                 </Button>
                 {moduleLessons.length > 0 && <Button variant="ghost" size="icon" onClick={() => toggleModule(m.id)}
                   aria-expanded={isOpen} aria-label={`${isOpen ? "Replier" : "Déplier"} ${m.title}`}>
@@ -254,7 +253,7 @@ export default function CourseHomeSidebar({
                     <Button variant="ghost" onClick={() => onLessonClick ? onLessonClick(lesson.id) : onModuleClick(m.id)}
                       className={cn("academy-lesson-link", active && "academy-lesson-active")}
                       aria-current={active ? "step" : undefined}>
-                      {finished ? <CheckCircle2 size={16} className="academy-check" /> : <Circle size={16} />}
+                      <LessonStatusIcon completed={finished} />
                       <span>{lesson.title}</span>
                       <span className="sr-only">{finished ? "Terminée" : active ? "En cours" : "À venir"}</span>
                     </Button>

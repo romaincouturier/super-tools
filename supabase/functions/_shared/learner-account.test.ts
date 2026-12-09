@@ -396,7 +396,8 @@ describe("mails d'accès selon l'état du compte", () => {
     expect(generateLink).not.toHaveBeenCalled();
     const call = sendEmailMock.mock.calls[0][0];
     expect(call.subject).toBe("Votre accès à « Facilitation graphique » est ouvert");
-    expect(call.html).toContain("https://app.example.com/lms/course-1/home?email=connu%40example.com");
+    expect(call.html).toContain('href="https://app.example.com/lms/course-1/home"');
+    expect(call.html).not.toContain("/lms/course-1/home?email=");
     expect(call.html).not.toContain("token_hash");
   });
 

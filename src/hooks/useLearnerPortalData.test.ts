@@ -103,14 +103,14 @@ describe("usePracticeDeposits", () => {
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("queries lms_work_deposits and returns enriched results", async () => {
+  it("lit les travaux par la lecture protégée et renvoie les résultats enrichis", async () => {
     const deposits = [{ id: "x", publication_status: "published" }];
     setNextResult({ data: deposits, error: null });
 
     const { result } = renderHook(() => usePracticeDeposits(["course-1"]), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockFrom).toHaveBeenCalledWith("lms_work_deposits");
+    expect(mockFrom).toHaveBeenCalledWith("lms_work_deposits_learner");
     // Hook enriches each deposit with reaction/comment counts and titles
     expect(result.current.data).toEqual([
       expect.objectContaining({ id: "x", publication_status: "published", reaction_count: 0, i_reacted: false, comment_count: 0 }),

@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  Bell, BookOpen, ChevronDown, HelpCircle, LogOut, Menu, Shield, Sparkles, User,
+  BookOpen, ChevronDown, HelpCircle, LogOut, Menu, Shield, Sparkles, User,
 } from "lucide-react";
 import SupertiltLogo from "@/components/SupertiltLogo";
+import LearnerNotificationBell from "@/components/learner/portal/LearnerNotificationBell";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +35,7 @@ export default function LearnerCourseHeader({
   /** Admin-only "Éditer" shortcut (e.g. home builder URL). */
   editHref?: string;
 }) {
+  const [notifOpen, setNotifOpen] = useState(false);
   return (
     <header className="academy-header">
       <a href={learnerEmail && !isPreview ? "/espace-apprenant" : "/lms"}
@@ -54,13 +56,8 @@ export default function LearnerCourseHeader({
         <AdminBackLink />
 
 
-        <button
-          className="hidden sm:flex w-9 h-9 items-center justify-center rounded-full transition-colors hover:bg-black/5"
-          aria-label="Notifications"
-          title="Vous n'avez pas eu de retour sur vos travaux"
-        >
-          <Bell size={18} style={{ color: "#101820" }} />
-        </button>
+        {/* Même cloche que l'espace apprenant, avec son compteur. */}
+        {learnerEmail && !isPreview && <LearnerNotificationBell email={learnerEmail} open={notifOpen} onOpenChange={setNotifOpen} />}
 
         <LearnerAccountMenu learnerEmail={learnerEmail} isPreview={isPreview} />
       </div>
@@ -139,6 +136,8 @@ export function LearnerAccountMenu({
   const [open, setOpen] = useState(false);
   const [fallbackEmail, setFallbackEmail] = useState("");
   const [profileName, setProfileName] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [nameInitials, setNameInitials] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const { confirm, ConfirmDialog } = useConfirm();
 
@@ -154,11 +153,15 @@ export function LearnerAccountMenu({
       if (!email) return;
       const { data } = await supabase
         .from("learner_profiles")
-        .select("first_name, last_name")
+        .select("first_name, last_name, photo_url")
         .eq("email", email)
         .maybeSingle();
       const name = [data?.first_name, data?.last_name].filter(Boolean).join(" ").trim();
       if (!cancelled && name) setProfileName(name);
+      if (!cancelled) {
+        setPhotoUrl(data?.photo_url ?? null);
+        setNameInitials(`${data?.first_name?.[0] ?? ""}${data?.last_name?.[0] ?? ""}`.toUpperCase()); // demo-safe: initiales du compte connecté, dans son propre en-tête
+      }
     })();
     return () => { cancelled = true; };
   }, [learnerEmail]);
@@ -196,7 +199,8 @@ export function LearnerAccountMenu({
   // ne l'a pas. La session prend alors le relais : un apprenant connecté ne
   // doit jamais être salué « Administrateur ».
   const effectiveEmail = learnerEmail || fallbackEmail;
-  const initials = getLearnerInitials(effectiveEmail);
+  // Même avatar que l'espace apprenant : photo si elle existe, sinon initiales du nom.
+  const initials = nameInitials || getLearnerInitials(effectiveEmail);
   const displayName = profileName || (effectiveEmail ? effectiveEmail.split("@")[0] : "Mon compte");
 
   const goToPortalSection = (section: string) => {
@@ -212,13 +216,15 @@ export function LearnerAccountMenu({
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 rounded-xl px-2 py-1 transition-all hover:bg-black/[0.04] active:bg-black/[0.07]"
           style={{ fontFamily: "inherit" }}
-          title={learnerEmail || "Administrateur"}
+          aria-label="Mon compte"
+          aria-haspopup="menu"
+          aria-expanded={open}
         >
           <div
-            className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 select-none"
+            className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold shrink-0 select-none"
             style={{ background: "var(--st-ink-08)", color: "var(--st-ink)" }}
           >
-            {initials}
+            {photoUrl ? <img src={photoUrl} alt="" className="w-full h-full object-cover" /> : initials}
           </div>
           <div className="hidden sm:block text-left">
             <p className="text-[11px] leading-none mb-0.5" style={{ color: "var(--st-ink-muted)" }}>Bonjour</p>

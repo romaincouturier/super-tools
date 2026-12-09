@@ -1,0 +1,2 @@
+- Learner identity = session only: links via `learnerLinks.ts`, never an email in a URL (staff preview excepted).
+- Learner reads of community/deposits use the `*_learner` views (short names, aliased emails); base tables are own-rows-or-staff.

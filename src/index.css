@@ -556,7 +556,8 @@ All colors MUST be HSL.
 .academy-lesson-link svg { flex: 0 0 16px; }
 .academy-lesson-link > span:not(.sr-only) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .academy-lesson-active { background: var(--st-yellow-pale); box-shadow: inset 3px 0 0 var(--st-yellow); color: var(--st-ink); font-weight: 700; }
-.academy-check { fill: var(--st-ink); stroke: var(--st-white); }
+.academy-check { fill: var(--academy-success, #1E7F5C); stroke: var(--st-white); }
+.academy-uncheck { color: var(--st-ink-muted); }
 .academy-path-secondary { margin-top: auto; padding: 32px 8px 0; }
 .academy-live-link { padding-bottom: 24px; }
 .academy-live-link button { justify-content: flex-start; gap: 8px; padding-left: 0; white-space: normal; height: auto; min-height: 44px; }
@@ -581,6 +582,13 @@ All colors MUST be HSL.
 .academy-footer-status { display: flex; flex-direction: column; gap: 8px; }
 .academy-complete-button { padding: 0; justify-content: flex-start; font-size: 14px; white-space: normal; }
 .academy-completed { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--st-ink); }
+.academy-completed { font-weight: 700; }
+.academy-not-completed { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--st-ink-muted); }
+.academy-footer-progress { display: flex; align-items: center; gap: 12px; }
+.academy-footer-progress .academy-progress { width: 120px; margin: 0; }
+.academy-footer-next { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.academy-home-after { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; }
+.academy-skip-link { height: auto; padding: 4px 0; font-size: 14px; color: var(--st-ink); text-decoration: underline; text-underline-offset: 3px; }
 .academy-comments { padding-top: 16px; }
 .academy-home-overview { display: flex; flex-direction: column; gap: 32px; width: 100%; }
 .academy-home-intro { width: 100%; }
