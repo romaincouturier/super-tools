@@ -673,6 +673,13 @@
       "when": 1796760520070,
       "tag": "0095_free_course_start_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796799674106,
+      "tag": "0096_lesson_restructure_accept_upcoming_sessions",
+      "breakpoints": true
     }
   ]
 }

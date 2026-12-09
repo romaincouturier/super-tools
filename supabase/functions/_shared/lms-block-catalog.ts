@@ -9,7 +9,6 @@
  * (`children`, un seul niveau de contenu).
  */
 
-import { sanitizeEmbedHtml } from "./lms-embed-sanitizer.ts";
 export { sanitizeEmbedHtml } from "./lms-embed-sanitizer.ts";
 
 export type FieldType =
@@ -391,7 +390,7 @@ const CATALOG: CatalogEntry[] = [
       f("prompt_html", "html", true, "Consigne de l'exercice"),
       f("title", "plain", false, "Titre de l'exercice"),
       f("answer_html", "html", false, "Corrigé ou éléments de réponse"),
-      f("interactive_html", "embed_html", false, "Bloc HTML/CSS interactif affiché dans une iframe sandbox"),
+      f("interactive_html", "embed_html", false, "Bloc HTML/CSS/JS interactif, enregistré tel quel et affiché dans une iframe sandbox isolée"),
       f("checklist_title", "plain", false, "Titre de la liste de vérification"),
       f("checklist_items", "object[]", false, "Critères de réussite {id, label}"),
       f("video_url", "url", false, "Vidéo de consigne"),
@@ -657,12 +656,12 @@ const CATALOG: CatalogEntry[] = [
     labelFr: "HTML / Embed",
     editableViaMcp: true,
     fields: [
-      f("html", "embed_html", true, "HTML ou iframe (scripts interdits, rendu en iframe sandbox)"),
+      f("html", "embed_html", true, "HTML complet, enregistré tel quel : <style>, <script>, boutons et attributs data-* conservés (rendu en iframe sandbox isolée)"),
       f("title", "plain", false, "Titre affiché au-dessus"),
     ],
     guidance: {
       whenToUse: "Intégrer un outil externe : Figma, Genially, formulaire, carte.",
-      whenNotToUse: "Les balises <script> sont systématiquement supprimées ; préférer une iframe.",
+      whenNotToUse: "Pas pour du texte courant. Toujours renvoyer le HTML complet du bloc : le champ est remplacé en entier, jamais fusionné.",
     },
   },
   {
@@ -831,7 +830,10 @@ function sanitizeScalar(field: CatalogField, value: unknown): unknown {
     case "html":
       return sanitizeHtml(String(value));
     case "embed_html":
-      return sanitizeEmbedHtml(String(value));
+      // Même règle que l'éditeur staff : enregistré tel quel (scripts compris), le rendu se
+      // fait dans une iframe sandbox sans allow-same-origin. Jamais de nettoyage silencieux.
+      if (typeof value !== "string") throw new Error(`Field "${field.name}" must be an HTML string; update refused`);
+      return value;
     case "raw":
       return sanitizeRawText(String(value));
     case "url":
