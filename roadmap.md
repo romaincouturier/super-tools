@@ -1,5 +1,9 @@
 # Roadmap
 
+## Appels à l’action des leçons LMS (2026-12-09)
+- [x] Séparer les actions principales et secondaires des interactions pédagogiques, uniquement côté apprenant.
+- [x] Vérifier « Parler d’images », un CTA et un téléchargement réels à 1440/834/390 px ; bouton des sessions vérifié avant retrait du bloc pendant le contrôle. Contrastes 12,25:1 et 17,89:1, focus visible ; 10 tests et 103 règles OK. Pastilles relues dans le code, non vérifiées après chargement.
+
 ## ST-2026-0277 : lien de formation gratuite et rappel de démarrage (2026-12-08)
 - [x] Formation du lien conservée dans les trois cas restants : lien de mot de passe expiré, changement de mot de passe obligatoire, choix des formations sans session.
 - [x] Rappel de démarrage : option par cours, modèle d'email modifiable, tâche planifiée toutes les heures de 7 h 05 à 18 h 05 UTC, activé sur « La météo intérieure » pour les inscriptions à partir du 08/12 20:08 UTC.

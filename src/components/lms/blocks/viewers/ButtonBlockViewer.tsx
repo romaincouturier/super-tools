@@ -27,7 +27,7 @@ export default function ButtonBlockViewer({ content }: Props) {
   // SuperTilt brand CTA: yellow #FFD100 background, ink #101820 text, 20px radius
   if (content.variant === "supertilt") {
     const className =
-      "inline-flex items-center justify-center gap-2 whitespace-normal text-center font-semibold transition-all hover:-translate-y-px hover:shadow-lg";
+      "academy-block-primary inline-flex items-center justify-center gap-2 whitespace-normal text-center font-semibold transition-all hover:-translate-y-px hover:shadow-lg";
     const style = {
       background: "#FFD100",
       color: "#101820",
@@ -66,7 +66,7 @@ export default function ButtonBlockViewer({ content }: Props) {
       <Button
         asChild
         variant={VARIANT_TO_BUTTON[content.variant as Exclude<ButtonVariant, "supertilt">] || "default"}
-        className="whitespace-normal h-auto min-h-10 py-2 text-center"
+        className={`whitespace-normal h-auto min-h-10 py-2 text-center ${content.variant === "secondary" || content.variant === "outline" ? "academy-block-secondary" : "academy-block-primary"}`}
       >
         {hasUrl ? (
           <a

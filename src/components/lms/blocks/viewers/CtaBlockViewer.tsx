@@ -53,7 +53,7 @@ export default function CtaBlockViewer({ content }: Props) {
   const linkTarget = newTab ? { target: "_blank", rel: "noopener noreferrer" } : {};
 
   const primaryButtonClass =
-    "inline-flex items-center gap-2 justify-start whitespace-normal text-left font-bold text-[0.9375rem] rounded-full px-7 py-3 transition-all hover:-translate-y-px hover:shadow-lg";
+    "academy-block-primary inline-flex items-center gap-2 justify-start whitespace-normal text-left font-bold text-[0.9375rem] rounded-full px-7 py-3 transition-all hover:-translate-y-px hover:shadow-lg";
   const primaryButtonStyle: React.CSSProperties = {
     background: INK,
     color: accent,
@@ -134,7 +134,7 @@ export default function CtaBlockViewer({ content }: Props) {
                 <a
                   href={content.secondary_url}
                   {...linkTarget}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4 decoration-2 transition-colors hover:opacity-70"
+                  className="academy-block-secondary-link inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4 decoration-2 transition-colors hover:opacity-70"
                   style={{ color: INK, textDecorationColor: accent }}
                 >
                   {content.secondary_label}

@@ -30,7 +30,7 @@ export default function FileBlockViewer({ content }: Props) {
               )}
             </div>
           </div>
-          <Button asChild className="w-full sm:w-auto shrink-0">
+          <Button asChild className="academy-block-primary w-full sm:w-auto shrink-0">
             <a href={f.url} target="_blank" rel="noopener noreferrer" download>
               <Download className="w-4 h-4 mr-2" /> Télécharger
             </a>

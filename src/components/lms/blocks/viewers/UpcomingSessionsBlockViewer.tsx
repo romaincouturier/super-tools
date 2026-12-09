@@ -69,7 +69,7 @@ export default function UpcomingSessionsBlockViewer({ content }: Props) {
   const btnFg = dark ? INK : "#FFFFFF";
 
   return (
-    <div className="rounded-[2rem] p-6 sm:p-10" style={{ background: bg, color: fg }}>
+    <div data-academy-session-theme={dark ? "dark" : "light"} className="rounded-[2rem] p-6 sm:p-10" style={{ background: bg, color: fg }}>
       <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,22rem)] md:items-center">
         <div className="space-y-4">
           {content.cta_label && <p className="text-xs font-bold uppercase tracking-wider opacity-80">{content.cta_label}</p>}
@@ -88,7 +88,7 @@ export default function UpcomingSessionsBlockViewer({ content }: Props) {
                   href={content.button_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold"
+                  className="academy-block-primary inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold"
                   style={{ background: btnBg, color: btnFg }}
                 >
                   {content.button_label}
@@ -96,7 +96,7 @@ export default function UpcomingSessionsBlockViewer({ content }: Props) {
                 </a>
               )}
               {content.secondary_label && content.secondary_url && (
-                <a href={content.secondary_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline underline-offset-4">
+                <a href={content.secondary_url} target="_blank" rel="noopener noreferrer" className="academy-block-secondary-link text-sm font-semibold underline underline-offset-4">
                   {content.secondary_label}
                 </a>
               )}
