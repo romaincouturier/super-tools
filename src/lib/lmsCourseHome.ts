@@ -156,8 +156,8 @@ export function finishedLiveLabel(meeting: HomeLiveMeeting, now: Date): string |
   return meeting.replay_url ? "Terminé · replay disponible" : "Terminé";
 }
 
-export const HOME_TITLE_DURING = "Bon retour dans votre formation";
-export const HOME_TITLE_AFTER = "Votre formation est terminée";
+export const HOME_TITLE_DURING = "On reprend là où vous en étiez ?";
+export const HOME_TITLE_AFTER = "Bravo, vous êtes allé·e jusqu'au bout !";
 export const HOME_CTA_RESUME = "Reprendre";
 export const HOME_CTA_REVIEW = "Revoir les leçons";
 export const HOME_NOTE_AFTER_UNFINISHED = "Vos leçons restent accessibles.";
@@ -178,12 +178,12 @@ export function homeStateCopy(
   }
   const tipsBox = (config?.intro_box_type ?? "tips") === "tips";
   if (phase === "during") {
-    return { title: HOME_TITLE_DURING, cta: config?.cta_label_resume?.trim() || HOME_CTA_RESUME, note: null, showStartTips: !tipsBox };
+    return { title: HOME_TITLE_DURING, cta: HOME_CTA_RESUME, note: null, showStartTips: !tipsBox };
   }
   const finished = completionPct >= 100;
   return {
     title: HOME_TITLE_AFTER,
-    cta: finished ? HOME_CTA_REVIEW : HOME_CTA_RESUME,
+    cta: HOME_CTA_REVIEW,
     note: finished ? null : HOME_NOTE_AFTER_UNFINISHED,
     showStartTips: !tipsBox,
   };

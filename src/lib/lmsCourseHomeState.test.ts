@@ -43,7 +43,7 @@ describe("état de l'accueil du cours", () => {
     expect(homeStateCopy(null, "before", 0)).toMatchObject({ title: "Bienvenue dans votre formation", cta: "Commencer la formation", showStartTips: true });
     expect(homeStateCopy(null, "during", 20)).toMatchObject({ title: HOME_TITLE_DURING, cta: HOME_CTA_RESUME, showStartTips: false });
     expect(homeStateCopy(null, "after", 100)).toMatchObject({ title: HOME_TITLE_AFTER, cta: HOME_CTA_REVIEW, note: null });
-    expect(homeStateCopy(null, "after", 0)).toMatchObject({ cta: HOME_CTA_RESUME, note: "Vos leçons restent accessibles." });
+    expect(homeStateCopy(null, "after", 0)).toMatchObject({ cta: HOME_CTA_REVIEW, note: "Vos leçons restent accessibles." });
     expect(homeStateCopy({ intro_box_type: "thread" }, "during", 20).showStartTips).toBe(true);
   });
 

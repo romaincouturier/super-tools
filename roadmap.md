@@ -7,7 +7,7 @@
 - [x] P3 points 8, 10, 11, 12, 13 : numérotation « Module n · Leçon k sur m », liens cliquables dans l'aperçu communauté, en-tête unifié, page introuvable en français, libellés accessibles.
 - [ ] P3 point 7 (durée et type calculés) et point 9 (positions uniques) : pas commencés ; demandent un aperçu sur les vraies données, invisibles depuis ce brouillon.
 - [ ] Validation après coup des 7 leçons avec dépôt (6 personnes) : pas faite, même raison.
-- [ ] Textes de l'accueil « pendant » et « après » : à valider par Romain.
+- [x] Textes de l'accueil validés et appliqués : « On reprend là où vous en étiez ? » / « Reprendre » pendant ; « Bravo, vous êtes allé·e jusqu'au bout ! » / « Revoir les leçons » après.
 - [ ] Largeurs 834 et 390 px, compte staff en aperçu : non vérifiés à l'écran.
 
 ## Appels à l’action des leçons LMS (2026-12-09)
