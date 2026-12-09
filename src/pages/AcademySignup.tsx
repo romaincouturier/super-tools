@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { validatePassword } from "@/lib/passwordValidation";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff, Gift, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,9 +18,7 @@ import { sanitizeRedirect } from "@/lib/authRouting";
 import { academyCourseHomePath, readAcademyCourseId, withAcademyCourse } from "@/lib/academyCourseLink";
 import { AcademyAccountExistsError, AcademyAccountValidationError, hasExistingAcademyEnrollment, isEnrolledInAcademyCourse } from "@/services/academyAccount";
 
-function isStrongPassword(password: string) {
-  return password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
-}
+const isStrongPassword = (password: string) => validatePassword(password).isValid;
 
 /**
  * Création de compte Academy. Avec ?course=<id> (lien « Commencer la

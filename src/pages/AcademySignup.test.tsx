@@ -167,7 +167,7 @@ describe("Orientation Academy après inscription", () => {
   it("exige 8 caractères avec majuscule, minuscule, chiffre et symbole", () => {
     open();
     const button = screen.getByRole("button", { name: "Créer mon compte" });
-    for (const weak of ["abcdefgh", "Abcdefg1", "abcdefg1!", "ABCDEFG1!", "Abc1!xy"]) {
+    for (const weak of ["abcdefgh", "Abcdefg1", "abcdefg1!", "ABCDEFG1!", "Abc1!xy", "Crème2026", "Formation2026€", "Bonjour 2026"]) {
       fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: weak } });
       expect(button).toBeDisabled();
     }
