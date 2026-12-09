@@ -198,12 +198,21 @@ function NodeContent({ node, learnerDesign, renderQuiz, renderAssignment, render
       return <ButtonBlockViewer content={block.content as ButtonBlockContent} />;
     case "exercise": {
       const c = block.content as ExerciseBlockContent;
+      const deposit = c.work_deposit_enabled && c.work_deposit && renderWorkDeposit
+        ? renderWorkDeposit(block.lesson_id, c.work_deposit)
+        : null;
+      if (learnerDesign && deposit) {
+        return (
+          <div className="academy-exercise-group">
+            <ExerciseBlockViewer content={c} learnerDesign />
+            <div className="academy-exercise-deposit">{deposit}</div>
+          </div>
+        );
+      }
       return (
         <>
           <ExerciseBlockViewer content={c} learnerDesign={learnerDesign} />
-          {c.work_deposit_enabled && c.work_deposit && renderWorkDeposit
-            ? renderWorkDeposit(block.lesson_id, c.work_deposit)
-            : null}
+          {deposit}
         </>
       );
     }

@@ -554,7 +554,7 @@ function HeroSection({
         </div>
       ) : videoUrl || course.cover_image_url ? (
         <div
-          className="relative rounded-2xl overflow-hidden aspect-video bg-black flex items-center justify-center"
+          className="academy-welcome-video relative rounded-2xl overflow-hidden aspect-video bg-black flex items-center justify-center"
           style={{ boxShadow: "0 8px 32px rgba(16,24,32,0.12)" }}
         >
           {playing && videoUrl ? (
