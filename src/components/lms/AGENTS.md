@@ -2,3 +2,6 @@
 - Academy lesson illustrations are selected deterministically from one thematic catalogue without lesson writes, because visual presentation must not alter course content.
 - Lesson completion is rendered by `LessonStatusIcon` everywhere (empty circle vs filled success check + "Terminée"); the footer's primary action validates then advances, and a deposit validates its lesson, because progress was never recorded.
 - Course home state (before / during / after) comes from pure helpers in `src/lib/lmsCourseHome.ts`; only future lives are offered as next live.
+- Lesson and module positions are unique per parent (deferred constraints); reorders go through `reorder_lms_lessons` / `reorder_lms_modules` in one call and inserts on a taken position are moved to the end by trigger, because row-by-row position writes created duplicates and undefined display order.
+- Lesson duration and kind are derived by the pure helper `src/lib/lmsLessonEstimate.ts` from visible blocks; never hardcode the constants elsewhere, because editor, player and backfill must agree.
+- In staff preview the lesson discussion uses the staff member's own session email and skips the team notification, because a preview must never post as the previewed learner or alert the team about its own reply.

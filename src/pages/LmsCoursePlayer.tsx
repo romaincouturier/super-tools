@@ -53,9 +53,11 @@ export default function LmsCoursePlayer() {
   const urlEmail = normalizeEmail(searchParams.get("email")) ?? "";
   // La session prime sur ?email= : un apprenant connecté ne peut plus lire ni
   // écrire la progression d'un tiers en changeant le paramètre (lot 1).
-  const { email: learnerEmail, resolved: identityResolved, isStaff } = useLearnerIdentity(urlEmail);
+  const { email: learnerEmail, sessionEmail, resolved: identityResolved, isStaff } = useLearnerIdentity(urlEmail);
   // La prévisualisation est réservée à l'équipe : un apprenant n'y arrive jamais.
   const isPreview = isStaff && searchParams.get("preview") === "admin";
+  // En aperçu, l'équipe lit et répond dans la discussion sous son propre nom.
+  const commentsEmail = isPreview ? sessionEmail : learnerEmail;
   const initialLessonId = searchParams.get("lesson");
 
   const { data: course, isLoading: courseLoading, error: courseError, refetch: refetchCourse } = useCourse(courseId);
@@ -610,13 +612,14 @@ export default function LmsCoursePlayer() {
               </div>
 
               {/* ── Card 2 : commentaires ────────────────────────────────── */}
-              {!isPreview && learnerEmail && (
+              {commentsEmail && (
                 <div className="academy-comments">
                   <LessonComments
                     courseId={courseId ?? ""}
                     lessonId={selectedLesson.id}
-                    learnerEmail={learnerEmail}
-                    learnerName={learnerEmail}
+                    learnerEmail={commentsEmail}
+                    learnerName={commentsEmail}
+                    notifyTeam={!isPreview}
                   />
                 </div>
               )}

@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { GalleryBlockContent } from "@/types/lms-blocks";
 
 interface Props {
@@ -15,32 +16,59 @@ export default function GalleryBlockViewer({ content }: Props) {
     return <CarouselView images={images} />;
   }
 
-  const columns = content.columns ?? 3;
-  const colStyle: React.CSSProperties = {
-    display: "grid",
-    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-    gap: "0.75rem",
-  };
+  return <GridView images={images} columns={content.columns ?? 3} />;
+}
+
+type GalleryImage = { url: string | null; caption_html?: string | null };
+
+function GridView({ images, columns }: { images: GalleryImage[]; columns: number }) {
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  const style = {
+    "--gallery-cols": columns,
+    "--gallery-cols-mobile": Math.min(columns, 2),
+  } as React.CSSProperties;
+  const current = zoomed === null ? null : images[zoomed];
 
   return (
-    <div style={colStyle}>
-      {images.map((img, idx) => (
-        <div key={idx} className="rounded-lg overflow-hidden bg-muted">
-          <img
-            src={img.url!}
-            alt=""
-            className="w-full h-full object-cover aspect-square"
-          />
-          {img.caption_html && (
-            <div
-              className="px-2 py-1 text-xs text-center"
-              style={{ color: "var(--st-ink-60)" }}
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(img.caption_html) }}
-            />
+    <>
+      <div className="academy-gallery-grid" style={style}>
+        {images.map((img, idx) => (
+          <figure key={idx} className="academy-gallery-item">
+            <button
+              type="button"
+              className="academy-gallery-frame"
+              onClick={() => setZoomed(idx)}
+              aria-label={`Agrandir l'image ${idx + 1} sur ${images.length}`}
+            >
+              <img src={img.url!} alt="" loading="lazy" />
+            </button>
+            {img.caption_html && (
+              <figcaption
+                className="academy-gallery-caption"
+                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(img.caption_html) }}
+              />
+            )}
+          </figure>
+        ))}
+      </div>
+
+      <Dialog open={current !== null} onOpenChange={(open) => !open && setZoomed(null)}>
+        <DialogContent className="w-full max-w-5xl p-4">
+          <DialogTitle className="sr-only">Image agrandie</DialogTitle>
+          {current && (
+            <>
+              <img src={current.url!} alt="" className="w-full max-h-[80vh] object-contain" />
+              {current.caption_html && (
+                <div
+                  className="academy-gallery-caption"
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(current.caption_html) }}
+                />
+              )}
+            </>
           )}
-        </div>
-      ))}
-    </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -24,6 +24,8 @@ interface Props {
   lessonId: string;
   learnerEmail: string;
   learnerName: string;
+  /** Faux en aperçu équipe : un message du staff ne déclenche pas l'alerte « nouveau commentaire ». */
+  notifyTeam?: boolean;
 }
 
 function initials(email: string, first?: string | null, last?: string | null) {
@@ -146,7 +148,7 @@ function PostThread({
   );
 }
 
-export default function LessonComments({ courseId, lessonId, learnerEmail }: Props) {
+export default function LessonComments({ courseId, lessonId, learnerEmail, notifyTeam = true }: Props) {
   const { data: posts = [] } = usePracticePosts(learnerEmail, 50, { lessonId });
   const createPost = useCreatePracticePost(learnerEmail);
   const deletePost = useDeletePracticePost(learnerEmail, false);
@@ -166,7 +168,7 @@ export default function LessonComments({ courseId, lessonId, learnerEmail }: Pro
       setContent("");
       toast({ title: "Message publié dans la communauté !" });
       // Notify admin (preserves prior behaviour)
-      try {
+      if (notifyTeam) try {
         await supabase.functions.invoke("notify-lms-comment", {
           body: {
             lessonId,

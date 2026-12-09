@@ -16989,6 +16989,8 @@ export type Database = {
         }
         Returns: Json
       }
+      reorder_lms_lessons: { Args: { p_items: Json }; Returns: undefined }
+      reorder_lms_modules: { Args: { p_items: Json }; Returns: undefined }
       request_book_analysis: { Args: { p_id: string }; Returns: undefined }
       request_password_change: { Args: never; Returns: undefined }
       resolve_formulaire_token: {

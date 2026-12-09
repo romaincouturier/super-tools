@@ -748,12 +748,8 @@ export async function updateLmsLesson(lessonId: string, rawPatch: unknown) {
     const ordered = ((siblings ?? []) as { id: string; position: number }[]).filter((l) => l.id !== lessonId);
     const target = Math.min(position, ordered.length);
     ordered.splice(target, 0, { id: lessonId, position: -1 });
-    for (let i = 0; i < ordered.length; i++) {
-      const original = (siblings ?? []).find((s: { id: string }) => s.id === ordered[i].id) as { position: number } | undefined;
-      if (original?.position === i) continue;
-      const { error: posError } = await supabase.from("lms_lessons").update({ position: i }).eq("id", ordered[i].id);
-      if (posError) throw new Error(`Failed to reorder lessons: ${posError.message}`);
-    }
+    const { error: posError } = await supabase.rpc("reorder_lms_lessons", { p_items: ordered.map((l, i) => ({ id: l.id, position: i })) });
+    if (posError) throw new Error(`Failed to reorder lessons: ${posError.message}`);
   }
 
   const { data: after } = await supabase

@@ -23,8 +23,9 @@ export function resolveLearnerEmail(params: {
 export function useLearnerIdentity(urlEmail: string) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [state, setState] = useState<{ email: string; resolved: boolean; isStaff: boolean }>({
+  const [state, setState] = useState<{ email: string; sessionEmail: string; resolved: boolean; isStaff: boolean }>({
     email: "",
+    sessionEmail: "",
     resolved: false,
     isStaff: false,
   });
@@ -47,6 +48,7 @@ export function useLearnerIdentity(urlEmail: string) {
       setLearnerLinksStaff(isStaff);
       setState({
         email: resolveLearnerEmail({ sessionEmail, urlEmail: normalizeEmail(urlEmail) ?? "", isStaff }),
+        sessionEmail: sessionEmail ?? "",
         resolved: true,
         isStaff,
       });
