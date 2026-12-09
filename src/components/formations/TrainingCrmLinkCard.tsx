@@ -12,7 +12,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskText } from "@/lib/demoMask";
-import { suggestCrmLink } from "@/lib/trainingCrmMatch";
+import { isMultiClientFormat, suggestCrmLink } from "@/lib/trainingCrmMatch";
+import ParticipantCrmLinks from "@/components/formations/ParticipantCrmLinks";
 import { useCrmLinkCandidates, useSaveTrainingCrmLink, useTrainingCrmLink, useTrainingLinkProposals } from "@/hooks/useTrainingCrmLink";
 import type { CrmLinkCard, CrmLinkQuote } from "@/services/trainingCrmLink";
 
@@ -156,6 +157,9 @@ export default function TrainingCrmLinkCard({ trainingId }: { trainingId: string
               </Button>
             </div>
           </>
+        )}
+        {training && isMultiClientFormat(training.format_formation) && (
+          <ParticipantCrmLinks trainingId={trainingId} startDate={training.start_date} candidates={candidates.data} candidatesLoading={candidates.isLoading} cardLabel={cardLabel} maskValue={maskValue} />
         )}
       </CardContent>
 

@@ -134,7 +134,7 @@ describe("résolution partagée des assignés", () => {
   it("MCP create refuse un assigné inconnu avant toute écriture ou audit", async () => {
     const sb = mockSupabase({ supertilt_columns: [{ id: "col", name: "À faire" }], profiles: [ROMAIN] });
     const audit = vi.fn();
-    await expect(createProjectAction(sb, { board: "site", title: "Test", assigned_to: "Inconnu" }, audit)).rejects.toThrow("Assigné inconnu");
+    await expect(createProjectAction(sb, { board: "site", title: "Test", assigned_to: "Inconnu" }, audit, "user-1")).rejects.toThrow("Assigné inconnu");
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -160,7 +160,7 @@ describe("résolution partagée des assignés", () => {
     };
     const audit = vi.fn().mockResolvedValue(undefined);
     const response = operation === "create"
-      ? await createProjectAction(sb, { board: "site", title: "Test", assigned_to: " ROMAIN@SUPERTILT.FR " }, audit)
+      ? await createProjectAction(sb, { board: "site", title: "Test", assigned_to: " ROMAIN@SUPERTILT.FR " }, audit, "user-1")
       : await updateProjectAction(sb, "1d8a179f-7cbc-4d02-83d2-c28d2a171472", { assigned_to: " ROMAIN@SUPERTILT.FR " }, audit);
     expect(saved.assigned_to).toBe("Romain C.");
     expect(JSON.parse(response).action.assigned_to).toBe("Romain C.");

@@ -82,3 +82,34 @@ export function suggestCrmLink(training: MatchTraining, cards: MatchCard[], quot
   }
   return best;
 }
+
+export interface MatchParticipant {
+  id: string;
+  email: string | null;
+  company: string | null;
+  sponsor_email: string | null;
+  sponsor_first_name?: string | null;
+  sponsor_last_name?: string | null;
+  payment_mode?: string | null;
+  financeur_name?: string | null;
+}
+
+/** Session où chaque inscription a sa propre origine commerciale. */
+export const isMultiClientFormat = (format: string | null | undefined): boolean =>
+  format === "inter-entreprises" || format === "e_learning";
+
+/** Inscription facturée à une entreprise ou financée par un tiers : une carte CRM est attendue. */
+export const isCompanyParticipant = (p: Pick<MatchParticipant, "payment_mode" | "financeur_name">): boolean =>
+  p.payment_mode === "invoice" || !!p.financeur_name?.trim();
+
+/** Carte gagnée proposée pour l'inscription d'un participant (entreprise, commanditaire ou devis). */
+export function suggestParticipantCrmLink(participant: MatchParticipant, startDate: string | null, cards: MatchCard[], quotes: MatchQuote[]): CrmLinkSuggestion | null {
+  return suggestCrmLink({
+    id: participant.id,
+    client_name: participant.company,
+    sponsor_email: participant.sponsor_email || participant.email,
+    sponsor_first_name: participant.sponsor_first_name,
+    sponsor_last_name: participant.sponsor_last_name,
+    start_date: startDate,
+  }, cards, quotes);
+}

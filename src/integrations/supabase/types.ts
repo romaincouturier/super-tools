@@ -13456,6 +13456,8 @@ export type Database = {
           company_zip: string | null
           convention_document_id: string | null
           convention_file_url: string | null
+          crm_card_id: string | null
+          devis_signature_id: string | null
           email: string
           financeur_name: string | null
           financeur_same_as_sponsor: boolean | null
@@ -13499,6 +13501,8 @@ export type Database = {
           company_zip?: string | null
           convention_document_id?: string | null
           convention_file_url?: string | null
+          crm_card_id?: string | null
+          devis_signature_id?: string | null
           email: string
           financeur_name?: string | null
           financeur_same_as_sponsor?: boolean | null
@@ -13541,6 +13545,8 @@ export type Database = {
           company_zip?: string | null
           convention_document_id?: string | null
           convention_file_url?: string | null
+          crm_card_id?: string | null
+          devis_signature_id?: string | null
           email?: string
           financeur_name?: string | null
           financeur_same_as_sponsor?: boolean | null
@@ -13573,6 +13579,20 @@ export type Database = {
           type_stagiaire_bpf?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "training_participants_crm_card_id_fkey"
+            columns: ["crm_card_id"]
+            isOneToOne: false
+            referencedRelation: "crm_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_participants_devis_signature_id_fkey"
+            columns: ["devis_signature_id"]
+            isOneToOne: false
+            referencedRelation: "devis_signatures"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "training_participants_formula_id_fkey"
             columns: ["formula_id"]

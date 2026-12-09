@@ -65,8 +65,10 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     scoped('trainer_training_adequacy', 'id, training_id, trainer_id'),
   ]);
   // Indicateurs 4 et 8 : preuves commerciales rattachées et décisions de positionnement.
-  const cardIds = [...new Set(sample.map((t: any) => t.crm_card_id).filter(Boolean))];
-  const quoteIds = [...new Set(sample.map((t: any) => t.devis_signature_id).filter(Boolean))];
+  const participantLinks = await scoped('training_participants', 'id, training_id, payment_mode, financeur_name, crm_card_id, devis_signature_id');
+  const linked = [...sample, ...participantLinks];
+  const cardIds = [...new Set(linked.map((t: any) => t.crm_card_id).filter(Boolean))];
+  const quoteIds = [...new Set(linked.map((t: any) => t.devis_signature_id).filter(Boolean))];
   const quoteFilters = [
     ids.length ? `training_id.in.(${ids.join(',')})` : '',
     cardIds.length ? `crm_card_id.in.(${cardIds.join(',')})` : '',
@@ -82,7 +84,7 @@ export async function collectAuditFacts(db: any, now = new Date()) {
   const activeVhd = vhd[0];
   const raw: RawAuditData = {
     sampleIds: ids, sampleTrainings: sample, activeFormations: formations, submittedEvaluations: evaluations, submittedSurveys: surveys,
-    positioningDecisions, crmCards, crmCardEmails, signedQuotes,
+    positioningDecisions, crmCards, crmCardEmails, signedQuotes, participantLinks,
     participants: [], invitationTrainingIds: invitations.map((e: any) => e.training_id), solicitations: solicitationEmails, adequacy,
     reglementUrl: setting('reglement_interieur_url'), activeVhdProcedures: vhd.length,
     vhdReferentName: activeVhd?.contact_name ?? null, vhdReferentEmail: activeVhd?.contact_email ?? null,

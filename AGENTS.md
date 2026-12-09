@@ -51,7 +51,7 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Training tables share a pure sorting helper with per-tab sort state.
 - Learner dashboard onboarding derives remaining steps from a pure profile helper; empty list hides it.
 
-- Password setup loads and saves learner names through authenticated session-owned profile access, after an explicit recovery confirmation click; it never consumes recovery tokens on page load or exposes anonymous email-based profile lookup, because name prefill must preserve scanner-safe links and identity privacy.
+- Password setup reads/saves learner names via session-owned profile access after an explicit confirmation click; never consumes recovery tokens on page load nor exposes anonymous email lookup (scanner-safe links, privacy).
 
 
 - Staff learner-access sends provision missing accounts only after checking an existing participant or LMS enrollment, because bulk additions bypass account provisioning and must not silently skip the email or create arbitrary accounts.
@@ -97,3 +97,4 @@ Système d'information de SuperTilt, organisme de formation : formations et LMS,
 - Social images: `social_post_media` via `set_social_post_media`; `media_id` = image 1, for cover readers.
 - Staff comments never mark community posts treated (button/reaction only).
 - Academy `?course=`: `academyCourseLink.ts`; only `/academy/inscription` enrolls.
+- Indicator 4 on multi-client sessions: per-participant `training_participants.crm_card_id` (`isMultiClientFormat`).

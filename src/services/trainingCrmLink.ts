@@ -23,7 +23,7 @@ export interface UnlinkedTraining extends MatchTraining {
   end_date: string | null;
 }
 export interface TrainingCrmLink {
-  training: UnlinkedTraining & { crm_card_id: string | null; devis_signature_id: string | null };
+  training: UnlinkedTraining & { format_formation: string | null; crm_card_id: string | null; devis_signature_id: string | null };
   card: CrmLinkCard | null;
   quote: CrmLinkQuote | null;
 }
@@ -54,7 +54,7 @@ export async function fetchCrmLinkCandidates(): Promise<CrmLinkCandidates> {
 
 export async function fetchTrainingCrmLink(trainingId: string): Promise<TrainingCrmLink> {
   const { data: training, error } = await db.from("trainings")
-    .select(`${TRAINING_COLUMNS}, crm_card_id, devis_signature_id`).eq("id", trainingId).single();
+    .select(`${TRAINING_COLUMNS}, format_formation, crm_card_id, devis_signature_id`).eq("id", trainingId).single();
   if (error) throw error;
   const [cardRes, quoteRes] = await Promise.all([
     training.crm_card_id ? db.from("crm_cards").select(CARD_COLUMNS).eq("id", training.crm_card_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -85,5 +85,41 @@ export async function saveTrainingCrmLink(trainingId: string, cardId: string | n
     recipientEmail: data.user?.email ?? "system",
     userId: data.user?.id,
     details: { training_id: trainingId, crm_card_id: cardId, devis_signature_id: quoteId, source },
+  });
+}
+
+export interface ParticipantCrmLink {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  company: string | null;
+  sponsor_email: string | null;
+  sponsor_first_name: string | null;
+  sponsor_last_name: string | null;
+  payment_mode: string | null;
+  financeur_name: string | null;
+  crm_card_id: string | null;
+  devis_signature_id: string | null;
+}
+
+/** Participants d'une session multi-clients, avec la carte CRM à l'origine de chaque inscription. */
+export async function fetchParticipantCrmLinks(trainingId: string): Promise<ParticipantCrmLink[]> {
+  const { data, error } = await db.from("training_participants")
+    .select("id, first_name, last_name, email, company, sponsor_email, sponsor_first_name, sponsor_last_name, payment_mode, financeur_name, crm_card_id, devis_signature_id")
+    .eq("training_id", trainingId).order("company", { nullsFirst: false }).order("last_name");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function saveParticipantCrmLink(participantId: string, trainingId: string, cardId: string | null, quoteId: string | null, source: "manual" | "suggestion"): Promise<void> {
+  const { error } = await db.from("training_participants").update({ crm_card_id: cardId, devis_signature_id: quoteId }).eq("id", participantId);
+  if (error) throw error;
+  const { data } = await supabase.auth.getUser();
+  await logActivity({
+    actionType: cardId || quoteId ? "participant_crm_link_set" : "participant_crm_link_removed",
+    recipientEmail: data.user?.email ?? "system",
+    userId: data.user?.id,
+    details: { participant_id: participantId, training_id: trainingId, crm_card_id: cardId, devis_signature_id: quoteId, source },
   });
 }

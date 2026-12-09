@@ -70,4 +70,23 @@ describe('Indicateur 4 : besoin analysé avec l’entreprise ou le financeur', (
     const company = { ...online, sampleTrainings: [{ ...training, format_formation: 'e_learning', sponsor_email: 'rh@client.fr' }], submittedSurveys: [{ training_id: 't', prerequis_validation: null }] };
     expect(check(4, '4.commanditaire', company).status).toBe('ko');
   });
+
+  it('lit le rattachement par participant pour une session inter-entreprises', () => {
+    const inter = { ...raw, sampleTrainings: [{ ...training, format_formation: 'inter-entreprises' }], crmCardEmails: [{ card_id: 'c' }], crmCards: [{ id: 'c' }] };
+    const company = { training_id: 't', payment_mode: 'invoice' };
+    const individual = { training_id: 't', payment_mode: 'online' };
+    const missing = { ...inter, participantLinks: [{ ...company, crm_card_id: 'c' }, company] };
+    expect(check(4, '4.commanditaire', missing).status).toBe('ko');
+    expect(buildFacts(missing).affectedItems?.['4.commanditaire']?.[0].missing).toContain("1 participant(s) d'entreprise");
+    expect(check(4, '4.commanditaire', { ...inter, participantLinks: [{ ...company, crm_card_id: 'c' }, { ...company, crm_card_id: 'c' }] }).status).toBe('ok');
+    // Un particulier inscrit en ligne reste couvert par le questionnaire de besoins.
+    const mixed = { ...inter, participantLinks: [{ ...company, crm_card_id: 'c' }, individual] };
+    expect(check(4, '4.commanditaire', mixed).status).toBe('ko');
+    expect(check(4, '4.commanditaire', { ...mixed, submittedSurveys: [{ training_id: 't', prerequis_validation: null }] }).status).toBe('ok');
+  });
+
+  it('ignore les rattachements par participant pour une formation intra', () => {
+    const intra = { ...raw, sampleTrainings: [{ ...training, format_formation: 'intra' }], crmCards: [{ id: 'c' }], crmCardEmails: [{ card_id: 'c' }], participantLinks: [{ training_id: 't', payment_mode: 'invoice', crm_card_id: 'c' }] };
+    expect(check(4, '4.commanditaire', intra).status).toBe('ko');
+  });
 });

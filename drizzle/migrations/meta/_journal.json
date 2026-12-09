@@ -750,6 +750,13 @@
       "when": 1796848642586,
       "tag": "0106_qualiopi_prerequis_crm_link_adequacy",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796851182639,
+      "tag": "0107_participant_crm_link",
+      "breakpoints": true
     }
   ]
 }

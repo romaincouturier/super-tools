@@ -975,6 +975,8 @@ export interface RawAuditData {
   crmCards?: Array<{ id: string; brief_questions?: unknown; description_html?: string | null; raw_input?: string | null }>;
   crmCardEmails?: Array<{ card_id: string }>;
   signedQuotes?: Array<{ id: string; training_id?: string | null; crm_card_id?: string | null }>;
+  /** Rattachement commercial par participant (sessions multi-clients : inter-entreprises, en ligne). */
+  participantLinks?: Array<{ training_id: string; payment_mode?: string | null; financeur_name?: string | null; crm_card_id?: string | null; devis_signature_id?: string | null }>;
   participants: Array<{ training_id: string; needs_survey_sent_at: string | null }>;
   invitationTrainingIds?: string[];
   solicitations?: Array<{ id: string; training_id: string; participant_id?: string | null; email_type: string; sent_at: string }>;
@@ -1104,21 +1106,40 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
   const signedQuoteIds = new Set((raw.signedQuotes ?? []).map((q) => q.id));
   const quoteTrainings = new Set((raw.signedQuotes ?? []).map((q) => q.training_id).filter(Boolean));
   const quoteCards = new Set((raw.signedQuotes ?? []).map((q) => q.crm_card_id).filter(Boolean));
-  const sponsorEvidenceCounts = { crm: 0, devis: 0, particuliers: 0 };
+  const sponsorEvidenceCounts = { crm: 0, devis: 0, participants: 0, particuliers: 0 };
   const withSponsorNeedEvidence = new Set<string>();
+  // Sessions multi-clients : la preuve se lit participant par participant. Un participant facturé à une
+  // entreprise ou financé par un tiers doit avoir sa carte CRM ou son devis signé ; les achats en ligne
+  // de particuliers sont couverts par le questionnaire de besoins.
+  const companyParticipantsMissing = new Map<string, number>();
+  const participantEvidence = (t: RawAuditData['sampleTrainings'][number]): boolean => {
+    if (t.format_formation !== 'inter-entreprises' && t.format_formation !== 'e_learning') return false;
+    const links = (raw.participantLinks ?? []).filter((p) => p.training_id === t.id);
+    const company = links.filter((p) => p.payment_mode === 'invoice' || filled(p.financeur_name));
+    if (company.length === 0) return false;
+    const missing = company.filter((p) => !(
+      (!!p.crm_card_id && (cardsWithBrief.has(p.crm_card_id) || cardsWithEmails.has(p.crm_card_id) || quoteCards.has(p.crm_card_id)))
+      || (!!p.devis_signature_id && signedQuoteIds.has(p.devis_signature_id))
+    )).length;
+    if (missing > 0) { companyParticipantsMissing.set(t.id, missing); return false; }
+    return company.length === links.length || withSurvey.has(t.id) || withNeedsSend.has(t.id);
+  };
   for (const t of raw.sampleTrainings) {
     const viaCard = !!t.crm_card_id && (cardsWithBrief.has(t.crm_card_id) || cardsWithEmails.has(t.crm_card_id));
     const viaQuote = (!!t.devis_signature_id && signedQuoteIds.has(t.devis_signature_id)) || quoteTrainings.has(t.id) || (!!t.crm_card_id && quoteCards.has(t.crm_card_id));
     const isElearning = t.format_formation === 'e_learning' || t.session_format === 'distanciel_asynchrone';
     const viaSurvey = isElearning && !filled(t.sponsor_email) && (withSurvey.has(t.id) || withNeedsSend.has(t.id));
+    const viaParticipants = !viaCard && !viaQuote && participantEvidence(t);
     if (viaCard) sponsorEvidenceCounts.crm++;
     else if (viaQuote) sponsorEvidenceCounts.devis++;
+    else if (viaParticipants) sponsorEvidenceCounts.participants++;
     else if (viaSurvey) sponsorEvidenceCounts.particuliers++;
-    if (viaCard || viaQuote || viaSurvey) withSponsorNeedEvidence.add(t.id);
+    if (viaCard || viaQuote || viaParticipants || viaSurvey) withSponsorNeedEvidence.add(t.id);
   }
   const sponsorNeedEvidenceDetail = [
     sponsorEvidenceCounts.crm ? `${sponsorEvidenceCounts.crm} par carte CRM` : '',
     sponsorEvidenceCounts.devis ? `${sponsorEvidenceCounts.devis} par devis signé` : '',
+    sponsorEvidenceCounts.participants ? `${sponsorEvidenceCounts.participants} par rattachement de chaque participant d'entreprise` : '',
     sponsorEvidenceCounts.particuliers ? `${sponsorEvidenceCounts.particuliers} en ligne pour particuliers, questionnaire de besoins` : '',
   ].filter(Boolean).join(', ');
   const docOwners = new Set(raw.trainerDocumentOwners);
@@ -1166,7 +1187,9 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     const href = `/formations/${t.id}`;
     const checks: Array<[string, boolean, string]> = [
       ['4.recueil', withSurvey.has(t.id) || withNeedsSend.has(t.id), 'Aucun questionnaire complété ni envoi de recueil des besoins tracé.'],
-      ['4.commanditaire', raw.crmCards === undefined || withSponsorNeedEvidence.has(t.id), t.crm_card_id ? 'Carte CRM rattachée sans brief, mail archivé ni devis signé.' : 'Aucune carte CRM ni devis signé rattaché à la formation.'],
+      ['4.commanditaire', raw.crmCards === undefined || withSponsorNeedEvidence.has(t.id), t.crm_card_id ? 'Carte CRM rattachée sans brief, mail archivé ni devis signé.'
+        : companyParticipantsMissing.has(t.id) ? `${companyParticipantsMissing.get(t.id)} participant(s) d'entreprise sans carte CRM ni devis signé rattaché.`
+        : 'Aucune carte CRM ni devis signé rattaché à la formation.'],
       ['8.decision', !decisionsMissing.some((s) => s.training_id === t.id), `${decisionsMissing.filter((s) => s.training_id === t.id).length} participant(s) aux prérequis non validés sans décision tracée.`],
       ['5.objectifs', (t.objectives ?? []).length > 0, 'Objectifs de formation manquants.'],
       ['5.evaluables', withObjectiveRatings.has(t.id) || withEvaluationSend.has(t.id), 'Aucune notation des objectifs ni évaluation envoyée tracée.'],

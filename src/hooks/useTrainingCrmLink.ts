@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchCrmLinkCandidates,
+  fetchParticipantCrmLinks,
+  saveParticipantCrmLink,
   fetchTrainingCrmLink,
   fetchTrainingLinkProposals,
   saveTrainingCrmLink,
@@ -33,5 +35,18 @@ export function useSaveTrainingCrmLink() {
       queryClient.invalidateQueries({ queryKey: ["training-crm-link", input.trainingId] });
       queryClient.invalidateQueries({ queryKey: ["training-crm-link-proposals"] });
     },
+  });
+}
+
+export function useParticipantCrmLinks(trainingId: string, enabled: boolean) {
+  return useQuery({ queryKey: ["participant-crm-links", trainingId], queryFn: () => fetchParticipantCrmLinks(trainingId), enabled });
+}
+
+export function useSaveParticipantCrmLink(trainingId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { participantId: string; cardId: string | null; quoteId: string | null; source: "manual" | "suggestion" }) =>
+      saveParticipantCrmLink(input.participantId, trainingId, input.cardId, input.quoteId, input.source),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["participant-crm-links", trainingId] }),
   });
 }
