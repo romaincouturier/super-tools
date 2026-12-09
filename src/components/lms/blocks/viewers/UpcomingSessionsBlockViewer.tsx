@@ -1,8 +1,8 @@
 import DOMPurify from "dompurify";
-import { ArrowRight } from "lucide-react";
 import { useLmsUpcomingSessions } from "@/hooks/useLmsUpcomingSessions";
 import type { UpcomingSessionsBlockContent } from "@/types/lms-blocks";
 import { extractCity, formatSessionDays } from "@/lib/lmsUpcomingSessions";
+import { academyCharte } from "@/lib/academyCharte";
 
 interface Props {
   content: UpcomingSessionsBlockContent;
@@ -70,7 +70,7 @@ export default function UpcomingSessionsBlockViewer({ content }: Props) {
 
   return (
     <div data-academy-session-theme={dark ? "dark" : "light"} className="rounded-[2rem] p-6 sm:p-10" style={{ background: bg, color: fg }}>
-      <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,22rem)] md:items-center">
+      <div className="grid gap-6">
         <div className="space-y-4">
           {content.cta_label && <p className="text-xs font-bold uppercase tracking-wider opacity-80">{content.cta_label}</p>}
           {content.cta_title && <h3 className="text-2xl sm:text-3xl font-extrabold leading-tight">{content.cta_title}</h3>}
@@ -92,7 +92,14 @@ export default function UpcomingSessionsBlockViewer({ content }: Props) {
                   style={{ background: btnBg, color: btnFg }}
                 >
                   {content.button_label}
-                  <ArrowRight className="h-4 w-4" />
+                  <img
+                    src={academyCharte.fleche}
+                    alt=""
+                    width={26}
+                    height={18}
+                    className="shrink-0"
+                    style={dark ? undefined : { filter: "brightness(0) invert(1)" }}
+                  />
                 </a>
               )}
               {content.secondary_label && content.secondary_url && (
