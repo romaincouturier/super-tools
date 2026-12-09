@@ -173,6 +173,7 @@ const DuplicateTrainingDialog = ({
           session_type: original.session_type,
           session_format: original.session_format,
           prerequisites: original.prerequisites || [],
+          no_prerequisites: !!(original as { no_prerequisites?: boolean }).no_prerequisites,
           objectives: original.objectives || [],
           program_file_url: original.program_file_url,
           supertilt_link: original.supertilt_link,

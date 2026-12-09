@@ -26,6 +26,7 @@ export interface FormationConfig {
   programme_url: string | null;
   objectives: string[] | null;
   prerequisites: string[] | null;
+  no_prerequisites?: boolean | null;
   supports_url: string | null;
   elearning_access_email_content: string | null;
   supertilt_link: string | null;
@@ -63,7 +64,7 @@ const TrainingNameCombobox = ({ value, onChange, onFormationSelect }: TrainingNa
   const fetchFormations = async () => {
     const { data, error } = await supabase
       .from("formation_configs")
-      .select("id, formation_name, duree_heures, prix, programme_url, objectives, prerequisites, supports_url, elearning_access_email_content, supertilt_link, woocommerce_product_id, description, is_active, format_formation")
+      .select("id, formation_name, duree_heures, prix, programme_url, objectives, prerequisites, no_prerequisites, supports_url, elearning_access_email_content, supertilt_link, woocommerce_product_id, description, is_active, format_formation")
       .eq("is_active", true)
       .order("display_order", { ascending: true });
 

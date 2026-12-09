@@ -12,6 +12,7 @@ import EmailTimelineComputed from "@/components/formations/EmailTimelineComputed
 import ScheduledActionsEditor, { ScheduledAction } from "@/components/formations/ScheduledActionsEditor";
 import AttendanceSignatureBlock from "@/components/formations/AttendanceSignatureBlock";
 import TrainerAdequacy from "@/components/formations/TrainerAdequacy";
+import TrainingCrmLinkCard from "@/components/formations/TrainingCrmLinkCard";
 import PedagogicalReferent from "@/components/formations/PedagogicalReferent";
 import TrainerEvaluationBlock from "@/components/formations/TrainerEvaluationBlock";
 import ParticipantEvaluationsBlock from "@/components/formations/ParticipantEvaluationsBlock";
@@ -181,6 +182,11 @@ const FormationDetailSections = ({
         endDate={training.end_date}
         onUpdate={fetchTrainingData}
       />
+    </div>
+
+    {/* Origine commerciale (indicateur 4) */}
+    <div className="mb-6">
+      <TrainingCrmLinkCard trainingId={training.id} />
     </div>
 
     {/* Trainer Adequacy + Evaluation */}

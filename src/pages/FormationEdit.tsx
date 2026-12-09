@@ -25,7 +25,7 @@ import ScheduleEditor from "@/components/formations/ScheduleEditor";
 import TrainingNameCombobox, { FormationConfig } from "@/components/formations/TrainingNameCombobox";
 import TrainerSelector from "@/components/formations/TrainerSelector";
 import AssignedUserSelector from "@/components/formations/AssignedUserSelector";
-import {
+import { NoPrerequisitesToggle,
   SessionTypeFormatSelector,
   ElearningDatesFields,
   TrainingDaysCalendar,
@@ -57,6 +57,7 @@ interface TrainingExtended {
   session_format?: string | null;
   format_formation?: string | null;
   prerequisites?: string[] | null;
+  no_prerequisites?: boolean | null;
   objectives?: string[] | null;
   program_file_url?: string | null;
   supertilt_link?: string | null;
@@ -180,6 +181,7 @@ N'hésitez pas à me contacter en amont pour toute question.
       }
 
       form.setPrerequisites(t.prerequisites || []);
+      form.setNoPrerequisites(!!t.no_prerequisites);
       form.setObjectives(t.objectives || []);
       form.setProgramFileUrl(t.program_file_url || "");
       form.setSupertiltLink(t.supertilt_link || "");
@@ -756,6 +758,7 @@ N'hésitez pas à me contacter en amont pour toute question.
                       )}
                       {form.objectives.length > 0 && <p className="text-xs">{form.objectives.length} objectif(s)</p>}
                       {form.prerequisites.length > 0 && <p className="text-xs">{form.prerequisites.length} prérequis</p>}
+                      <NoPrerequisitesToggle form={form} />
                     </div>
                   </CardContent>
                 </Card>

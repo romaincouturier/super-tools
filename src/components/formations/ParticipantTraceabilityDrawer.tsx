@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Mail, FileText, ClipboardCheck, ExternalLink, ChevronDown, ChevronUp, UserCheck, Send, MessageSquareQuote } from "lucide-react";
 import TrainingFeedbacksPanel from "./TrainingFeedbacksPanel";
+import ParticipantPositioningBlock from "./ParticipantPositioningBlock";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
@@ -219,8 +220,12 @@ const ParticipantTraceabilityDrawer = ({
             <Spinner size="md" className="text-muted-foreground" />
           </div>
         ) : (
-          <Tabs defaultValue="emails" className="flex-1 overflow-hidden flex flex-col">
-            <TabsList className="w-full grid grid-cols-4">
+          <Tabs defaultValue="positionnement" className="flex-1 overflow-hidden flex flex-col">
+            <TabsList className="w-full grid grid-cols-5">
+              <TabsTrigger value="positionnement" className="gap-1.5">
+                <UserCheck className="h-3.5 w-3.5" />
+                Prérequis
+              </TabsTrigger>
               <TabsTrigger value="emails" className="gap-1.5">
                 <Mail className="h-3.5 w-3.5" />
                 Emails ({emails.length})
@@ -238,6 +243,14 @@ const ParticipantTraceabilityDrawer = ({
                 Retours
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="positionnement" className="flex-1 overflow-hidden mt-4">
+              <ScrollArea className="h-full">
+                <div className="pr-4 pb-4">
+                  <ParticipantPositioningBlock participantId={participantId} participantEmail={participantEmail} trainingId={trainingId} />
+                </div>
+              </ScrollArea>
+            </TabsContent>
 
             {/* EMAILS TAB */}
             <TabsContent value="emails" className="flex-1 overflow-hidden mt-4">

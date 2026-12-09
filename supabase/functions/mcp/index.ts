@@ -1283,6 +1283,16 @@ var PLANS = {
         label: "Recueil des besoins rempli ou envoy\xE9 sans r\xE9ponse sur les sessions \xE9chantillonn\xE9es",
         run: (f) => ratioWithSendEvidence(f.sampleWithNeedsSurvey, f.sampleSize, "sessions", f.sendEvidence?.["4.recueil"]?.length ?? 0),
         onEmpty: "cannot_conclude"
+      },
+      {
+        id: "4.commanditaire",
+        label: "Besoin analys\xE9 avec l'entreprise ou le financeur : carte CRM, mails archiv\xE9s ou devis sign\xE9",
+        run: (f) => {
+          if (f.sampleWithSponsorNeedEvidence === void 0) return { status: "unknown", detail: "Relev\xE9 ant\xE9rieur \xE0 ce contr\xF4le : relancer l'audit" };
+          const outcome = ratio(f.sampleWithSponsorNeedEvidence, f.sampleSize, "sessions");
+          if (f.sponsorNeedEvidenceDetail) outcome.detail += ` (${f.sponsorNeedEvidenceDetail})`;
+          return outcome;
+        }
       }
     ],
     questions: [
@@ -1332,8 +1342,21 @@ var PLANS = {
       {
         id: "8.prerequis",
         label: "Positionnement recueilli ou demande envoy\xE9e sans r\xE9ponse",
-        run: (f) => ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionn\xE9es", f.sendEvidence?.["8.prerequis"]?.length ?? 0),
+        run: (f) => {
+          const outcome = ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionn\xE9es", f.sendEvidence?.["8.prerequis"]?.length ?? 0);
+          if ((f.sampleWithoutPrerequisites ?? 0) > 0) outcome.detail += `, dont ${f.sampleWithoutPrerequisites} sans pr\xE9requis (non applicable)`;
+          return outcome;
+        },
         onEmpty: "cannot_conclude"
+      },
+      {
+        id: "8.decision",
+        label: "D\xE9cision trac\xE9e quand les pr\xE9requis ne sont pas tous valid\xE9s",
+        run: (f) => {
+          if (f.prerequisiteDecisionsNeeded === void 0) return { status: "unknown", detail: "Relev\xE9 ant\xE9rieur \xE0 ce contr\xF4le : relancer l'audit" };
+          if (f.prerequisiteDecisionsNeeded === 0) return ok("Aucun participant concern\xE9 sur l'\xE9chantillon");
+          return ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "d\xE9cisions trac\xE9es");
+        }
       }
     ],
     questions: [

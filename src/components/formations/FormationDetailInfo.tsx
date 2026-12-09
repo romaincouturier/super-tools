@@ -328,7 +328,9 @@ const FormationDetailInfo = ({
         <>
           <Separator />
           <div>
-            <p className="text-sm font-medium mb-2">Prérequis</p>
+            <p className="text-sm font-medium mb-2">
+              {(training as unknown as { no_prerequisites?: boolean }).no_prerequisites ? "Sans prérequis (information au public)" : "Prérequis"}
+            </p>
             <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
               {training.prerequisites.map((prereq, index) => <li key={index}>{prereq}</li>)}
             </ul>

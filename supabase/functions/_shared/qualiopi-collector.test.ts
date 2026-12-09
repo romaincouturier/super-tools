@@ -6,7 +6,7 @@ function database() {
   return { calls, from(table: string) {
     const rows = table === 'trainings' ? [{ id: 't', training_name: 'Session terminée', end_date: '2026-10-13', objectives: ['Objectif'], trainer_id: 'r' }] : [];
     const q: any = {};
-    for (const method of ['select', 'eq', 'lt', 'gte', 'not', 'neq', 'in', 'order', 'limit', 'range']) {
+    for (const method of ['select', 'eq', 'lt', 'gte', 'not', 'neq', 'in', 'or', 'order', 'limit', 'range']) {
       q[method] = (...args: unknown[]) => { calls.push([table, method, ...args]); return q; };
     }
     q.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, count: 0, error: null });

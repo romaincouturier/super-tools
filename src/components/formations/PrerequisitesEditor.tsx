@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -12,9 +14,11 @@ interface PrerequisitesEditorProps {
   prerequisites: string[];
   onPrerequisitesChange: (prerequisites: string[]) => void;
   programFileUrl?: string;
+  noPrerequisites?: boolean;
+  onNoPrerequisitesChange?: (value: boolean) => void;
 }
 
-const PrerequisitesEditor = ({ prerequisites, onPrerequisitesChange, programFileUrl }: PrerequisitesEditorProps) => {
+const PrerequisitesEditor = ({ prerequisites, onPrerequisitesChange, programFileUrl, noPrerequisites, onNoPrerequisitesChange }: PrerequisitesEditorProps) => {
   const [newPrerequisite, setNewPrerequisite] = useState("");
   const [extracting, setExtracting] = useState(false);
   const { toast } = useToast();
@@ -112,6 +116,17 @@ const PrerequisitesEditor = ({ prerequisites, onPrerequisitesChange, programFile
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
+          {onNoPrerequisitesChange && (
+            <div className="flex items-start gap-3 rounded-md border p-3">
+              <Checkbox id="no-prerequisites" checked={!!noPrerequisites} onCheckedChange={(v) => onNoPrerequisitesChange(v === true)} className="mt-0.5" />
+              <div className="space-y-1">
+                <Label htmlFor="no-prerequisites" className="cursor-pointer">Sans prérequis</Label>
+                <p className="text-xs text-muted-foreground">
+                  La phrase saisie ci-dessous est affichée comme information au public, sans validation demandée aux participants. L'audit considère alors l'indicateur 8 comme non applicable.
+                </p>
+              </div>
+            </div>
+          )}
           {/* Input for new prerequisite */}
           <div className="flex gap-2">
             <Input

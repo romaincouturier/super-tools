@@ -38,6 +38,7 @@ export interface FormationFormState {
 
   // Program / catalog
   prerequisites: string[];
+  noPrerequisites: boolean;
   objectives: string[];
   programFileUrl: string;
   supertiltLink: string;
@@ -128,6 +129,7 @@ export function useFormationForm() {
 
   // Program / catalog
   const [prerequisites, setPrerequisites] = useState<string[]>([]);
+  const [noPrerequisites, setNoPrerequisites] = useState(false);
   const [objectives, setObjectives] = useState<string[]>([]);
   const [programFileUrl, setProgramFileUrl] = useState("");
   const [supertiltLink, setSupertiltLink] = useState("");
@@ -237,6 +239,7 @@ export function useFormationForm() {
       if (formation.programme_url) setProgramFileUrl(formation.programme_url);
       if (formation.objectives?.length) setObjectives(formation.objectives);
       if (formation.prerequisites?.length) setPrerequisites(formation.prerequisites);
+      setNoPrerequisites(!!formation.no_prerequisites);
       if (formation.supertilt_link) setSupertiltLink(formation.supertilt_link);
       if (formation.elearning_access_email_content) setElearningAccessEmailContent(formation.elearning_access_email_content);
     } else {
@@ -297,6 +300,7 @@ export function useFormationForm() {
         session_type: isPermanent ? "inter" : (sessionType || null),
         session_format: isPermanent ? "distanciel_asynchrone" : (sessionFormat || null),
         prerequisites,
+        no_prerequisites: noPrerequisites,
         objectives,
         program_file_url: programFileUrl || null,
         supertilt_link: supertiltLink || null,
@@ -367,7 +371,7 @@ export function useFormationForm() {
     },
     [
       trainingName, isPermanent, isElearning, isInter,
-      sessionType, sessionFormat, prerequisites, objectives,
+      sessionType, sessionFormat, prerequisites, noPrerequisites, objectives,
       programFileUrl, supertiltLink, privateGroupUrl, communityCourseId,
       sponsorFormalAddress, financeurSameAsSponsor,
       catalogId, lmsCourseId, selectedFormulaId,
@@ -402,6 +406,7 @@ export function useFormationForm() {
     sessionType, setSessionType,
     sessionFormat, setSessionFormat,
     prerequisites, setPrerequisites,
+    noPrerequisites, setNoPrerequisites,
     objectives, setObjectives,
     programFileUrl, setProgramFileUrl,
     supertiltLink, setSupertiltLink,

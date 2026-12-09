@@ -22,7 +22,7 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     if (result.error || result.count === null) throw new Error(`Comptage ${label} impossible : ${result.error?.message ?? 'total absent'}`);
     return result.count;
   };
-  const sample = await read(db.from('trainings').select('id, training_name, start_date, end_date, objectives, prerequisites, program_file_url, supports_lms_course_id, trainer_id, pedagogical_referent_name, pedagogical_referent_designated_at')
+  const sample = await read(db.from('trainings').select('id, training_name, start_date, end_date, objectives, prerequisites, no_prerequisites, crm_card_id, devis_signature_id, format_formation, session_format, sponsor_email, program_file_url, supports_lms_course_id, trainer_id, pedagogical_referent_name, pedagogical_referent_designated_at')
     .eq('is_cancelled', false).eq('excluded_from_bpf_and_audit', false).lt('end_date', today).order('end_date', { ascending: false }).order('id').limit(5), 'sessions terminées');
   const ids = sample.map((t: any) => t.id);
   const scoped = (table: string, columns: string, filter?: (q: any) => any) => ids.length
@@ -33,7 +33,7 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     lmsEnrollments, lmsProgress, lmsQuizzes, lmsQuizAttempts, lmsWorkDeposits, lmsAssignmentSubmissions, trainingTrainerLinks] = await Promise.all([
     all(() => db.from('formation_configs').select('id, formation_name, recognition_type, funding_terms, access_delay, accessibility_terms').eq('is_active', true), 'catalogue'),
     scoped('training_evaluations', 'id, training_id, objectifs_evaluation', q => q.eq('etat', 'soumis')),
-    scoped('questionnaire_besoins', 'id, training_id, prerequis_validation, niveau_actuel, competences_actuelles', q => q.in('etat', ['complete', 'valide_formateur'])),
+    scoped('questionnaire_besoins', 'id, training_id, participant_id, prerequis_validation, niveau_actuel, competences_actuelles', q => q.in('etat', ['complete', 'valide_formateur'])),
     scoped('sent_emails_log', 'id, training_id', q => q.in('email_type', ['welcome', 'scheduled_welcome', 'needs_survey', 'scheduled_needs_survey'])),
     scoped('sent_emails_log', 'id, training_id, participant_id, email_type, sent_at', q => q.in('email_type', [...new Set([...NEEDS_SOLICITATION_EMAIL_TYPES, ...EVALUATION_SOLICITATION_EMAIL_TYPES])])),
     scoped('trainer_training_adequacy', 'id, training_id', q => q.not('validated_at', 'is', null).not('validated_by', 'is', null)),
@@ -64,10 +64,25 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     all(() => db.from('lms_assignment_submissions').select('id, lesson_id, learner_email'), 'devoirs rendus'),
     scoped('trainer_training_adequacy', 'id, training_id, trainer_id'),
   ]);
+  // Indicateurs 4 et 8 : preuves commerciales rattachées et décisions de positionnement.
+  const cardIds = [...new Set(sample.map((t: any) => t.crm_card_id).filter(Boolean))];
+  const quoteIds = [...new Set(sample.map((t: any) => t.devis_signature_id).filter(Boolean))];
+  const quoteFilters = [
+    ids.length ? `training_id.in.(${ids.join(',')})` : '',
+    cardIds.length ? `crm_card_id.in.(${cardIds.join(',')})` : '',
+    quoteIds.length ? `id.in.(${quoteIds.join(',')})` : '',
+  ].filter(Boolean).join(',');
+  const [positioningDecisions, crmCards, crmCardEmails, signedQuotes] = await Promise.all([
+    scoped('training_participants', 'id, training_id, prerequisite_decision, prerequisite_decision_date, prerequisite_decision_by', q => q.not('prerequisite_decision', 'is', null)),
+    cardIds.length ? all(() => db.from('crm_cards').select('id, brief_questions, description_html, raw_input').in('id', cardIds), 'cartes CRM rattachées') : Promise.resolve([]),
+    cardIds.length ? all(() => db.from('crm_card_emails').select('id, card_id').in('card_id', cardIds), 'mails archivés') : Promise.resolve([]),
+    quoteFilters ? all(() => db.from('devis_signatures').select('id, training_id, crm_card_id').eq('status', 'signed').or(quoteFilters), 'devis signés') : Promise.resolve([]),
+  ]);
   const setting = (key: string) => settings.find((s: any) => s.setting_key === key)?.setting_value ?? null;
   const activeVhd = vhd[0];
   const raw: RawAuditData = {
     sampleIds: ids, sampleTrainings: sample, activeFormations: formations, submittedEvaluations: evaluations, submittedSurveys: surveys,
+    positioningDecisions, crmCards, crmCardEmails, signedQuotes,
     participants: [], invitationTrainingIds: invitations.map((e: any) => e.training_id), solicitations: solicitationEmails, adequacy,
     reglementUrl: setting('reglement_interieur_url'), activeVhdProcedures: vhd.length,
     vhdReferentName: activeVhd?.contact_name ?? null, vhdReferentEmail: activeVhd?.contact_email ?? null,

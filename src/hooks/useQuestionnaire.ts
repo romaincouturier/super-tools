@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { formatDateWithDayOfWeek } from "@/lib/dateFormatters";
 import { assertTransition, questionnaireMachine, type QuestionnaireStatus } from "@/lib/stateMachine";
+import { computePrerequisiteStatus, needsTrainerValidation } from "../../supabase/functions/_shared/prerequisite-status";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -47,6 +48,7 @@ export type TrainingRecord = {
   start_date: string;
   end_date: string | null;
   prerequisites: string[] | null;
+  no_prerequisites?: boolean | null;
   program_file_url: string | null;
   format_formation: string | null;
   location: string | null;
@@ -58,7 +60,7 @@ type ScheduleRecord = {
   end_time: string;
 };
 
-function buildDraftPayload(q: QuestionnaireRecord, pv: Record<string, string>) {
+function buildDraftPayload(q: QuestionnaireRecord, pv: Record<string, string>, t?: TrainingRecord | null) {
   return {
     prenom: q.prenom,
     nom: q.nom,
@@ -67,7 +69,7 @@ function buildDraftPayload(q: QuestionnaireRecord, pv: Record<string, string>) {
     experience_sujet: q.experience_sujet,
     experience_details: q.experience_details,
     lecture_programme: q.lecture_programme,
-    prerequis_validation: q.prerequis_validation,
+    prerequis_validation: t ? computePrerequisiteStatus({ prerequisites: t.prerequisites, noPrerequisites: t.no_prerequisites, answers: pv }) : q.prerequis_validation,
     prerequis_details: q.prerequis_details,
     competences_actuelles: q.competences_actuelles,
     competences_visees: q.competences_visees,
@@ -109,6 +111,7 @@ export function useQuestionnaire() {
   const localStorageRestoredRef = useRef(false);
   const questionnaireRef = useRef<QuestionnaireRecord | null>(null);
   const prerequisValidationsRef = useRef<Record<string, string>>({});
+  const trainingRef = useRef<TrainingRecord | null>(null);
   const saveStatusTimerRef = useRef<number | null>(null);
 
   const displayName = useMemo(() => {
@@ -190,6 +193,7 @@ export function useQuestionnaire() {
           const { data: t, error: tErr } = await rpc.getTrainingPublicInfo(qTyped.training_id);
           if (!tErr && t) {
             setTraining(t as unknown as TrainingRecord);
+            trainingRef.current = t as unknown as TrainingRecord;
             if (t.prerequisites && Array.isArray(t.prerequisites)) {
               const existing = qTyped.modalites_preferences as Record<string, string> || {};
               const nv: Record<string, string> = {};
@@ -243,7 +247,7 @@ export function useQuestionnaire() {
     setSaving(true); setSaveStatus("saving");
     try {
       const payload = {
-        ...buildDraftPayload(cq, cpv),
+        ...buildDraftPayload(cq, cpv, trainingRef.current),
         date_consentement_rgpd: cq.consentement_rgpd ? cq.date_consentement_rgpd || nowIso : null,
         date_derniere_sauvegarde: nowIso,
       };
@@ -258,15 +262,15 @@ export function useQuestionnaire() {
     } catch (e: unknown) {
       console.error("Autosave failed", e);
       setSaveStatus("error");
-      try { localStorage.setItem(`questionnaire_draft_${cq.id}`, JSON.stringify({ ...buildDraftPayload(cq, cpv), _savedAt: nowIso })); }
+      try { localStorage.setItem(`questionnaire_draft_${cq.id}`, JSON.stringify({ ...buildDraftPayload(cq, cpv, trainingRef.current), _savedAt: nowIso })); }
       catch (lsErr) { console.warn("Failed to save emergency backup to localStorage", lsErr); }
       if (!opts?.silent) toastError(toast, "Vos réponses sont conservées localement. Elles seront synchronisées dès que possible.", { title: "Erreur de sauvegarde" });
     } finally { setSaving(false); }
   };
 
   const hasUnvalidatedPrerequisites = () => {
-    if (!training?.prerequisites || training.prerequisites.length === 0) return false;
-    return training.prerequisites.some(prereq => { const v = prerequisValidations[prereq]; return v === "non" || v === "partiellement"; });
+    if (!training) return false;
+    return needsTrainerValidation(computePrerequisiteStatus({ prerequisites: training.prerequisites, noPrerequisites: training.no_prerequisites, answers: prerequisValidations }));
   };
 
   const submit = async () => {
@@ -337,7 +341,7 @@ export function useQuestionnaire() {
       const cq = questionnaireRef.current;
       const cpv = prerequisValidationsRef.current;
       if (dirtyRef.current && cq) {
-        try { localStorage.setItem(`questionnaire_draft_${cq.id}`, JSON.stringify({ ...buildDraftPayload(cq, cpv), date_consentement_rgpd: cq.consentement_rgpd ? cq.date_consentement_rgpd || new Date().toISOString() : null, _savedAt: new Date().toISOString() })); }
+        try { localStorage.setItem(`questionnaire_draft_${cq.id}`, JSON.stringify({ ...buildDraftPayload(cq, cpv, trainingRef.current), date_consentement_rgpd: cq.consentement_rgpd ? cq.date_consentement_rgpd || new Date().toISOString() : null, _savedAt: new Date().toISOString() })); }
         catch (e) { console.warn("Failed to save to localStorage", e); }
       }
     };

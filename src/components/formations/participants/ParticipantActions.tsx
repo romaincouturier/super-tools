@@ -334,7 +334,7 @@ const ParticipantActions = ({
       {/* 6. Traceability Qualiopi */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" onClick={() => onOpenTraceability(participant)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" aria-label="Traçabilité participant" onClick={() => onOpenTraceability(participant)}>
             <History className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>

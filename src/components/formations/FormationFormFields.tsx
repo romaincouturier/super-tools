@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import { FormationFormHook, PREDEFINED_LOCATIONS } from "@/hooks/useFormationForm";
@@ -624,6 +625,7 @@ export function CatalogSummaryCard({
             </ul>
           </div>
         )}
+        <NoPrerequisitesToggle form={form} />
         {form.supertiltLink && (
           <div>
             <Label className="text-xs text-muted-foreground">Lien SuperTilt</Label>
@@ -643,5 +645,24 @@ export function CatalogSummaryCard({
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+export function NoPrerequisitesToggle({ form }: { form: FormationFormHook }) {
+  return (
+    <div className="flex items-start gap-3 rounded-md border p-3 text-left">
+      <Checkbox
+        id="session-no-prerequisites"
+        checked={form.noPrerequisites}
+        onCheckedChange={(v) => form.setNoPrerequisites(v === true)}
+        className="mt-0.5"
+      />
+      <div className="space-y-1">
+        <Label htmlFor="session-no-prerequisites" className="cursor-pointer text-sm">Sans prérequis</Label>
+        <p className="text-xs text-muted-foreground">
+          La phrase de prérequis est affichée comme information au public. L'indicateur 8 est non applicable pour cette session.
+        </p>
+      </div>
+    </div>
   );
 }

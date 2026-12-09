@@ -4265,6 +4265,7 @@ export type Database = {
           is_permanent: boolean
           label_specialite_nsf: string | null
           learndash_course_id: number | null
+          no_prerequisites: boolean
           objectives: string[] | null
           org_id: string | null
           prerequisites: string[] | null
@@ -4299,6 +4300,7 @@ export type Database = {
           is_permanent?: boolean
           label_specialite_nsf?: string | null
           learndash_course_id?: number | null
+          no_prerequisites?: boolean
           objectives?: string[] | null
           org_id?: string | null
           prerequisites?: string[] | null
@@ -4332,6 +4334,7 @@ export type Database = {
           is_permanent?: boolean
           label_specialite_nsf?: string | null
           learndash_course_id?: number | null
+          no_prerequisites?: boolean
           objectives?: string[] | null
           org_id?: string | null
           prerequisites?: string[] | null
@@ -13468,6 +13471,10 @@ export type Database = {
           needs_survey_token: string | null
           notes: string | null
           payment_mode: string
+          prerequisite_decision: string | null
+          prerequisite_decision_by: string | null
+          prerequisite_decision_date: string | null
+          prerequisite_decision_reason: string | null
           repositioned_at: string | null
           repositioned_to_training_id: string | null
           signed_convention_url: string | null
@@ -13507,6 +13514,10 @@ export type Database = {
           needs_survey_token?: string | null
           notes?: string | null
           payment_mode?: string
+          prerequisite_decision?: string | null
+          prerequisite_decision_by?: string | null
+          prerequisite_decision_date?: string | null
+          prerequisite_decision_reason?: string | null
           repositioned_at?: string | null
           repositioned_to_training_id?: string | null
           signed_convention_url?: string | null
@@ -13545,6 +13556,10 @@ export type Database = {
           needs_survey_token?: string | null
           notes?: string | null
           payment_mode?: string
+          prerequisite_decision?: string | null
+          prerequisite_decision_by?: string | null
+          prerequisite_decision_date?: string | null
+          prerequisite_decision_reason?: string | null
           repositioned_at?: string | null
           repositioned_to_training_id?: string | null
           signed_convention_url?: string | null
@@ -14235,6 +14250,8 @@ export type Database = {
           convention_file_url: string | null
           created_at: string
           created_by: string
+          crm_card_id: string | null
+          devis_signature_id: string | null
           elearning_access_email_content: string | null
           end_date: string | null
           equipment_ready: boolean
@@ -14256,6 +14273,7 @@ export type Database = {
           logistics_email_sent_to: string | null
           max_participants: number | null
           no_invoice_required: boolean
+          no_prerequisites: boolean
           notes: string | null
           objectives: string[] | null
           org_id: string | null
@@ -14315,6 +14333,8 @@ export type Database = {
           convention_file_url?: string | null
           created_at?: string
           created_by: string
+          crm_card_id?: string | null
+          devis_signature_id?: string | null
           elearning_access_email_content?: string | null
           end_date?: string | null
           equipment_ready?: boolean
@@ -14336,6 +14356,7 @@ export type Database = {
           logistics_email_sent_to?: string | null
           max_participants?: number | null
           no_invoice_required?: boolean
+          no_prerequisites?: boolean
           notes?: string | null
           objectives?: string[] | null
           org_id?: string | null
@@ -14394,6 +14415,8 @@ export type Database = {
           convention_file_url?: string | null
           created_at?: string
           created_by?: string
+          crm_card_id?: string | null
+          devis_signature_id?: string | null
           elearning_access_email_content?: string | null
           end_date?: string | null
           equipment_ready?: boolean
@@ -14415,6 +14438,7 @@ export type Database = {
           logistics_email_sent_to?: string | null
           max_participants?: number | null
           no_invoice_required?: boolean
+          no_prerequisites?: boolean
           notes?: string | null
           objectives?: string[] | null
           org_id?: string | null
@@ -14466,6 +14490,20 @@ export type Database = {
             columns: ["community_lms_course_id"]
             isOneToOne: false
             referencedRelation: "lms_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainings_crm_card_id_fkey"
+            columns: ["crm_card_id"]
+            isOneToOne: false
+            referencedRelation: "crm_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trainings_devis_signature_id_fkey"
+            columns: ["devis_signature_id"]
+            isOneToOne: false
+            referencedRelation: "devis_signatures"
             referencedColumns: ["id"]
           },
           {

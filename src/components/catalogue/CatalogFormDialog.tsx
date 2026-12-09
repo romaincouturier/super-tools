@@ -57,6 +57,7 @@ interface CatalogEntry {
   programme_url: string | null;
   objectives: string[] | null;
   prerequisites: string[] | null;
+  no_prerequisites?: boolean | null;
   supports_url: string | null;
   elearning_access_email_content: string | null;
   supertilt_link: string | null;
@@ -108,6 +109,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
   const [requiredEquipment, setRequiredEquipment] = useState("");
   const [objectives, setObjectives] = useState<string[]>([]);
   const [prerequisites, setPrerequisites] = useState<string[]>([]);
+  const [noPrerequisites, setNoPrerequisites] = useState(false);
   const [elearningAccessEmailContent, setElearningAccessEmailContent] = useState("");
   const [woocommerceProductId, setWoocommerceProductId] = useState("");
   const [codeSpecialiteNsf, setCodeSpecialiteNsf] = useState("");
@@ -145,7 +147,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
   // Always keep latest values in ref
   formValuesRef.current = {
     formationName, description, prix, dureeHeures, programmeUrl, supportsUrl,
-    supertiltLink, requiredEquipment, objectives, prerequisites,
+    supertiltLink, requiredEquipment, objectives, prerequisites, noPrerequisites,
     elearningAccessEmailContent, woocommerceProductId, codeSpecialiteNsf, labelSpecialiteNsf,
     recognitionType, fundingTerms, accessDelay, accessibilityTerms, formatFormation, isActive,
     expertise, isFeatured,
@@ -156,7 +158,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
   const activeFormulas = formulas.filter((f) => !f._deleted);
   const formHash = JSON.stringify({
     formationName, description, prix, dureeHeures, programmeUrl, supportsUrl,
-    supertiltLink, requiredEquipment, objectives, prerequisites,
+    supertiltLink, requiredEquipment, objectives, prerequisites, noPrerequisites,
     elearningAccessEmailContent, woocommerceProductId, codeSpecialiteNsf, labelSpecialiteNsf,
     recognitionType, fundingTerms, accessDelay, accessibilityTerms, formatFormation, isActive,
     expertise, isFeatured,
@@ -169,7 +171,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
       formationName: string; description: string; prix: string; dureeHeures: string;
       programmeUrl: string; supportsUrl: string; supertiltLink: string;
       requiredEquipment: string;
-      objectives: string[]; prerequisites: string[];
+      objectives: string[]; prerequisites: string[]; noPrerequisites: boolean;
       elearningAccessEmailContent: string; woocommerceProductId: string;
       codeSpecialiteNsf: string; labelSpecialiteNsf: string;
       recognitionType: string; fundingTerms: string;
@@ -190,6 +192,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
       required_equipment: v.requiredEquipment.trim() || null,
       objectives: v.objectives,
       prerequisites: v.prerequisites,
+      no_prerequisites: v.noPrerequisites,
       elearning_access_email_content: v.elearningAccessEmailContent.trim() || null,
       woocommerce_product_id: v.woocommerceProductId ? parseInt(v.woocommerceProductId, 10) : null,
       code_specialite_nsf: v.codeSpecialiteNsf.trim() || null,
@@ -316,6 +319,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
         setRequiredEquipment((entry as unknown as { required_equipment?: string | null }).required_equipment || "");
         setObjectives(entry.objectives || []);
         setPrerequisites(entry.prerequisites || []);
+        setNoPrerequisites(!!entry.no_prerequisites);
         setElearningAccessEmailContent(entry.elearning_access_email_content || "");
         setWoocommerceProductId(entry.woocommerce_product_id ? String(entry.woocommerce_product_id) : "");
         setCodeSpecialiteNsf((entry as unknown as { code_specialite_nsf?: string | null }).code_specialite_nsf || "");
@@ -355,6 +359,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
         setRequiredEquipment("");
         setObjectives([]);
         setPrerequisites([]);
+        setNoPrerequisites(false);
         setElearningAccessEmailContent("");
         setWoocommerceProductId("");
         setCodeSpecialiteNsf("");
@@ -411,6 +416,7 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
         required_equipment: requiredEquipment.trim() || null,
         objectives,
         prerequisites,
+        no_prerequisites: noPrerequisites,
         elearning_access_email_content: elearningAccessEmailContent.trim() || null,
         woocommerce_product_id: woocommerceProductId ? parseInt(woocommerceProductId, 10) : null,
         code_specialite_nsf: codeSpecialiteNsf.trim() || null,
@@ -902,6 +908,8 @@ const CatalogFormDialog = ({ open, onClose, entry, onDelete, trainingCount = 0 }
                   <PrerequisitesEditor
                     prerequisites={prerequisites}
                     onPrerequisitesChange={setPrerequisites}
+                    noPrerequisites={noPrerequisites}
+                    onNoPrerequisitesChange={setNoPrerequisites}
                     programFileUrl={programmeUrl}
                   />
                 </div>

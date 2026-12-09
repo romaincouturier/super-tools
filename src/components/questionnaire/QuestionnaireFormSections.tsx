@@ -126,7 +126,16 @@ const QuestionnaireFormSections = ({
               )}
             </div>
           </div>
-          {training?.prerequisites && training.prerequisites.length > 0 && (
+          {training?.no_prerequisites && training.prerequisites && training.prerequisites.length > 0 && (
+            <div className="space-y-2">
+              <Label className="text-base font-medium">Bon à savoir</Label>
+              <div className="border rounded-lg p-4 bg-muted/50 space-y-1">
+                <p className="text-sm font-medium">Cette formation est accessible sans prérequis.</p>
+                {training.prerequisites.map((info, idx) => <p key={idx} className="text-sm text-muted-foreground">{info}</p>)}
+              </div>
+            </div>
+          )}
+          {!training?.no_prerequisites && training?.prerequisites && training.prerequisites.length > 0 && (
             <div className="space-y-4">
               <Label className="text-base font-medium">Validez-vous les prérequis suivants ?</Label>
               <div className="space-y-4 border rounded-lg p-4 bg-muted/50">
@@ -134,7 +143,7 @@ const QuestionnaireFormSections = ({
                   <div key={idx} className="space-y-2">
                     <p className="text-sm font-medium">{prereq}</p>
                     <RadioGroup value={prerequisValidations[prereq] || ""} onValueChange={(v) => { markDirty(); setPrerequisValidations((prev) => ({ ...prev, [prereq]: v })); }} className="flex flex-wrap gap-4">
-                      {[{ value: "oui", label: "Oui, je valide" }, { value: "partiellement", label: "Partiellement" }, { value: "non", label: "Non" }].map(opt => (
+                      {[{ value: "oui", label: "Oui" }, { value: "partiellement", label: "Partiellement" }, { value: "non", label: "Non" }].map(opt => (
                         <div key={opt.value} className="flex items-center space-x-2">
                           <RadioGroupItem value={opt.value} id={`prereq-${idx}-${opt.value}`} />
                           <Label htmlFor={`prereq-${idx}-${opt.value}`} className="font-normal cursor-pointer text-sm">{opt.label}</Label>

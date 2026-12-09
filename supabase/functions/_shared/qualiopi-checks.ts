@@ -73,6 +73,13 @@ export interface AuditFacts {
   sampleWithPositioning?: number;
   sampleWithConvocation: number;
   sampleWithTrainerAdequacy: number;
+  /** Indicateur 4 : besoin analysé avec l'entreprise ou le financeur (carte CRM, mails, devis signé). */
+  sampleWithSponsorNeedEvidence?: number;
+  sponsorNeedEvidenceDetail?: string;
+  /** Indicateur 8 : sessions « Sans prérequis » et décisions tracées. */
+  sampleWithoutPrerequisites?: number;
+  prerequisiteDecisionsNeeded?: number;
+  prerequisiteDecisionsRecorded?: number;
   /** Indicateur 9 */
   reglementInterieurPublished: boolean;
   /** Indicateur 12 */
@@ -231,6 +238,16 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
         run: (f) => ratioWithSendEvidence(f.sampleWithNeedsSurvey, f.sampleSize, "sessions", f.sendEvidence?.['4.recueil']?.length ?? 0),
         onEmpty: "cannot_conclude",
       },
+      {
+        id: "4.commanditaire",
+        label: "Besoin analysé avec l'entreprise ou le financeur : carte CRM, mails archivés ou devis signé",
+        run: (f) => {
+          if (f.sampleWithSponsorNeedEvidence === undefined) return { status: "unknown", detail: "Relevé antérieur à ce contrôle : relancer l'audit" };
+          const outcome = ratio(f.sampleWithSponsorNeedEvidence, f.sampleSize, "sessions");
+          if (f.sponsorNeedEvidenceDetail) outcome.detail += ` (${f.sponsorNeedEvidenceDetail})`;
+          return outcome;
+        },
+      },
     ],
     questions: [
       {
@@ -279,8 +296,21 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
       {
         id: "8.prerequis",
         label: "Positionnement recueilli ou demande envoyée sans réponse",
-        run: (f) => ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionnées", f.sendEvidence?.['8.prerequis']?.length ?? 0),
+        run: (f) => {
+          const outcome = ratioWithSendEvidence(f.sampleWithPositioning ?? f.sampleWithPrerequisiteCheck, f.sampleSize, "sessions positionnées", f.sendEvidence?.['8.prerequis']?.length ?? 0);
+          if ((f.sampleWithoutPrerequisites ?? 0) > 0) outcome.detail += `, dont ${f.sampleWithoutPrerequisites} sans prérequis (non applicable)`;
+          return outcome;
+        },
         onEmpty: "cannot_conclude",
+      },
+      {
+        id: "8.decision",
+        label: "Décision tracée quand les prérequis ne sont pas tous validés",
+        run: (f) => {
+          if (f.prerequisiteDecisionsNeeded === undefined) return { status: "unknown", detail: "Relevé antérieur à ce contrôle : relancer l'audit" };
+          if (f.prerequisiteDecisionsNeeded === 0) return ok("Aucun participant concerné sur l'échantillon");
+          return ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "décisions tracées");
+        },
       },
     ],
     questions: [
@@ -873,6 +903,8 @@ export function automaticAnswers(facts: AuditFacts): Record<string, AnswerValue>
   if ((facts.trainerReturns ?? 0) > 0) answers['30.pedagogique'] = 'oui';
   if ((facts.startReminders ?? 0) > 0) answers['12.abandons'] = 'oui';
   if ((facts.improvementsWithOrigin ?? 0) > 0) answers['32.origine'] = 'oui';
+  if (facts.sampleSize > 0 && facts.sampleWithSponsorNeedEvidence === facts.sampleSize) answers['4.entreprise'] = 'oui';
+  if ((facts.prerequisiteDecisionsNeeded ?? 0) > 0 && facts.prerequisiteDecisionsRecorded === facts.prerequisiteDecisionsNeeded) answers['8.suite'] = 'oui';
   return answers;
 }
 
@@ -920,6 +952,12 @@ export interface RawAuditData {
     trainer_id: string | null;
     pedagogical_referent_name?: string | null;
     pedagogical_referent_designated_at?: string | null;
+    no_prerequisites?: boolean | null;
+    crm_card_id?: string | null;
+    devis_signature_id?: string | null;
+    format_formation?: string | null;
+    session_format?: string | null;
+    sponsor_email?: string | null;
   }>;
   activeFormations: Array<{
     id?: string;
@@ -930,7 +968,13 @@ export interface RawAuditData {
     accessibility_terms: string | null;
   }>;
   submittedEvaluations: Array<{ training_id: string; objectifs_evaluation?: unknown }>;
-  submittedSurveys: Array<{ training_id: string; prerequis_validation: string | null; niveau_actuel?: number | null; competences_actuelles?: string | null }>;
+  submittedSurveys: Array<{ training_id: string; participant_id?: string | null; prerequis_validation: string | null; niveau_actuel?: number | null; competences_actuelles?: string | null }>;
+  /** Décisions de positionnement des participants de l'échantillon. */
+  positioningDecisions?: Array<{ id: string; training_id: string; prerequisite_decision: string | null; prerequisite_decision_date?: string | null; prerequisite_decision_by?: string | null }>;
+  /** Cartes CRM rattachées aux sessions de l'échantillon. */
+  crmCards?: Array<{ id: string; brief_questions?: unknown; description_html?: string | null; raw_input?: string | null }>;
+  crmCardEmails?: Array<{ card_id: string }>;
+  signedQuotes?: Array<{ id: string; training_id?: string | null; crm_card_id?: string | null }>;
   participants: Array<{ training_id: string; needs_survey_sent_at: string | null }>;
   invitationTrainingIds?: string[];
   solicitations?: Array<{ id: string; training_id: string; participant_id?: string | null; email_type: string; sent_at: string }>;
@@ -1040,6 +1084,43 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     '11.evaluation': evaluationSendEvidence,
   };
   const withAdequacy = new Set(raw.adequacy.map((a) => a.training_id));
+
+  // Indicateur 8 : une session « Sans prérequis » n'a rien à vérifier.
+  const withoutPrerequisites = new Set(raw.sampleTrainings.filter((t) => t.no_prerequisites).map((t) => t.id));
+  for (const id of withoutPrerequisites) withPositioning.add(id);
+  const decided = new Set((raw.positioningDecisions ?? [])
+    .filter((p) => filled(p.prerequisite_decision) && filled(p.prerequisite_decision_date) && filled(p.prerequisite_decision_by)).map((p) => p.id));
+  const decisionsNeeded = raw.submittedSurveys.filter((s) =>
+    !withoutPrerequisites.has(s.training_id) && ['partiellement', 'non_valides', 'a_confirmer'].includes(s.prerequis_validation ?? ''));
+  const decisionsMissing = decisionsNeeded.filter((s) => !s.participant_id || !decided.has(s.participant_id));
+
+  // Indicateur 4 : preuve du besoin analysé avec l'entreprise ou le financeur.
+  const stripHtml = (v: unknown) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/-{2,}/g, ' ') : '');
+  const cardsWithBrief = new Set((raw.crmCards ?? []).filter((c) =>
+    filled(stripHtml(c.description_html)) || filled(c.raw_input)
+    || (Array.isArray(c.brief_questions) && c.brief_questions.some((q) => q && (q.answered === true || filled(q.answer)))),
+  ).map((c) => c.id));
+  const cardsWithEmails = new Set((raw.crmCardEmails ?? []).map((e) => e.card_id));
+  const signedQuoteIds = new Set((raw.signedQuotes ?? []).map((q) => q.id));
+  const quoteTrainings = new Set((raw.signedQuotes ?? []).map((q) => q.training_id).filter(Boolean));
+  const quoteCards = new Set((raw.signedQuotes ?? []).map((q) => q.crm_card_id).filter(Boolean));
+  const sponsorEvidenceCounts = { crm: 0, devis: 0, particuliers: 0 };
+  const withSponsorNeedEvidence = new Set<string>();
+  for (const t of raw.sampleTrainings) {
+    const viaCard = !!t.crm_card_id && (cardsWithBrief.has(t.crm_card_id) || cardsWithEmails.has(t.crm_card_id));
+    const viaQuote = (!!t.devis_signature_id && signedQuoteIds.has(t.devis_signature_id)) || quoteTrainings.has(t.id) || (!!t.crm_card_id && quoteCards.has(t.crm_card_id));
+    const isElearning = t.format_formation === 'e_learning' || t.session_format === 'distanciel_asynchrone';
+    const viaSurvey = isElearning && !filled(t.sponsor_email) && (withSurvey.has(t.id) || withNeedsSend.has(t.id));
+    if (viaCard) sponsorEvidenceCounts.crm++;
+    else if (viaQuote) sponsorEvidenceCounts.devis++;
+    else if (viaSurvey) sponsorEvidenceCounts.particuliers++;
+    if (viaCard || viaQuote || viaSurvey) withSponsorNeedEvidence.add(t.id);
+  }
+  const sponsorNeedEvidenceDetail = [
+    sponsorEvidenceCounts.crm ? `${sponsorEvidenceCounts.crm} par carte CRM` : '',
+    sponsorEvidenceCounts.devis ? `${sponsorEvidenceCounts.devis} par devis signé` : '',
+    sponsorEvidenceCounts.particuliers ? `${sponsorEvidenceCounts.particuliers} en ligne pour particuliers, questionnaire de besoins` : '',
+  ].filter(Boolean).join(', ');
   const docOwners = new Set(raw.trainerDocumentOwners);
 
   const enrollmentKey = (courseId: string, email: string) => `${courseId}:${email.trim().toLowerCase()}`;
@@ -1085,6 +1166,8 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     const href = `/formations/${t.id}`;
     const checks: Array<[string, boolean, string]> = [
       ['4.recueil', withSurvey.has(t.id) || withNeedsSend.has(t.id), 'Aucun questionnaire complété ni envoi de recueil des besoins tracé.'],
+      ['4.commanditaire', raw.crmCards === undefined || withSponsorNeedEvidence.has(t.id), t.crm_card_id ? 'Carte CRM rattachée sans brief, mail archivé ni devis signé.' : 'Aucune carte CRM ni devis signé rattaché à la formation.'],
+      ['8.decision', !decisionsMissing.some((s) => s.training_id === t.id), `${decisionsMissing.filter((s) => s.training_id === t.id).length} participant(s) aux prérequis non validés sans décision tracée.`],
       ['5.objectifs', (t.objectives ?? []).length > 0, 'Objectifs de formation manquants.'],
       ['5.evaluables', withObjectiveRatings.has(t.id) || withEvaluationSend.has(t.id), 'Aucune notation des objectifs ni évaluation envoyée tracée.'],
       ['6.programme', !!(t.program_file_url || t.supports_lms_course_id), 'Aucun programme ou parcours rattaché.'],
@@ -1148,6 +1231,15 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     sampleWithPositioning: raw.sampleIds.filter((id) => withPositioning.has(id) || withNeedsSend.has(id)).length,
     sampleWithConvocation: raw.sampleIds.filter((id) => withConvocation.has(id)).length,
     sampleWithTrainerAdequacy: raw.sampleIds.filter((id) => withAdequacy.has(id)).length,
+    ...(raw.crmCards === undefined ? {} : {
+      sampleWithSponsorNeedEvidence: raw.sampleIds.filter((id) => withSponsorNeedEvidence.has(id)).length,
+      sponsorNeedEvidenceDetail,
+    }),
+    sampleWithoutPrerequisites: raw.sampleIds.filter((id) => withoutPrerequisites.has(id)).length,
+    ...(raw.positioningDecisions === undefined ? {} : {
+      prerequisiteDecisionsNeeded: decisionsNeeded.length,
+      prerequisiteDecisionsRecorded: decisionsNeeded.length - decisionsMissing.length,
+    }),
     reglementInterieurPublished: filled(raw.reglementUrl),
     vhdProcedureActive: raw.activeVhdProcedures > 0,
     vhdProcedurePublished: raw.activeVhdProcedures > 0,

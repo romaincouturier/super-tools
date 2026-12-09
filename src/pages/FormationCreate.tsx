@@ -170,7 +170,7 @@ const FormationCreate = () => {
         if (nameForMatch) {
           const { data: match } = await supabase
             .from("formation_configs")
-            .select("id, formation_name, duree_heures, prix, programme_url, objectives, prerequisites, supports_url, elearning_access_email_content, supertilt_link, woocommerce_product_id, description, is_active, format_formation")
+            .select("id, formation_name, duree_heures, prix, programme_url, objectives, prerequisites, no_prerequisites, supports_url, elearning_access_email_content, supertilt_link, woocommerce_product_id, description, is_active, format_formation")
             .ilike("formation_name", nameForMatch)
             .eq("is_active", true)
             .limit(1)

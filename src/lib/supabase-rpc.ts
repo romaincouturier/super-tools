@@ -33,6 +33,7 @@ export interface TrainingPublicInfo {
   start_date: string | null;
   end_date: string | null;
   prerequisites: string[] | null;
+  no_prerequisites?: boolean | null;
   program_file_url: string | null;
   format_formation: string | null;
   location: string | null;
