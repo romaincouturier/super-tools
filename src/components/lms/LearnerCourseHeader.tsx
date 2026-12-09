@@ -1,3 +1,4 @@
+import { communityHref } from "@/lib/learnerLinks";
 import { useEffect, useRef, useState } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -198,20 +199,9 @@ export function LearnerAccountMenu({
   const initials = getLearnerInitials(effectiveEmail);
   const displayName = profileName || (effectiveEmail ? effectiveEmail.split("@")[0] : "Mon compte");
 
-  const goToPortalSection = async (section: string) => {
+  const goToPortalSection = (section: string) => {
     const slug = PORTAL_SECTION_SLUGS[section] ?? "tableau-de-bord";
-    let previewEmail = normalizeEmail(searchParams.get("preview_email")) ?? learnerEmail;
-    if (isPreview && !previewEmail) {
-      const { data: { user } } = await supabase.auth.getUser();
-      previewEmail = user?.email ?? "";
-    }
-    if (previewEmail) sessionStorage.setItem("learner_email", previewEmail);
-    const params = new URLSearchParams();
-    if (isPreview) params.set("preview", "admin");
-    if (isPreview && courseId) params.set("fromCourse", courseId);
-    if (isPreview && previewEmail) params.set("preview_email", previewEmail);
-    const qs = params.toString() ? `?${params.toString()}` : "";
-    window.location.href = `/espace-apprenant/${slug}${qs}`;
+    window.location.href = communityHref({ section: slug, fromCourse: isPreview ? courseId : null });
   };
 
   return (

@@ -54,7 +54,8 @@ export async function updateLessonDepositConfig(
 /** Returns all of the learner's own deposits on a given lesson, newest first. */
 export async function fetchMyDeposits(lessonId: string, learnerEmail: string): Promise<WorkDeposit[]> {
   const c = clientFor(learnerEmail);
-  const { data, error } = await deposits(c)
+  // Lecture protégée : nom abrégé, sans l'adresse des autres participants.
+  const { data, error } = await c.from("lms_work_deposits_learner")
     .select("*")
     .eq("lesson_id", lessonId)
     .eq("learner_email", learnerEmail)
@@ -69,7 +70,8 @@ export async function fetchMyDeposits(lessonId: string, learnerEmail: string): P
  */
 export async function fetchVisibleDeposits(lessonId: string, learnerEmail: string): Promise<WorkDeposit[]> {
   const c = clientFor(learnerEmail);
-  const { data, error } = await deposits(c)
+  // Lecture protégée : nom abrégé, sans l'adresse des autres participants.
+  const { data, error } = await c.from("lms_work_deposits_learner")
     .select("*")
     .eq("lesson_id", lessonId)
     .order("created_at", { ascending: false });
@@ -207,7 +209,7 @@ export async function uploadDepositFile(
 export async function fetchDepositLinkedPostId(depositId: string): Promise<string | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (supabase as any)
-    .from("practice_posts")
+    .from("practice_posts_learner")
     .select("id")
     .eq("deposit_id", depositId)
     .maybeSingle();
@@ -236,8 +238,8 @@ export async function fetchDepositComments(depositId: string, learnerEmail: stri
   const postId = await fetchDepositLinkedPostId(depositId);
   const [commentsRes, learnerProfilesRes, staffProfilesRes] = await Promise.all([
     postId
-      ? postComments(c).select("*").eq("post_id", postId).order("created_at", { ascending: true })
-      : comments(c).select("*").eq("deposit_id", depositId).order("created_at", { ascending: true }),
+      ? c.from("practice_post_comments_learner").select("*").eq("post_id", postId).order("created_at", { ascending: true })
+      : c.from("lms_deposit_comments_learner").select("*").eq("deposit_id", depositId).order("created_at", { ascending: true }),
     supabase.from("learner_profiles").select("email, first_name, last_name"),
     fetchStaffPublicProfiles(),
   ]);
@@ -257,10 +259,11 @@ export async function fetchDepositComments(depositId: string, learnerEmail: stri
     : ((commentsRes.data || []) as DepositComment[]);
 
   return rows.map((cm) => {
+    // Le serveur renvoie le nom à afficher (abrégé pour les apprenants,
+    // complet pour l'équipe) ; le profil ne sert que de repli.
     const p = profileMap.get(cm.author_email);
-    const name = p && (p.first_name || p.last_name)
-      ? [p.first_name, p.last_name].filter(Boolean).join(" ")
-      : cm.author_display_name ?? null;
+    const name = cm.author_display_name
+      ?? (p && (p.first_name || p.last_name) ? [p.first_name, p.last_name].filter(Boolean).join(" ") : null);
     return { ...cm, author_display_name: name };
   });
 }

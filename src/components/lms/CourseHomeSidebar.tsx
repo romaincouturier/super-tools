@@ -1,3 +1,5 @@
+import { communityHref } from "@/lib/learnerLinks";
+import { authorDisplayName, authorInitialsFromPost } from "@/components/learner/community/authorDisplay";
 import { useEffect, useState } from "react";
 
 import {
@@ -38,39 +40,16 @@ export function ModuleStatusIcon({ status, num, active = false }: { status: Modu
   );
 }
 
-function authorName(email: string, firstName?: string | null, lastName?: string | null): string {
-  if (firstName && lastName) return `${firstName} ${lastName}`;
-  if (firstName) return firstName;
-  return email.split("@")[0];
-}
-function authorInitials(email: string, firstName?: string | null, lastName?: string | null): string {
-  if (firstName && lastName) return `${firstName[0]}${lastName[0]}`.toUpperCase();
-  if (firstName) return firstName.slice(0, 2).toUpperCase();
-  return email.slice(0, 2).toUpperCase();
-}
+const authorName = authorDisplayName;
+const authorInitials = authorInitialsFromPost;
 
-export function communityUrlWithContext(courseId?: string | null, lessonId?: string | null, previewEmail?: string | null): string {
-  const params = new URLSearchParams();
-  if (courseId) params.set("fromCourse", courseId);
-  if (lessonId) params.set("fromLesson", lessonId);
-  if (previewEmail) params.set("preview_email", previewEmail);
-  const qs = params.toString();
-  return `/espace-apprenant/communaute${qs ? `?${qs}` : ""}`;
-}
-
-async function resolvePreviewEmail(email: string): Promise<string> {
-  if (email) return email;
-  const { data: { user } } = await supabase.auth.getUser();
-  return user?.email ?? "";
+export function communityUrlWithContext(courseId?: string | null, lessonId?: string | null): string {
+  return communityHref({ fromCourse: courseId, fromLesson: lessonId });
 }
 
 export function CommunityCtaButton({ email, courseId, lessonId, isPreview = false }: { email: string; courseId?: string | null; lessonId?: string | null; isPreview?: boolean }) {
-  const goToCommunity = async () => {
-    const resolvedEmail = await resolvePreviewEmail(email);
-    if (resolvedEmail) sessionStorage.setItem("learner_email", resolvedEmail);
-    // Always pass preview_email so LearnerPortal loads with the correct learner
-    // context regardless of whether the ?preview=admin flag was set in the player URL.
-    window.location.href = communityUrlWithContext(courseId, lessonId, resolvedEmail || null);
+  const goToCommunity = () => {
+    window.location.href = communityUrlWithContext(courseId, lessonId);
   };
 
   return (
@@ -83,10 +62,8 @@ export function CommunityCtaButton({ email, courseId, lessonId, isPreview = fals
 export function CommunitySidebarPreview({ email, courseId, lessonId, isPreview }: { email: string; courseId?: string | null; lessonId?: string | null; isPreview: boolean }) {
   const postsFilter = courseId ? { courseId } : undefined;
   const { data: posts = [] } = usePracticePosts(email || null, 2, postsFilter);
-  const goToCommunity = async () => {
-    const resolvedEmail = await resolvePreviewEmail(email);
-    if (resolvedEmail) sessionStorage.setItem("learner_email", resolvedEmail);
-    window.location.href = communityUrlWithContext(courseId, lessonId, resolvedEmail || null);
+  const goToCommunity = () => {
+    window.location.href = communityUrlWithContext(courseId, lessonId);
   };
 
   return (

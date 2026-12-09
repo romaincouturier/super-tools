@@ -69,11 +69,11 @@ serve(async (req) => {
       .eq("id", deposit.course_id)
       .single();
 
-    // Build link with the learner's email so the player auto-loads them
+    // Lien sans adresse : l'apprenant est identifié par sa session.
     const { getAppUrls } = await import("../_shared/app-urls.ts");
     const urls = await getAppUrls();
     const APP_URL = urls.app_url;
-    const lessonLink = `${APP_URL}/lms/${deposit.course_id}/player?email=${encodeURIComponent(deposit.learner_email)}`;
+    const lessonLink = `${APP_URL}/lms/${deposit.course_id}/player${deposit.lesson_id ? `?lesson=${deposit.lesson_id}` : ""}`;
 
     // Pull a first-name guess from the email local part
     const firstName = (deposit.learner_email || "").split("@")[0].split(/[._-]/)[0] || "";

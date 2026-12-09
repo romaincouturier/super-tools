@@ -265,7 +265,7 @@ export function usePracticePosts(
       }
       if (restrictIds !== null && restrictIds.length === 0) return [];
 
-      let postsQuery = c.from("practice_posts").select("*").order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).limit(limit);
+      let postsQuery = c.from("practice_posts_learner").select("*").order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).limit(limit);
       if (lessonFilter) postsQuery = postsQuery.eq("lesson_id", lessonFilter);
       if (courseFilter) postsQuery = postsQuery.eq("course_id", courseFilter);
       if (courseIdsFilter && courseIdsFilter.length > 0) postsQuery = postsQuery.in("course_id", courseIdsFilter);
@@ -277,14 +277,14 @@ export function usePracticePosts(
 
       const [postsRes, reactionsRes, commentsRes, profilesRes, staffProfilesRes, hashtagsRes, pollsRes, optionsRes, votesRes] = await Promise.all([
         postsQuery,
-        c.from("practice_post_reactions").select("post_id, author_email, reaction_type"),
-        c.from("practice_post_comments").select("id, post_id"),
+        c.from("practice_post_reactions_learner").select("post_id, author_email, reaction_type, author_display_name"),
+        c.from("practice_post_comments_learner").select("id, post_id"),
         db.from("learner_profiles").select("email, first_name, last_name, photo_url"),
         fetchStaffPublicProfiles(),
         c.from("practice_post_hashtags").select("post_id, tag"),
         c.from("practice_polls").select("id, post_id"),
         c.from("practice_poll_options").select("id, poll_id, label, position"),
-        c.from("practice_poll_votes").select("poll_id, option_id, author_email"),
+        c.from("practice_poll_votes_learner").select("poll_id, option_id, author_email"),
       ]);
 
       if (postsRes.error) throw postsRes.error;
@@ -363,10 +363,11 @@ export function usePracticePosts(
         const profile = profileMap.get(post.author_email);
         return {
           ...post,
-          author_first_name: profile?.first_name ?? null,
-          author_last_name: profile?.last_name ?? null,
-          author_photo_url: profile?.photo_url ?? null,
-          author_is_staff: staffEmailSet.has(post.author_email),
+          // Nom déjà abrégé côté serveur (« Prénom I. ») ; l'équipe garde son nom complet.
+          author_first_name: (post as { author_display_name?: string | null }).author_display_name ?? profile?.first_name ?? null,
+          author_last_name: null,
+          author_photo_url: (post as { author_photo_url?: string | null }).author_photo_url ?? profile?.photo_url ?? null,
+          author_is_staff: staffEmailSet.has(post.author_email) || !!(post as { author_is_staff?: boolean }).author_is_staff,
           lesson_title: post.lesson_id ? (lessonMap.get(post.lesson_id) ?? null) : null,
           module_title: post.lesson_id ? (lessonModuleTitle.get(post.lesson_id) ?? null) : null,
           course_title: post.course_id ? (courseMap.get(post.course_id) ?? null) : null,
@@ -379,8 +380,7 @@ export function usePracticePosts(
           }, {}),
           reactions_by_type_users: postReactions.reduce((acc: Record<string, string[]>, r) => {
             const t = r.reaction_type ?? '👍';
-            const p = profileMap.get(r.author_email);
-            const name = p ? [p.first_name, p.last_name].filter(Boolean).join(" ") || r.author_email : r.author_email;
+            const name = (r as { author_display_name?: string | null }).author_display_name || "Apprenant·e";
             acc[t] = [...(acc[t] ?? []), name];
             return acc;
           }, {}),
@@ -406,7 +406,7 @@ export function usePracticeComments(postId: string | null, learnerEmail: string 
       if (!postId || !learnerEmail) return [];
       const c = clientDb(learnerEmail, isAdmin);
       const [commentsRes, learnerProfilesRes, staffProfilesRes] = await Promise.all([
-        c.from("practice_post_comments").select("*").eq("post_id", postId).order("created_at", { ascending: true }),
+        c.from("practice_post_comments_learner").select("*").eq("post_id", postId).order("created_at", { ascending: true }),
         db.from("learner_profiles").select("email, first_name, last_name, photo_url"),
         fetchStaffPublicProfiles(),
       ]);
@@ -423,11 +423,12 @@ export function usePracticeComments(postId: string | null, learnerEmail: string 
       ]);
       return ((commentsRes.data || []) as RawComment[]).map((c) => {
         const profile = profileMap.get(c.author_email);
+        const row = c as RawComment & { author_photo_url?: string | null };
         return {
           ...c,
-          author_first_name: profile?.first_name ?? null,
-          author_last_name: profile?.last_name ?? null,
-          author_photo_url: profile?.photo_url ?? null,
+          author_first_name: c.author_display_name ?? profile?.first_name ?? null,
+          author_last_name: null,
+          author_photo_url: row.author_photo_url ?? profile?.photo_url ?? null,
         };
       });
     },
@@ -490,7 +491,7 @@ export function useMyPracticeComments(learnerEmail: string | null) {
       const list: RawMyComment[] = comments || [];
       const postIds = Array.from(new Set(list.map((x) => x.post_id)));
       const postsRes = postIds.length
-        ? await c.from("practice_posts").select("id, content, author_email").in("id", postIds)
+        ? await c.from("practice_posts_learner").select("id, content, author_email").in("id", postIds)
         : { data: [] as RawPostExcerpt[] };
       const postMap = new Map<string, RawPostExcerpt>(((postsRes.data || []) as RawPostExcerpt[]).map((p) => [p.id, p]));
       return list.map((cm) => {

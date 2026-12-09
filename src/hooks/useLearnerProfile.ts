@@ -11,6 +11,7 @@ export interface LearnerProfile {
   email_notif_work_comment: boolean;
   email_notif_live: boolean;
   email_notif_important: boolean;
+  shared_work_notice_seen_at?: string | null;
   updated_at: string;
 }
 
@@ -45,6 +46,7 @@ export function useUpsertLearnerProfile() {
       email_notif_work_comment?: boolean;
       email_notif_live?: boolean;
       email_notif_important?: boolean;
+      shared_work_notice_seen_at?: string | null;
     }) => {
       const email = profile.email.toLowerCase();
       const client = supabase;

@@ -1,3 +1,4 @@
+import { lmsCourseHref } from "@/lib/learnerLinks";
 import { useState, useRef, useEffect } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDistanceToNow } from "date-fns";
@@ -271,7 +272,7 @@ export default function PracticePostCard({
       {/* Lesson origin badge */}
       {post.lesson_id && post.course_id && (
         <a
-          href={`/lms/${post.course_id}/player?email=${encodeURIComponent(currentEmail)}&lesson=${post.lesson_id}`}
+          href={lmsCourseHref(post.course_id, "player", { lessonId: post.lesson_id })}
           className="mx-4 mb-3 inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full hover:underline w-fit max-w-[calc(100%-2rem)]"
           style={{ background: "rgba(255,209,0,0.15)", color: "var(--st-ink)" }}
           title={[post.course_title, post.module_title, post.lesson_title].filter(Boolean).join(" › ") || "Voir la leçon d'origine"}

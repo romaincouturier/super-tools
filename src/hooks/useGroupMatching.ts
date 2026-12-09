@@ -162,7 +162,7 @@ export function useAllMatchingPosts() {
       const postIds = (configs as Array<{ post_id: string }>).map((c) => c.post_id);
 
       const [{ data: posts }, { data: regs }, { data: groups }] = await Promise.all([
-        (supabase as any).from("practice_posts").select("id, content").in("id", postIds),
+        (supabase as any).from("practice_posts_learner").select("id, content").in("id", postIds),
         (supabase as any).from("group_matching_registrations").select("post_id, status").in("post_id", postIds),
         (supabase as any).from("group_matching_groups").select("post_id").in("post_id", postIds),
       ]);

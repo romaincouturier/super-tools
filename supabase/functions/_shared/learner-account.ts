@@ -184,7 +184,7 @@ export async function sendLearnerAccessEmail(
   if (kind === "course_access") {
     const urls = await getAppUrls();
     const target = opts.courseId
-      ? `${urls.app_url}/lms/${encodeURIComponent(opts.courseId)}/home?email=${encodeURIComponent(normalized)}`
+      ? `${urls.app_url}/lms/${encodeURIComponent(opts.courseId)}/home`
       : `${urls.app_url}/espace-apprenant`;
     const tpl = EDITABLE_EMAIL_DEFAULTS.learner_course_access;
     rendered = await renderEditableEmail(admin, {

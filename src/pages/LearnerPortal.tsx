@@ -1,3 +1,4 @@
+import { lmsCourseHref, setLearnerLinksStaff, withoutIdentityParams } from "@/lib/learnerLinks";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { getLearnerOnboardingSteps } from "@/lib/learnerOnboarding";
@@ -304,7 +305,7 @@ function DashboardView({
             </p>
             {mainTraining?.lms_course_id && globalPct < 100 && (
               <Link
-                to={`/lms/${mainTraining.lms_course_id}/home?email=${encodeURIComponent(data.email)}${mainTraining.last_lesson_id ? `&lesson=${mainTraining.last_lesson_id}` : ""}`}
+                to={lmsCourseHref(mainTraining.lms_course_id, "home", { lessonId: mainTraining.last_lesson_id })}
                 className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full transition-all hover:-translate-y-0.5"
                 style={{ background: "var(--st-yellow)", color: "#101820" }}
               >
@@ -664,7 +665,7 @@ function NextLessonsBlock({
             </p>
           </div>
           <Link
-            to={`/lms/${mainTraining.lms_course_id}/home?email=${encodeURIComponent(email)}`}
+            to={lmsCourseHref(mainTraining.lms_course_id, "home")}
             className="text-xs font-semibold shrink-0 px-2 py-1 rounded-lg"
             style={{ background: "var(--st-ink)", color: "#fff" }}
           >
@@ -689,7 +690,7 @@ function NextLessonsBlock({
           </p>
         </div>
         <Link
-          to={`/lms/${mainTraining.lms_course_id}/home?email=${encodeURIComponent(email)}${mainTraining.last_lesson_id ? `&lesson=${mainTraining.last_lesson_id}` : ""}`}
+          to={lmsCourseHref(mainTraining.lms_course_id, "home", { lessonId: mainTraining.last_lesson_id })}
           className="text-xs font-semibold shrink-0 px-2 py-1 rounded-lg"
           style={{ background: "var(--st-ink)", color: "#fff" }}
         >
@@ -763,9 +764,7 @@ function PratiqueView({ mode, email, courseIds, courses, firstName, lastName, ph
   const { data: fromCourseTitle } = useCourseTitle(email, fromCourse);
   const resumeTitle = fromLessonTitle ?? fromCourseTitle ?? null;
   const resumeHref = fromCourse
-    ? (fromLesson
-        ? `/lms/${fromCourse}/player?email=${encodeURIComponent(email)}&lesson=${fromLesson}`
-        : `/lms/${fromCourse}/home?email=${encodeURIComponent(email)}`)
+    ? lmsCourseHref(fromCourse, fromLesson ? "player" : "home", { lessonId: fromLesson })
     : null;
 
   const isFeed = mode === "feed";
@@ -1782,6 +1781,16 @@ export default function LearnerPortal() {
     ): Promise<boolean> => {
       if (!session?.user?.email) return false;
       const staff = await isStaff(session.user.id);
+      setLearnerLinksStaff(staff);
+      // Un apprenant n'arrive jamais en prévisualisation : les paramètres
+      // d'identité d'un ancien lien sont ignorés puis retirés de l'adresse.
+      if (!staff) {
+        const cleaned = withoutIdentityParams(window.location.search);
+        if (cleaned !== null) {
+          navigate(`${window.location.pathname}${cleaned}`, { replace: true });
+          return true;
+        }
+      }
       // Staff/admin can preview as any learner via ?preview_email=
       const emailToLoad = (staff && previewEmail ? previewEmail : normalizeEmail(session.user.email)) ?? "";
       if (cancelled) return true;

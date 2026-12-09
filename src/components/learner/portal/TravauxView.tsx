@@ -1,3 +1,4 @@
+import { lmsCourseHref } from "@/lib/learnerLinks";
 import { useState, useRef } from "react";
 import {
   FileText, ChevronDown, Upload, FileImage, ArrowRight, Trash2,
@@ -213,7 +214,7 @@ export function TravauxView({ email, trainings }: { email: string; trainings: Tr
                 const courseTitle = d.lms_courses?.title ?? null;
                 const lessonTitle = d.lms_lessons?.title ?? null;
                 const lessonLink = d.lesson_id && d.course_id
-                  ? `/lms/${d.course_id}/player?email=${encodeURIComponent(email)}&lesson=${d.lesson_id}`
+                  ? lmsCourseHref(d.course_id, "player", { lessonId: d.lesson_id })
                   : null;
                 return (
                   <div key={d.id} className="rounded-2xl border overflow-hidden"

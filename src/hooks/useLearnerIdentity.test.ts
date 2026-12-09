@@ -26,12 +26,12 @@ describe("resolveLearnerEmail", () => {
     })).toBe("staff@supertilt.fr");
   });
 
-  it("sert le paramètre d'URL quand il n'y a pas de session (liens historiques)", () => {
+  it("ignore le paramètre d'URL quand il n'y a pas de session", () => {
     expect(resolveLearnerEmail({
       sessionEmail: null,
       urlEmail: "apprenant@exemple.fr",
       isStaff: false,
-    })).toBe("apprenant@exemple.fr");
+    })).toBe("");
   });
 
   it("rend une chaîne vide quand ni session ni paramètre", () => {

@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeEmail } from "@/lib/stringUtils";
+import { setLearnerLinksStaff, withoutIdentityParams } from "@/lib/learnerLinks";
 
 /**
- * Identité de l'apprenant pour les écrans LMS.
- *
- * Lot 1 de la refonte de connexion : la session prime sur le paramètre d'URL.
- * Un apprenant connecté ne peut plus consulter ni écrire la progression d'un
- * tiers en changeant `?email=`. Le staff conserve la prévisualisation, et le
- * paramètre reste servi quand il n'y a pas de session, pour les liens envoyés
- * avant que tous les apprenants aient un compte.
+ * Identité de l'apprenant pour les écrans LMS : uniquement la session.
+ * Un paramètre `?email=` n'est honoré que pour l'équipe (prévisualisation) ;
+ * pour un apprenant il est ignoré puis retiré de l'adresse, afin que les
+ * anciens liens continuent de fonctionner sans rien exposer.
  */
 export function resolveLearnerEmail(params: {
   sessionEmail: string | null;
@@ -18,14 +17,16 @@ export function resolveLearnerEmail(params: {
 }): string {
   const { sessionEmail, urlEmail, isStaff } = params;
   if (isStaff) return urlEmail || sessionEmail || "";
-  if (sessionEmail) return sessionEmail;
-  return urlEmail;
+  return sessionEmail || "";
 }
 
 export function useLearnerIdentity(urlEmail: string) {
-  const [state, setState] = useState<{ email: string; resolved: boolean }>({
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [state, setState] = useState<{ email: string; resolved: boolean; isStaff: boolean }>({
     email: "",
     resolved: false,
+    isStaff: false,
   });
 
   useEffect(() => {
@@ -43,13 +44,21 @@ export function useLearnerIdentity(urlEmail: string) {
         isStaff = !!data;
       }
       if (cancelled) return;
+      setLearnerLinksStaff(isStaff);
       setState({
         email: resolveLearnerEmail({ sessionEmail, urlEmail: normalizeEmail(urlEmail) ?? "", isStaff }),
         resolved: true,
+        isStaff,
       });
     })();
     return () => { cancelled = true; };
   }, [urlEmail]);
+
+  useEffect(() => {
+    if (!state.resolved || state.isStaff) return;
+    const cleaned = withoutIdentityParams(location.search);
+    if (cleaned !== null) navigate(`${location.pathname}${cleaned}${location.hash}`, { replace: true });
+  }, [state.resolved, state.isStaff, location.pathname, location.search, location.hash, navigate]);
 
   return state;
 }

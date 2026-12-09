@@ -69,8 +69,8 @@ export function usePracticeDeposits(courseIds: string[], learnerEmail?: string |
       if (!courseIds.length) return [];
       const c = (supabase) as any;
       const { data, error } = await c
-        .from("lms_work_deposits")
-        .select("id, lesson_id, course_id, learner_email, file_name, file_url, file_mime, file_rotation, comment, created_at")
+        .from("lms_work_deposits_learner")
+        .select("id, lesson_id, course_id, learner_email, author_display_name, file_name, file_url, file_mime, file_rotation, comment, created_at")
         .in("course_id", courseIds)
         .eq("publication_status", "published")
         .eq("visibility", "shared")
@@ -84,8 +84,8 @@ export function usePracticeDeposits(courseIds: string[], learnerEmail?: string |
       const lessonIds = Array.from(new Set(deposits.map((d) => d.lesson_id).filter(Boolean)));
       const courseIdsForTitles = Array.from(new Set(deposits.map((d) => d.course_id).filter(Boolean)));
       const [reactionsRes, commentsRes, lessonsRes, coursesRes] = await Promise.all([
-        (supabase as any).from("lms_deposit_reactions").select("deposit_id, author_email").in("deposit_id", ids),
-        (supabase as any).from("lms_deposit_comments").select("id, deposit_id, status").in("deposit_id", ids),
+        (supabase as any).from("lms_deposit_reactions_learner").select("deposit_id, author_email").in("deposit_id", ids),
+        (supabase as any).from("lms_deposit_comments_learner").select("id, deposit_id, status").in("deposit_id", ids),
         lessonIds.length
           ? (supabase as any).from("lms_lessons").select("id, title").in("id", lessonIds)
           : Promise.resolve({ data: [] }),

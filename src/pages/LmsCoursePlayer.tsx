@@ -1,3 +1,4 @@
+import { lmsCourseHref, readStaffPreview } from "@/lib/learnerLinks";
 import DOMPurify from "dompurify";
 import { normalizeEmail } from "@/lib/stringUtils";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
@@ -51,8 +52,9 @@ export default function LmsCoursePlayer() {
   const urlEmail = normalizeEmail(searchParams.get("email")) ?? "";
   // La session prime sur ?email= : un apprenant connecté ne peut plus lire ni
   // écrire la progression d'un tiers en changeant le paramètre (lot 1).
-  const { email: learnerEmail, resolved: identityResolved } = useLearnerIdentity(urlEmail);
-  const isPreview = searchParams.get("preview") === "admin";
+  const { email: learnerEmail, resolved: identityResolved, isStaff } = useLearnerIdentity(urlEmail);
+  // La prévisualisation est réservée à l'équipe : un apprenant n'y arrive jamais.
+  const isPreview = isStaff && searchParams.get("preview") === "admin";
   const initialLessonId = searchParams.get("lesson");
 
   const { data: course, isLoading: courseLoading, error: courseError, refetch: refetchCourse } = useCourse(courseId);
@@ -95,11 +97,7 @@ export default function LmsCoursePlayer() {
   }, [liveData]);
 
   const livesCalendarHref = useMemo(() => {
-    const qs = new URLSearchParams();
-    if (learnerEmail) qs.set("email", learnerEmail);
-    if (isPreview) qs.set("preview", "admin");
-    qs.set("view", "calendar");
-    return `/lms/${courseId}/home?${qs.toString()}`;
+    return lmsCourseHref(courseId ?? "", "home", { view: "calendar" });
   }, [courseId, learnerEmail, isPreview]);
 
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
@@ -209,11 +207,7 @@ export default function LmsCoursePlayer() {
         navigate(`/lms/${courseId}/player?${qp.toString()}`, { replace: false });
       } else if (targetCourseId) {
         // Cross-course: preserve email / preview flags
-        const qp = new URLSearchParams();
-        if (learnerEmail) qp.set("email", learnerEmail);
-        if (isPreview) qp.set("preview", "admin");
-        if (targetLessonId) qp.set("lesson", targetLessonId);
-        navigate(`/lms/${targetCourseId}/player?${qp.toString()}`);
+        navigate(lmsCourseHref(targetCourseId, "player", { lessonId: targetLessonId }));
       }
     };
     root.addEventListener("click", handler);
@@ -228,7 +222,9 @@ export default function LmsCoursePlayer() {
   useEffect(() => {
     const root = mainRef.current;
     if (!root) return;
-    if (!learnerEmail && !isPreview) return;
+    // Seule l'équipe en prévisualisation a besoin de reporter son contexte.
+    const staff = readStaffPreview(window.location.search, isStaff);
+    if (!staff.email && !staff.preview) return;
     root.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
       const raw = a.getAttribute("href");
       if (!raw) return;
@@ -244,11 +240,11 @@ export default function LmsCoursePlayer() {
         /(^|\.)super-tools\./.test(u.hostname);
       if (!sameApp) return;
       if (!/^\/lms\/[^/?#]+\/player$/.test(u.pathname)) return;
-      if (learnerEmail && !u.searchParams.get("email")) u.searchParams.set("email", learnerEmail);
-      if (isPreview && u.searchParams.get("preview") !== "admin") u.searchParams.set("preview", "admin");
+      if (staff.email && !u.searchParams.get("email")) u.searchParams.set("email", staff.email);
+      if (staff.preview && u.searchParams.get("preview") !== "admin") u.searchParams.set("preview", "admin");
       a.setAttribute("href", `${u.pathname}?${u.searchParams.toString()}`);
     });
-  }, [selectedLessonId, lessonBlocks, learnerEmail, isPreview]);
+  }, [selectedLessonId, lessonBlocks, isStaff, isPreview]);
 
 
   const selectedLesson = orderedLessons.find((l) => l.id === selectedLessonId);
@@ -299,11 +295,7 @@ export default function LmsCoursePlayer() {
     if (first) setSelectedLessonId(first.id);
   }, [lessonsByModule]);
   const handleSidebarViewChange = useCallback((view: string) => {
-    const qs = new URLSearchParams();
-    if (learnerEmail) qs.set("email", learnerEmail);
-    if (isPreview) qs.set("preview", "admin");
-    qs.set("view", view);
-    navigate(`/lms/${courseId}/home?${qs.toString()}`);
+    navigate(lmsCourseHref(courseId ?? "", "home", { view }));
   }, [courseId, learnerEmail, isPreview, navigate]);
 
 
@@ -984,11 +976,7 @@ function HomeMenuLink({
   onClick?: () => void;
 }) {
   if (!courseId) return null;
-  const params = new URLSearchParams();
-  if (learnerEmail) params.set("email", learnerEmail);
-  if (isPreview) params.set("preview", "admin");
-  const qs = params.toString();
-  const href = `/lms/${courseId}/home${qs ? `?${qs}` : ""}`;
+  const href = lmsCourseHref(courseId, "home");
   return (
     <a
       href={href}

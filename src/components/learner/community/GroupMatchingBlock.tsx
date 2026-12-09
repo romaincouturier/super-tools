@@ -2,6 +2,7 @@ import { Loader2, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { getInitials } from "@/lib/stringUtils";
+import { ANONYMOUS_LEARNER, shortLearnerName } from "./authorDisplay";
 import {
   useGroupMatchingConfig,
   useMyGroupRegistration,
@@ -13,9 +14,14 @@ import {
   type GroupMatchingMember,
 } from "@/hooks/useGroupMatching";
 
+/** Même règle que la communauté : « Prénom + initiale », jamais de morceau d'adresse. */
+function memberName(member: GroupMatchingMember): string {
+  return shortLearnerName(member.first_name, member.last_name) ?? ANONYMOUS_LEARNER;
+}
+
 function MemberAvatar({ member, size = 7 }: { member: GroupMatchingMember; size?: number }) {
-  const name = [member.first_name, member.last_name].filter(Boolean).join(" ") || member.learner_email.split("@")[0];
-  const initials = getInitials(member.first_name ?? "", member.last_name ?? "", member.learner_email.slice(0, 2).toUpperCase());
+  const name = memberName(member);
+  const initials = getInitials(member.first_name ?? "", member.last_name ?? "", "·");
   const px = size * 4;
   return (
     <div
@@ -39,7 +45,7 @@ function GroupRow({ group }: { group: GroupMatchingGroup }) {
         ))}
       </div>
       <span className="text-xs" style={{ color: "var(--st-ink-muted)" }}>
-        {group.members.map((m) => [m.first_name, m.last_name].filter(Boolean).join(" ") || m.learner_email.split("@")[0]).join(" · ")}
+        {group.members.map(memberName).join(" · ")}
       </span>
     </div>
   );

@@ -1,3 +1,4 @@
+import { lmsCourseHref } from "@/lib/learnerLinks";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -391,7 +392,7 @@ export function FormationItem({
   const hasElearning = !!training.lms_course_id;
 
   const continueUrl = hasElearning
-    ? `/lms/${training.lms_course_id}/home?email=${encodeURIComponent(email)}${training.last_lesson_id ? `&lesson=${training.last_lesson_id}` : ""}`
+    ? lmsCourseHref(training.lms_course_id, "home", { lessonId: training.last_lesson_id })
     : null;
 
   const hasDocuments = hasLearnerDocuments(training, questionnaire, evaluation);
@@ -462,7 +463,7 @@ export function FormationItem({
                   ? <><RotateCcw size={13} /> Reprendre</>
                   : <><Play size={13} /> Commencer</>}
             </Link>
-            <Link to={`/lms/${training.lms_course_id}/home?email=${encodeURIComponent(email)}`}
+            <Link to={lmsCourseHref(training.lms_course_id, "home")}
               className="flex items-center justify-center gap-1.5 text-sm font-medium px-4 py-2 rounded-full border transition-all hover:bg-black/5 w-full sm:w-auto"
               style={{ borderColor: "rgba(16,24,32,0.15)", color: "var(--st-ink)" }}>
               Accueil du cours

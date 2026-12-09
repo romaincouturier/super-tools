@@ -1,23 +1,19 @@
 /**
  * Liens supports de formation dans les emails.
  *
- * Le player LMS public identifie l'apprenant par le paramètre ?email= de
- * l'URL (pas de login). Tout lien vers /formation-support/ ou /lms/ envoyé
- * par email DOIT donc être personnalisé par destinataire, sinon le
- * participant obtient "Accès non autorisé" (règle 035 d'IMPROVEMENTS.md).
+ * Les pages de cours exigent une connexion : l'apprenant est identifié par sa
+ * session, jamais par l'URL. Aucun lien envoyé par email ne doit donc porter
+ * d'adresse (`?email=`), qui resterait dans l'historique et les transferts.
  *
- * Deux mécanismes complémentaires :
- *  - resolveSupportsUrlBase() + appendEmailParam() pour la variable
- *    {{supports_url}} des templates ;
- *  - personalizeSupportsLinks() en balayage final sur le HTML, qui couvre
- *    aussi les liens collés en dur dans un template personnalisé.
+ *  - resolveSupportsUrlBase() construit la variable {{supports_url}} ;
+ *  - personalizeSupportsLinks() balaie le HTML final et retire un éventuel
+ *    `email=` des liens internes collés en dur dans un template personnalisé.
+ *  - appendEmailParam() est conservé pour ses appelants et ne modifie plus
+ *    l'URL.
  */
 
-export function appendEmailParam(url: string, email: string | null | undefined): string {
-  if (!url || !email) return url;
-  if (/[?&]email=/.test(url)) return url;
-  const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}email=${encodeURIComponent(email)}`;
+export function appendEmailParam(url: string, _email: string | null | undefined): string {
+  return url;
 }
 
 /**
@@ -45,22 +41,24 @@ export async function resolveSupportsUrlBase(
 }
 
 /**
- * Ajoute ?email=<destinataire> à tous les liens internes vers les supports
- * (/formation-support/, /lms/) présents dans un contenu texte ou HTML, s'il
- * manque. Les URLs externes (Drive, Notion, ...) ne sont pas modifiées.
+ * Retire le paramètre `email` des liens internes vers les supports
+ * (/formation-support/, /lms/) présents dans un contenu texte ou HTML.
+ * Les URLs externes (Drive, Notion, ...) ne sont pas modifiées.
  */
 export function personalizeSupportsLinks(
   content: string,
-  email: string | null | undefined,
+  _email?: string | null,
 ): string {
-  if (!content || !email) return content;
+  if (!content) return content;
   return content.replace(
     /https?:\/\/[^\s"'<>()]+\/(?:formation-support|lms)\/[^\s"'<>()]*/g,
     (match) => {
-      // Ne pas absorber la ponctuation de fin de phrase dans l'URL.
       const trailing = match.match(/[.,;:!]+$/)?.[0] ?? "";
       const url = trailing ? match.slice(0, -trailing.length) : match;
-      return appendEmailParam(url, email) + trailing;
+      const cleaned = url
+        .replace(/([?&])email=[^&#]*&?/g, "$1")
+        .replace(/[?&]$/, "");
+      return cleaned + trailing;
     },
   );
 }

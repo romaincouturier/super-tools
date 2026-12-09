@@ -1,7 +1,7 @@
 /**
  * Tests for supports-url helpers — personalization of LMS/support links in
- * emails. The public LMS player identifies the learner via the ?email= URL
- * param; a link without it shows "Accès non autorisé" (rule 035).
+ * emails. Course pages identify the learner from the session only, so no
+ * emailed link may carry an address (rule 035).
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -13,53 +13,29 @@ import {
 const BASE = "https://super-tools.lovable.app";
 
 describe("appendEmailParam", () => {
-  it("appends email as first query param", () => {
-    expect(appendEmailParam(`${BASE}/formation-support/t1`, "a@b.fr"))
-      .toBe(`${BASE}/formation-support/t1?email=a%40b.fr`);
-  });
-
-  it("appends with & when a query string exists", () => {
-    expect(appendEmailParam(`${BASE}/formation-support/t1?lesson=l1`, "a@b.fr"))
-      .toBe(`${BASE}/formation-support/t1?lesson=l1&email=a%40b.fr`);
-  });
-
-  it("does not duplicate an existing email param", () => {
-    const url = `${BASE}/formation-support/t1?email=x%40y.fr`;
-    expect(appendEmailParam(url, "a@b.fr")).toBe(url);
-  });
-
-  it("returns the url unchanged without email, and empty url unchanged", () => {
-    expect(appendEmailParam(`${BASE}/x`, null)).toBe(`${BASE}/x`);
+  it("ne met plus jamais d'adresse dans l'URL", () => {
+    expect(appendEmailParam(`${BASE}/formation-support/t1`, "a@b.fr")).toBe(`${BASE}/formation-support/t1`);
+    expect(appendEmailParam(`${BASE}/lms/c1/home?lesson=l1`, "a@b.fr")).toBe(`${BASE}/lms/c1/home?lesson=l1`);
     expect(appendEmailParam("", "a@b.fr")).toBe("");
   });
 });
 
 describe("personalizeSupportsLinks", () => {
-  it("personalizes /formation-support/ links in html", () => {
+  it("laisse les liens internes sans adresse", () => {
     const html = `<a href="${BASE}/formation-support/t1">supports</a>`;
-    expect(personalizeSupportsLinks(html, "a@b.fr"))
-      .toBe(`<a href="${BASE}/formation-support/t1?email=a%40b.fr">supports</a>`);
-  });
-
-  it("personalizes /lms/ player links pasted in a custom template", () => {
-    const text = `Le cours : ${BASE}/lms/c1/player`;
-    expect(personalizeSupportsLinks(text, "a@b.fr"))
-      .toBe(`Le cours : ${BASE}/lms/c1/player?email=a%40b.fr`);
-  });
-
-  it("leaves external urls untouched", () => {
-    const html = `<a href="https://drive.google.com/xyz">Drive</a>`;
     expect(personalizeSupportsLinks(html, "a@b.fr")).toBe(html);
   });
 
-  it("does not absorb sentence punctuation into the url", () => {
-    const text = `Voici le lien : ${BASE}/formation-support/t1.`;
-    expect(personalizeSupportsLinks(text, "a@b.fr"))
-      .toBe(`Voici le lien : ${BASE}/formation-support/t1?email=a%40b.fr.`);
+  it("retire une adresse collée en dur dans un lien interne, en gardant le reste", () => {
+    expect(personalizeSupportsLinks(`${BASE}/lms/c1/player?email=x%40y.fr&lesson=l1`, "a@b.fr"))
+      .toBe(`${BASE}/lms/c1/player?lesson=l1`);
+    expect(personalizeSupportsLinks(`Voici : ${BASE}/lms/c1/home?lesson=l1&email=x%40y.fr.`, "a@b.fr"))
+      .toBe(`Voici : ${BASE}/lms/c1/home?lesson=l1.`);
+    expect(personalizeSupportsLinks(`${BASE}/lms/c1/home?email=x%40y.fr`, null)).toBe(`${BASE}/lms/c1/home`);
   });
 
-  it("skips links that already carry an email param", () => {
-    const html = `${BASE}/formation-support/t1?email=x%40y.fr`;
+  it("ne touche pas aux liens externes", () => {
+    const html = `<a href="https://drive.google.com/xyz?email=a@b.fr">Drive</a>`;
     expect(personalizeSupportsLinks(html, "a@b.fr")).toBe(html);
   });
 });

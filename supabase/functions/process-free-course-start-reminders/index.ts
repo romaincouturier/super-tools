@@ -69,7 +69,7 @@ async function buildReminder(supabase: any, course: any, email: string, appUrl: 
     blocks: {
       course_button: ctaButton(
         "Commencer la formation",
-        `${appUrl}/lms/${encodeURIComponent(course.id)}/home?email=${encodeURIComponent(email)}`,
+        `${appUrl}/lms/${encodeURIComponent(course.id)}/home`,
       ),
     },
   });

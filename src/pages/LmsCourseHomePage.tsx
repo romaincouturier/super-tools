@@ -1,3 +1,5 @@
+import { lmsCourseHref, communityHref } from "@/lib/learnerLinks";
+import { useLearnerIdentity } from "@/hooks/useLearnerIdentity";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
 import DOMPurify from "dompurify";
@@ -54,7 +56,7 @@ import {
   AlertCircle,
   Bell,
 } from "lucide-react";
-import CourseHomeSidebar, { CommunitySidebarPreview, CommunityCtaButton, communityUrlWithContext, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
+import CourseHomeSidebar, { CommunitySidebarPreview, CommunityCtaButton, type ModuleStatus } from "@/components/lms/CourseHomeSidebar";
 import LmsCourseLayout from "@/components/lms/LmsCourseLayout";
 import AcademyIllustration from "@/components/lms/AcademyIllustration";
 import { academyIllustration, customHeaderIllustration } from "@/lib/academyIllustrations";
@@ -889,15 +891,7 @@ function CommunitySection({ email, isPreview = false }: { email?: string; isPrev
           ))}
         </div>
         <button
-          onClick={async () => {
-            let resolvedEmail = email ?? "";
-            if (!resolvedEmail) {
-              const { data: { user } } = await supabase.auth.getUser();
-              resolvedEmail = user?.email ?? "";
-            }
-            if (resolvedEmail) sessionStorage.setItem("learner_email", resolvedEmail);
-            window.location.href = communityUrlWithContext(null, null, isPreview ? resolvedEmail : null);
-          }}
+          onClick={() => { window.location.href = communityHref(); }}
           className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-all hover:-translate-y-px"
           style={{ background: "var(--st-yellow)", color: "#101820", fontFamily: "inherit" }}
         >
@@ -919,8 +913,9 @@ export default function LmsCourseHomePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const email = normalizeEmail(searchParams.get("email")) ?? "";
-  const isPreview = searchParams.get("preview") === "admin";
+  // L'identité vient de la session ; la prévisualisation est réservée à l'équipe.
+  const { email, isStaff } = useLearnerIdentity(normalizeEmail(searchParams.get("email")) ?? "");
+  const isPreview = isStaff && searchParams.get("preview") === "admin";
   const initialLessonId = searchParams.get("lesson");
 
   const { data: course, isLoading: courseLoading, error: courseError, refetch: refetchCourse } = useCourse(courseId);
@@ -1058,18 +1053,12 @@ export default function LmsCourseHomePage() {
       completionPct > 0
         ? firstIncomplete?.id || firstLessonOfFirstModule || allLessons[0]?.id || ""
         : firstLessonOfFirstModule || allLessons[0]?.id || "";
-    const base = isPreview
-      ? `/lms/${courseId}/player?preview=admin`
-      : `/lms/${courseId}/player?email=${encodeURIComponent(email)}`;
-    navigate(targetLesson ? `${base}&lesson=${targetLesson}` : base);
+    navigate(lmsCourseHref(courseId ?? "", "player", { lessonId: targetLesson || null }));
   };
 
   const handleModuleClick = (moduleId: string) => {
     const firstLessonInModule = allLessons.find((l) => l.module_id === moduleId);
-    const base = isPreview
-      ? `/lms/${courseId}/player?preview=admin`
-      : `/lms/${courseId}/player?email=${encodeURIComponent(email)}`;
-    navigate(firstLessonInModule ? `${base}&lesson=${firstLessonInModule.id}` : base);
+    navigate(lmsCourseHref(courseId ?? "", "player", { lessonId: firstLessonInModule?.id ?? null }));
   };
 
   // Best meeting for LiveBanner: current live → next upcoming → most recent past

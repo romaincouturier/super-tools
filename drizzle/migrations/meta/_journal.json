@@ -680,6 +680,34 @@
       "when": 1796799674106,
       "tag": "0096_lesson_restructure_accept_upcoming_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796821542834,
+      "tag": "0097_learner_evaluation_course_session_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796821682595,
+      "tag": "0098_learner_community_identity_masking",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796821714592,
+      "tag": "0099_learner_deposit_reactions_masking",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796821835217,
+      "tag": "0100_learner_shared_work_notice",
+      "breakpoints": true
     }
   ]
 }
