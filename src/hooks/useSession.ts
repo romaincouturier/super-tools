@@ -7,3 +7,15 @@ export function useSession(): SessionState {
   if (!ctx) throw new Error("useSession doit être utilisé dans un SessionProvider");
   return ctx;
 }
+
+/**
+ * Indique si une session authentifiée active est établie (apprenant ou staff).
+ * Utilisé pour bloquer les requêtes vers les vues `*_learner` tant que la
+ * session n'est pas prête (ou après déconnexion / redirection vers /connexion).
+ * Hors `SessionProvider` (tests unitaires isolés), renvoie `true`.
+ */
+export function useHasAuthenticatedSession(): boolean {
+  const ctx = useContext(SessionContext);
+  if (!ctx) return true;
+  return ctx.status === "learner" || ctx.status === "staff";
+}

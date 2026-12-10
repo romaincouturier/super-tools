@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadDepositFile, createDeposit } from "@/services/lms-work-deposit";
+import { useHasAuthenticatedSession } from "@/hooks/useSession";
 
 // Dépôts de travaux de l'apprenant
 export function useLearnerWorkDeposits(email: string | null) {
@@ -63,6 +64,7 @@ export function useCreatePortfolioDeposit() {
 
 // Dépôts partagés des autres apprenants (Espace de pratique)
 export function usePracticeDeposits(courseIds: string[], learnerEmail?: string | null) {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: ["practice_deposits", courseIds, learnerEmail ?? null],
     queryFn: async () => {
@@ -110,7 +112,7 @@ export function usePracticeDeposits(courseIds: string[], learnerEmail?: string |
         };
       });
     },
-    enabled: courseIds.length > 0,
+    enabled: hasSession && courseIds.length > 0,
   });
 }
 

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolveContentType } from "@/lib/file-utils";
 import { todayAsISO } from "@/lib/dateFormatters";
 import { fetchStaffPublicProfiles } from "@/lib/supabase-helpers";
+import { useHasAuthenticatedSession } from "@/hooks/useSession";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -206,9 +207,10 @@ export interface CommunitySpace {
 
 /** Espaces de communauté (thématiques + communautés privées intra) de l'utilisateur connecté. */
 export function useCommunitySpaces(enabled = true) {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: ["community_spaces"],
-    enabled,
+    enabled: hasSession && enabled,
     queryFn: async (): Promise<CommunitySpace[]> => {
       const { data, error } = await db.rpc("get_community_spaces");
       if (error) throw error;
@@ -235,6 +237,7 @@ export function usePracticePosts(
   options?: PracticePostsFilter,
   isAdmin = false,
 ) {
+  const hasSession = useHasAuthenticatedSession();
   const lessonFilter = options?.lessonId ?? null;
   const courseFilter = options?.courseId ?? null;
   const courseIdsFilter = options?.courseIds ?? null;
@@ -393,13 +396,14 @@ export function usePracticePosts(
         };
       });
     },
-    enabled: !!learnerEmail,
+    enabled: hasSession && !!learnerEmail,
   });
 }
 
 // ── Comments ─────────────────────────────────────────────────────────────────
 
 export function usePracticeComments(postId: string | null, learnerEmail: string | null, isAdmin = false) {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: [...COMMENTS_KEY(postId ?? ""), isAdmin],
     queryFn: async (): Promise<PracticeComment[]> => {
@@ -432,7 +436,7 @@ export function usePracticeComments(postId: string | null, learnerEmail: string 
         };
       });
     },
-    enabled: !!postId && !!learnerEmail,
+    enabled: hasSession && !!postId && !!learnerEmail,
   });
 }
 
@@ -476,6 +480,7 @@ export interface MyPracticeComment {
 }
 
 export function useMyPracticeComments(learnerEmail: string | null) {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: ["practice_my_comments", learnerEmail],
     queryFn: async (): Promise<MyPracticeComment[]> => {
@@ -506,7 +511,7 @@ export function useMyPracticeComments(learnerEmail: string | null) {
         };
       });
     },
-    enabled: !!learnerEmail,
+    enabled: hasSession && !!learnerEmail,
   });
 }
 
@@ -631,6 +636,7 @@ export function useVotePracticePoll(learnerEmail: string | null) {
 export interface PopularHashtag { tag: string; post_count: number }
 
 export function usePracticePopularHashtags(learnerEmail: string | null, limit = 5) {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: ["practice_popular_hashtags", learnerEmail, limit],
     queryFn: async (): Promise<PopularHashtag[]> => {
@@ -640,7 +646,7 @@ export function usePracticePopularHashtags(learnerEmail: string | null, limit = 
       if (error) throw error;
       return ((data || []) as { tag: string; post_count: number | string }[]).map((r) => ({ tag: r.tag, post_count: Number(r.post_count) }));
     },
-    enabled: !!learnerEmail,
+    enabled: hasSession && !!learnerEmail,
   });
 }
 

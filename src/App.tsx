@@ -160,6 +160,11 @@ const isTransientSchemaCacheError = (error: unknown): boolean => {
   return e.code === "PGRST002" || (e.message ?? "").includes("schema cache");
 };
 
+const isPermissionDeniedError = (error: unknown): boolean => {
+  const e = error as { code?: string } | null;
+  return e?.code === "42501";
+};
+
 const queryClient = new QueryClient({
   // Règle [037] : toute erreur de query/mutation remonte à Sentry, même si
   // elle est ensuite absorbée par un toast local.
@@ -182,7 +187,11 @@ const queryClient = new QueryClient({
       gcTime: 1000 * 60 * 30, // 30 minutes
       refetchOnWindowFocus: false,
       retry: (failureCount, error) =>
-        isTransientSchemaCacheError(error) ? failureCount < 5 : failureCount < 3,
+        isPermissionDeniedError(error)
+          ? false
+          : isTransientSchemaCacheError(error)
+            ? failureCount < 5
+            : failureCount < 3,
       retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     },
   },

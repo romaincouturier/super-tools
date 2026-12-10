@@ -5,10 +5,12 @@ import React from "react";
 import {
   useLessonTitle,
   useCourseTitle,
+  usePracticePosts,
   usePracticePopularHashtags,
   usePracticeComments,
   useMyPracticeComments,
 } from "./usePracticeFeed";
+import { SessionContext, type SessionState, type SessionStatus } from "@/contexts/SessionProvider";
 
 // ── Mock ──────────────────────────────────────────────────────────────────────
 
@@ -267,5 +269,55 @@ describe("useMyPracticeComments", () => {
     setTableResult("practice_post_comments", { data: null, error: { message: "network error" } });
     const { result } = renderHook(() => useMyPracticeComments("a@b.com"), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+// ── Garde de session (ne pas interroger practice_posts_learner sans session) ──
+
+function makeSessionWrapper(status: SessionStatus) {
+  const sessionValue: SessionState = {
+    status,
+    user: status === "learner" || status === "staff" ? ({ id: "u1", email: "a@b.com" } as SessionState["user"]) : null,
+    email: status === "learner" || status === "staff" ? "a@b.com" : null,
+    isStaff: status === "staff",
+    mustChangePassword: false,
+    passwordSet: true,
+    refresh: async () => {},
+    signOut: async () => {},
+  };
+  return function SessionWrapper({ children }: { children: React.ReactNode }) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    return React.createElement(
+      QueryClientProvider,
+      { client: qc },
+      React.createElement(SessionContext.Provider, { value: sessionValue }, children),
+    );
+  };
+}
+
+describe("usePracticePosts — garde de session", () => {
+  it("n'appelle pas practice_posts_learner quand la session est anonyme (ex. /connexion)", () => {
+    const { result } = renderHook(() => usePracticePosts("a@b.com", 3), {
+      wrapper: makeSessionWrapper("anon"),
+    });
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("n'appelle pas practice_posts_learner tant que la session est en chargement", () => {
+    const { result } = renderHook(() => usePracticePosts("a@b.com", 3), {
+      wrapper: makeSessionWrapper("loading"),
+    });
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("interroge practice_posts_learner une fois la session apprenant établie", async () => {
+    setTableResult("practice_posts_learner", { data: [], error: null });
+    const { result } = renderHook(() => usePracticePosts("a@b.com", 3), {
+      wrapper: makeSessionWrapper("learner"),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockFrom).toHaveBeenCalledWith("practice_posts_learner");
   });
 });

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
+import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAccessLevel } from "@/lib/accessLevel";
 import { reportHandledError } from "@/lib/sentry";
@@ -35,6 +36,7 @@ export const SessionContext = createContext<SessionState | null>(null);
 const RESOLVE_TIMEOUT_MS = 8000;
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useContext(QueryClientContext);
   const [status, setStatus] = useState<SessionStatus>("loading");
   const [user, setUser] = useState<User | null>(null);
   const [isStaff, setIsStaff] = useState(false);
@@ -95,6 +97,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted.current) return;
       if (event === "SIGNED_OUT") {
+        void queryClient?.cancelQueries();
+        queryClient?.clear();
         void resolve(null);
         return;
       }
@@ -108,7 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timeout);
       subscription.unsubscribe();
     };
-  }, [resolve]);
+  }, [queryClient, resolve]);
 
   const refresh = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -116,6 +120,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [resolve]);
 
   const signOut = useCallback(async () => {
+    await queryClient?.cancelQueries();
+    queryClient?.clear();
     await supabase.auth.signOut();
     // RG-13 : rien de l'apprenant ne survit à la déconnexion.
     try {
@@ -124,7 +130,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       reportHandledError(`signOut: sessionStorage indisponible (${String(error)})`);
     }
     await resolve(null);
-  }, [resolve]);
+  }, [queryClient, resolve]);
 
   const value = useMemo<SessionState>(
     () => ({

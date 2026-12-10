@@ -7,7 +7,7 @@ vi.mock("react", async (orig) => ({
   useContext: () => h.value,
 }));
 
-import { useSession } from "./useSession";
+import { useSession, useHasAuthenticatedSession } from "./useSession";
 
 describe("useSession", () => {
   it("rend l'état de session fourni par le provider", () => {
@@ -27,5 +27,26 @@ describe("useSession", () => {
     h.value = undefined;
 
     expect(() => useSession()).toThrow("useSession doit être utilisé dans un SessionProvider");
+  });
+});
+
+describe("useHasAuthenticatedSession", () => {
+  it("renvoie false tant que la session est en chargement, anonyme ou sans accès", () => {
+    for (const status of ["loading", "anon", "none"] as const) {
+      h.value = { status };
+      expect(useHasAuthenticatedSession()).toBe(false);
+    }
+  });
+
+  it("renvoie true pour un apprenant ou un membre staff authentifié", () => {
+    for (const status of ["learner", "staff"] as const) {
+      h.value = { status };
+      expect(useHasAuthenticatedSession()).toBe(true);
+    }
+  });
+
+  it("renvoie true hors SessionProvider (tests unitaires isolés)", () => {
+    h.value = null;
+    expect(useHasAuthenticatedSession()).toBe(true);
   });
 });

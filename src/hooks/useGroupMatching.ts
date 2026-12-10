@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useHasAuthenticatedSession } from "@/hooks/useSession";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -149,8 +150,10 @@ export function useUnassignedRegistrations(postId: string | null) {
 }
 
 export function useAllMatchingPosts() {
+  const hasSession = useHasAuthenticatedSession();
   return useQuery({
     queryKey: ALL_POSTS_KEY,
+    enabled: hasSession,
     queryFn: async () => {
       const { data: configs, error } = await (supabase as any)
         .from("group_matching_configs")
