@@ -1,5 +1,9 @@
 # Roadmap
 
+## Rappel formateur : suggestions de stories (2026-12-10)
+- [x] Corriger uniquement le prompt et le parsing des phrases, avec repli sûr et tests de régression (21 tests réussis, 103/103 règles).
+- [x] Déployer le correctif sans déclencher de rappel ni modifier le cron ; aucun email envoyé pendant la vérification.
+
 ## Audit de l'espace apprenant (2026-12-09, dans un brouillon, rien en ligne avant acceptation)
 - [x] P1 : plus d'adresse dans les liens (anciens liens nettoyés, aperçu réservé au staff), noms « Prénom + initiale » à l'écran et côté serveur, adresses des autres participants masquées. Vérifié à l'écran avec un compte apprenant d'exemple.
 - [x] Point 3 annulé : partage automatique rétabli, choix de visibilité et information de premier partage supprimés ; champ de profil inutilisé marqué obsolète (suppression physique refusée par la protection contre les changements incompatibles).

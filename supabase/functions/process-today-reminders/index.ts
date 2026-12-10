@@ -7,6 +7,7 @@ import { getAppUrls } from "../_shared/app-urls.ts";
 import { processTemplate, emailButton, templateTextToHtml } from "../_shared/templates.ts";
 import { tuVousSuffix, fetchTemplateOrDefault, logEmailActivity } from "../_shared/email-helpers.ts";
 import { aiChat } from "../_shared/ai.ts";
+import { STORY_PHRASES_SYSTEM, trainerStoryPhrasesHtml } from "../_shared/trainer-story-phrases.ts";
 import { personalizeSupportsLinks } from "../_shared/supports-url.ts";
 import { appendTrainingCommunity } from "../_shared/training-community.ts";
 import { fetchAccessVenues, resolveTrainingAccess, includeAccessInstructions, accessInstructionsHtml } from "../_shared/training-access.ts";
@@ -370,10 +371,7 @@ serve(async (req) => {
 
           const hasAttendance = (attendanceCount || 0) > 0;
 
-          // Generate 4-6 AI-suggested Instagram/LinkedIn story phrases, tailored
-          // to this training. Best-effort: on failure we fall back to a generic
-          // block so the email always goes out.
-          let storyPhrasesHtml = "";
+          let storyPhrasesHtml = trainerStoryPhrasesHtml("");
           try {
             const objectives = Array.isArray((training as any).objectives)
               ? ((training as any).objectives as string[]).filter(Boolean).join(" • ")
@@ -390,20 +388,13 @@ serve(async (req) => {
               tier: "fast",
               temperature: 0.8,
               maxTokens: 500,
-              system: "Tu es responsable de communication d'un organisme de formation. Tu écris des phrases courtes, sincères, orales, pour des stories Instagram/LinkedIn face cam. Pas d'emojis, pas de hashtags, pas de guillemets.",
+              system: STORY_PHRASES_SYSTEM,
               messages: [{
                 role: "user",
-                content: `Propose 5 amorces de phrases (une par ligne, sans numérotation) que le formateur peut dire face cam en story aujourd'hui, en lien avec cette formation. Mix "avant la journée" et "à chaud en fin de journée". Ton direct, incarné, 1 phrase par ligne max 20 mots.\n\n${promptContext}`,
+                content: `Écris uniquement 3 à 5 phrases que le formateur peut dire face caméra aujourd'hui, une par ligne. Alterne avant la journée et à chaud en fin de journée. Aucun autre texte.\n\nContexte de la formation :\n${promptContext}`,
               }],
             });
-            const phrases = raw
-              .split("\n")
-              .map((l) => l.replace(/^[-*•\d.)\s]+/, "").trim())
-              .filter((l) => l.length > 3)
-              .slice(0, 6);
-            if (phrases.length > 0) {
-              storyPhrasesHtml = "<ul>" + phrases.map((p) => `<li>${p.replace(/</g, "&lt;")}</li>`).join("") + "</ul>";
-            }
+            storyPhrasesHtml = trainerStoryPhrasesHtml(raw);
           } catch (e) {
             console.warn("[process-today-reminders] Story phrases generation failed:", e);
           }
