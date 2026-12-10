@@ -1,4 +1,5 @@
 import { attachSocialVisual, listSocialPostsToImport } from "../_shared/social-visual-tools.ts";
+import { importMediaFromUrls, MEDIA_IMPORT_SOURCE_TYPES } from "../_shared/media-url-import.ts";
 import { columnHint, isMissingColumnError } from "../_shared/sql-error-hint.ts";
 import { IMAGE_CROP_SCHEMA } from "../_shared/media-image.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -153,6 +154,8 @@ import {
  *                           par l'agent (PNG, SVG, HTML, MD, PDF) aux
  *                           documents de la mission. Création seule : jamais
  *                           d'écrasement ni de suppression
+ *   - upload_media_from_url : importe des images depuis leur URL (https public,
+ *                           jpg/png/webp/gif, 10 Mo) dans le stockage SuperTools
  *   - attach_social_visual : rapatrie un export Canva (export-download.canva.com
  *                           seulement) dans la Médiathèque et le pose comme
  *                           visuel d'une déclinaison sociale non publiée
@@ -390,6 +393,7 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - save_mission_note : crée ou met à jour une page de mission, pour capitaliser un travail long hors de la conversation. HTML simple, <svg> accepté pour incruster un schéma vectoriel.
 - save_opportunity_document : attache un fichier (PDF, image, texte) aux documents d'une opportunité CRM, additif.
 - save_mission_document : attache un fichier produit ici (PNG, SVG, HTML, Markdown, PDF) aux documents de la mission, où il devient un livrable téléchargeable et envoyable au client.
+- upload_media_from_url : importe 1 à 20 images (jpg, png, webp, gif ; 10 Mo max ; https public uniquement) depuis leur URL, soit pour une leçon (lesson_id : image seulement stockée, la leçon n'est pas modifiée), soit dans la médiathèque d'un enregistrement (source_type + source_id, tags facultatifs). Renvoie l'URL publique définitive de chaque image : l'appeler avant de créer un bloc image ou galerie, puis utiliser ces URL dans le bloc.
 - attach_social_visual : rapatrie un export Canva (URL signée export-download.canva.com, PNG/JPEG/PDF, 25 Mo max) dans la Médiathèque et le rattache comme visuel d'une déclinaison sociale ; source_urls (une URL par page) remplace toute la série d'images d'un carrousel ; avec canva_design_id (et page), le média de ce design est remplacé (replaced: true), sinon réutilisé si contenu identique (sha256) ; refusé sur une déclinaison publiée.
 - list_social_posts_to_import : déclinaisons non publiées avec lien Canva sans fichier, ou dont le lien a changé depuis le dernier import, avec le nombre d'images attachées (lecture seule). Les tables social_posts, social_content_groups et social_channels sont lisibles par query_database.
 - save_mission_activity : ajoute une activité au journal d'une mission (description + date obligatoires, durée en heures/jours/demi-journées, montant facturable facultatif). Une durée de 0 correspond à une action programmée sans temps consommé. Écriture additive.
@@ -591,6 +595,23 @@ const MCP_TOOLS = [
         },
       },
       required: ["mission_id", "title", "content"],
+    },
+  },
+  {
+    name: "upload_media_from_url",
+    description:
+      "Importer une ou plusieurs images depuis leur URL dans la médiathèque SuperTools. À utiliser avant de créer un bloc image ou galerie. Server-side download: https only, at most 3 redirects, public addresses only (local, private, internal and cloud metadata addresses are refused). Accepted on real content: jpg, png, webp, gif (SVG refused), 10 MB max per image. Destination: EITHER lesson_id (image stored in the LMS storage only; the lesson and its blocks are NOT modified, use the returned public_url in an image or gallery block) OR source_type + source_id (image stored and added to the media table of that record, with optional tags). Returns one result per URL with the final public_url; one failure does not cancel the others. Staff only, every import is logged.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        urls: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20, description: "1 to 20 https image URLs" },
+        file_name: { type: "string", description: "Optional file name, only when a single URL is given (extension is set from the real type)" },
+        lesson_id: { type: "string", description: "UUID of the LMS lesson the images are for (stored only, lesson untouched). Do not combine with source_type/source_id." },
+        source_type: { type: "string", enum: [...MEDIA_IMPORT_SOURCE_TYPES], description: "Record type owning the media (with source_id)" },
+        source_id: { type: "string", description: "UUID of the record owning the media (with source_type)" },
+        tags: { type: "array", items: { type: "string" }, description: "Optional tags on the media rows (source_type + source_id only, max 20)" },
+      },
+      required: ["urls"],
     },
   },
   {
@@ -2265,6 +2286,13 @@ async function callTool(
         return textResult(`List error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
+    case "upload_media_from_url": {
+      try {
+        return textResult(JSON.stringify(await importMediaFromUrls(supabase, args, await getAllowedUserId(supabase), log)));
+      } catch (e) {
+        return textResult(`Import error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
     case "attach_social_visual": {
       try {
         return textResult(
@@ -3275,7 +3303,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.23.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.24.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }

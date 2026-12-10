@@ -14,7 +14,7 @@
 - [x] Point 7 : bouton « Relever les durées » (cours entier et leçon) lisant les vidéos dans le navigateur de l'équipe, sans clé YouTube ; durée et type enregistrés sur la leçon, blocs intacts ; saisie manuelle prioritaire ; mention des vidéos au forfait ; type calculé affiché à l'apprenant. Vérifié à l'écran avec un lecteur YouTube simulé (le vrai est bloqué dans le bac à sable) : à rejouer par Romain sur le vrai cours après acceptation. Aucune leçon existante écrite sans clic.
 - [x] Galerie en grille : image entière, encart de même hauteur, légende dessous, agrandissement au clic, 2 colonnes sur mobile ; carrousel inchangé. Vérifié à 1280, 834 et 390 px.
 - [x] Discussion de bas de leçon visible en aperçu admin, réponse sous le nom du membre de l'équipe, sans alerte « nouveau commentaire ». Vérifié à l'écran avec un compte équipe de test.
-- [ ] Outil `upload_media_from_url` : à construire depuis la conversation principale (SVG exclus ; avec lesson_id, image seulement stockée). Après acceptation, redéployer aussi le serveur MCP historique pour le changement d'ordre des leçons.
+- [x] Outil `upload_media_from_url` construit (serveur MCP historique 1.24.0, 58 tests) et serveur redéployé après acceptation du brouillon. Appel réel depuis l'assistant de Romain : non essayé (connexion protégée par sa clé personnelle).
 - [x] Textes de l'accueil validés et appliqués : « On reprend là où vous en étiez ? » / « Reprendre » pendant ; « Bravo, vous êtes allé·e jusqu'au bout ! » / « Revoir les leçons » après.
 - [ ] Largeurs 834 et 390 px, compte staff en aperçu : non vérifiés à l'écran.
 
