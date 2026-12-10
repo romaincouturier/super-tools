@@ -525,3 +525,6 @@
 - [x] Catalogue pictos, accroches et pied de leçon sans modifier les contenus existants.
 - [x] Parcours connecté et progression relue, 35 types de blocs sans débordement desktop/tablette/mobile, Metropolis chargée ; 3 479 tests réussis, 103 règles et compilation automatique OK. Exemples fictifs uniquement dans ce brouillon.
 - [ ] Pictos WebP (URLs refusées 403), arcs, crayonnés, soleil et flèche : fichiers de charte attendus.
+
+## MCP : instructions d'accès dans update_training (2026-12-10)
+- [x] Champ `access_instructions` ajouté à `update_training` (serveur 1.23.0, redéployé), 2 tests ; session Cegid du 16/12 renseignée directement en base et tracée. Appel réel de l'outil par l'assistant MCP : non testé.

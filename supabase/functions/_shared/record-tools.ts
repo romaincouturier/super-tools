@@ -414,13 +414,13 @@ export async function updateTraining(
   input: {
     training_id: string; start_date?: string; end_date?: string; location?: string; meeting_url?: string;
     notes?: string; append?: boolean; objectives?: string[]; prerequisites?: string[];
-    program_file_url?: string; copy_from_catalog?: boolean;
+    program_file_url?: string; access_instructions?: string; copy_from_catalog?: boolean;
   },
   log: Log,
 ): Promise<string> {
   if (!UUID_RE.test(input.training_id || "")) throw new Error("training_id invalide");
   const { data: t, error } = await db.from("trainings")
-    .select("id, training_name, start_date, end_date, location, notes, objectives, prerequisites, program_file_url, catalog_id")
+    .select("id, training_name, start_date, end_date, location, notes, objectives, prerequisites, program_file_url, access_instructions, catalog_id")
     .eq("id", input.training_id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!t) throw new Error("Formation introuvable");
@@ -445,6 +445,10 @@ export async function updateTraining(
     const u = input.program_file_url.trim();
     if (u && !/^https:\/\/\S+$/i.test(u)) throw new Error("program_file_url doit commencer par https://");
     patch.program_file_url = u || null;
+  }
+  if (input.access_instructions !== undefined) {
+    if (typeof input.access_instructions !== "string") throw new Error("access_instructions doit être un texte");
+    patch.access_instructions = input.access_instructions.trim() || null;
   }
   const copied: string[] = [];
   if (input.copy_from_catalog) {
