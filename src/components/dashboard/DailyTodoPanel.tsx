@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { splitActionLink } from "@/lib/dailyActionLink";
 import { useNavigate } from "react-router-dom";
 import { useDailyActions } from "@/hooks/useDailyActions";
 import { useDailyAnalytics } from "@/hooks/useDailyAnalytics";
@@ -309,8 +310,19 @@ const DailyTodoPanel = () => {
                           </p>
                           {action.description && (
                             <p className={`text-xs mt-0.5 ${action.entity_type === 'watch_source' ? 'whitespace-pre-line break-words' : 'truncate'} ${isUrgent ? "text-red-700" : "text-muted-foreground"}`}>
-                              {action.description}
+                              {action.category === "cfp_soumettre" ? splitActionLink(action.description).text : action.description}
                             </p>
+                          )}
+                          {action.category === "cfp_soumettre" && splitActionLink(action.description).url && (
+                            <a
+                              href={splitActionLink(action.description).url!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-xs text-primary hover:underline"
+                            >
+                              Ouvrir le lien du CFP
+                            </a>
                           )}
                           {action.entity_type === 'watch_source' && action.entity_id && (
                             <div className="mt-2 flex flex-wrap gap-2" onClick={e => e.stopPropagation()}>

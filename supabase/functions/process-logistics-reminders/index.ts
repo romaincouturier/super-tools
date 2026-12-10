@@ -3,6 +3,7 @@ import { renderCatalogEmail } from "../_shared/editable-email.ts";
 import { getSupabaseClient } from "../_shared/supabase-client.ts";
 import { getSenderFrom, getBccList } from "../_shared/email-settings.ts";
 import { sendEmail, escapeHtml } from "../_shared/resend.ts";
+import { cfpAlertLink, cfpCountdownLabel, cfpEventLabel } from "../_shared/cfp-alerts.ts";
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { skipIfNonWorkingDay } from "../_shared/working-days.ts";
 import { formatDateFr, formatDateWithDayFr } from "../_shared/date-utils.ts";
@@ -453,12 +454,11 @@ serve(async (req) => {
         data.cfpAlerts
           .filter(a => userCanSee(recipient, a.assignedTo))
           .map(ev => {
-            const deadlineDate = formatDateWithDayFr(ev.cfpDeadline);
-            const daysLabel = ev.daysUntil === 0 ? "⚠️ Aujourd'hui !" : ev.daysUntil === 1 ? "⚠️ Demain !" : ev.daysUntil <= 7 ? `⚠️ J-${ev.daysUntil}` : `J-${ev.daysUntil}`;
-            const cfpLink = ev.cfpUrl
-              ? ` — <a href="${ev.cfpUrl}" style="color: ${COLORS.blue}; text-decoration: underline;">Soumettre →</a>`
+            const url = cfpAlertLink(ev);
+            const link = url
+              ? ` — <a href="${escapeHtml(url)}" style="color: ${COLORS.blue}; text-decoration: underline;">${ev.cfpUrl && url === ev.cfpUrl.trim() ? "Soumettre →" : "Voir le site →"}</a>`
               : "";
-            return `<li>${linkHtml(`${appUrl}/events/${ev.id}`, ev.title)} — deadline ${deadlineDate} <strong>(${daysLabel})</strong>${cfpLink}</li>`;
+            return `<li>${linkHtml(`${appUrl}/events/${ev.id}`, escapeHtml(ev.title))} — CFP avant le ${formatDateWithDayFr(ev.cfpDeadline)} <strong>(${cfpCountdownLabel(ev.daysUntil)})</strong> — événement le ${escapeHtml(cfpEventLabel(ev))}${link}</li>`;
           })
       );
 

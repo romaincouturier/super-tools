@@ -17,6 +17,7 @@ import { buildFollowUpActions } from "../_shared/feedback-follow-ups.ts";
 import { fetchTrainingFormulaIssues, trainingFormulaAlertRecipients } from "../_shared/training-formula-alerts.ts";
 import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
 import { fetchExpiringArchives } from "../_shared/company-archives.ts";
+import { cfpAlertLink, cfpCountdownLabel, cfpEventLabel } from "../_shared/cfp-alerts.ts";
 import { tenderHealthLabel } from "../_shared/tender-health.ts";
 
 /**
@@ -285,7 +286,7 @@ serve(async (req) => {
       actions.push({
         category: "cfp_soumettre",
         title: ev.title,
-        description: `Deadline CFP : ${deadlineDate} (J-${ev.daysUntil})`,
+        description: `Date limite CFP : ${deadlineDate} (${cfpCountdownLabel(ev.daysUntil)}) — événement le ${cfpEventLabel(ev)}${cfpAlertLink(ev) ? ` — ${cfpAlertLink(ev)}` : ""}`,
         link: `${appUrl}/events/${ev.id}`,
         entityType: "event", entityId: ev.id,
         assignedTo: ev.assignedTo, scope: "perUser",

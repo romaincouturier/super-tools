@@ -6,6 +6,7 @@
  */
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { cfpAlertWindow, cfpDaysUntil, isCfpToSubmit } from "./cfp-alerts.ts";
 import { daysUntil } from "./tender-tools.ts";
 import { fetchTenderSourceHealth, type TenderSourceHealth } from "./tender-health.ts";
 import { loadProjectAssignees, projectAssignmentTargets } from "./project-assignee.ts";
@@ -162,6 +163,9 @@ export interface CfpItem {
   title: string;
   cfpDeadline: string;
   cfpUrl: string | null;
+  eventUrl: string | null;
+  eventDate: string;
+  location: string | null;
   assignedTo: string | null;
   daysUntil: number;
 }
@@ -856,30 +860,29 @@ export async function fetchPastEventsNoSummary(supabase: SupabaseClient, today: 
 }
 
 export async function fetchCfpAlerts(supabase: SupabaseClient, today: string): Promise<CfpItem[]> {
-  const todayDate = new Date(today);
-  const thirtyDays = new Date(todayDate);
-  thirtyDays.setDate(thirtyDays.getDate() + 30);
-  const maxDate = thirtyDays.toISOString().split("T")[0];
+  const { from, to } = cfpAlertWindow(today);
 
   const { data } = await supabase
     .from("events")
-    .select("id, title, cfp_deadline, cfp_url, assigned_to")
-    .eq("event_type", "external")
+    .select("id, title, status, event_date, location, cfp_deadline, cfp_submitted_at, cfp_url, event_url, assigned_to")
     .eq("status", "active")
     .is("cfp_submitted_at", null)
     .not("cfp_deadline", "is", null)
-    .gte("cfp_deadline", today)
-    .lte("cfp_deadline", maxDate)
+    .gte("cfp_deadline", from)
+    .lte("cfp_deadline", to)
     .order("cfp_deadline", { ascending: true });
 
   if (!data) return [];
-  return data.map((ev: any) => ({
+  return data.filter((ev: any) => isCfpToSubmit(ev, today)).map((ev: any) => ({
     id: ev.id,
     title: ev.title,
     cfpDeadline: ev.cfp_deadline,
     cfpUrl: ev.cfp_url,
+    eventUrl: ev.event_url,
+    eventDate: ev.event_date,
+    location: ev.location,
     assignedTo: ev.assigned_to,
-    daysUntil: Math.ceil((new Date(ev.cfp_deadline).getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24)),
+    daysUntil: cfpDaysUntil(ev.cfp_deadline, today),
   }));
 }
 

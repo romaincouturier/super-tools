@@ -86,7 +86,7 @@ import {
 import { updateOrderItem, ORDER_KANBAN_STATUSES } from "../_shared/order-tools.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError } from "../_shared/author-invitation.ts";
 import { logTrainingFeedback, updateTrainingFeedback, type FeedbackUpdateInput, FEEDBACK_SOURCES, FEEDBACK_AUTHOR_ROLES, type FeedbackInput } from "../_shared/feedback-tools.ts";
-import { updateEvent } from "../_shared/event-update-tool.ts";
+import { createEvent, updateEvent } from "../_shared/event-update-tool.ts";
 import { createProjectAction, listProjectBoard, updateProjectAction } from "../_shared/project-board-tools.ts";
 import {
   applyLessonRestructure,
@@ -398,7 +398,8 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - list_social_posts_to_import : déclinaisons non publiées avec lien Canva sans fichier, ou dont le lien a changé depuis le dernier import, avec le nombre d'images attachées (lecture seule). Les tables social_posts, social_content_groups et social_channels sont lisibles par query_database.
 - save_mission_activity : ajoute une activité au journal d'une mission (description + date obligatoires, durée en heures/jours/demi-journées, montant facturable facultatif). Une durée de 0 correspond à une action programmée sans temps consommé. Écriture additive.
 - update_mission_activity : corrige une activité existante à partir de son id (listé par get_mission_dossier). Seuls les champs transmis sont modifiés ; aucune activité ne peut être supprimée ni déplacée vers une autre mission.
-- update_event : modifie un événement (summary_notes = note de synthèse, notes, description, statut, date, horaires, lieu, liens). Seuls les champs transmis changent ; renvoie l'avant/après.
+- create_event : crée un événement (titre et date obligatoires ; lieu, horaires, liens, cfp_deadline, cfp_url, cfp_submitted_at facultatifs). À utiliser pour tenir l'agenda des CFP : vérifier d'abord avec get_event_history (include_upcoming=true) que l'événement n'existe pas déjà.
+- update_event : modifie un événement (summary_notes = note de synthèse, notes, description, statut, date, horaires, lieu, liens, cfp_deadline, cfp_url, cfp_submitted_at). Seuls les champs transmis changent ; renvoie l'avant/après. Renseigner cfp_submitted_at quand le CFP est soumis retire l'alerte quotidienne « CFP à soumettre ».
 - invite_game_author : prépare l'invitation d'un auteur de jeu en dropshipping (auteur réutilisé si l'email existe, jeu inactif, lien /proposer-mon-jeu/ valable 30 jours). N'envoie AUCUN email ; renvoie le lien et le brouillon d'invitation à faire relire.
 - send_author_invitation : ENVOIE RÉELLEMENT l'email d'invitation à l'auteur. N'appeler qu'après validation explicite de l'utilisateur sur le brouillon.
 - update_order_item : annote une ligne de commande de jeux (notes, kanban_status, remise en main propre, date d'expédition confirmée). Seuls les champs transmis changent ; renvoie l'avant/après.
@@ -731,9 +732,36 @@ const MCP_TOOLS = [
         location_type: { type: "string", enum: ["physical", "visio"] },
         event_type: { type: "string", enum: ["internal", "external"] },
         event_url: { type: ["string", "null"] },
+        cfp_deadline: { type: ["string", "null"], description: "Call for papers deadline, YYYY-MM-DD (null clears it)" },
+        cfp_url: { type: ["string", "null"], description: "Link to the call for papers" },
+        cfp_submitted_at: { type: ["string", "null"], description: "When the CFP was submitted: YYYY-MM-DD or ISO timestamp. Setting it removes the daily 'CFP à soumettre' alert; null marks it as not submitted" },
         private_group_url: { type: ["string", "null"] },
       },
       required: ["event_id"],
+    },
+  },
+  {
+    name: "create_event",
+    description:
+      "Create a SuperTools event (conference, trade show, talk) so the CFP agenda can be kept up to date. title and event_date are required; the event is created active. An event with a CFP deadline or link is external unless event_type says otherwise. Check with get_event_history (include_upcoming=true) that it does not already exist. Returns the created event.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        event_date: { type: "string", description: "YYYY-MM-DD" },
+        event_time: { type: "string", description: "Start time HH:MM" },
+        event_end_time: { type: "string", description: "End time HH:MM" },
+        location: { type: "string" },
+        location_type: { type: "string", enum: ["physical", "visio"] },
+        event_type: { type: "string", enum: ["internal", "external"] },
+        description: { type: "string" },
+        notes: { type: "string", description: "Internal notes" },
+        event_url: { type: "string" },
+        cfp_deadline: { type: "string", description: "Call for papers deadline, YYYY-MM-DD" },
+        cfp_url: { type: "string", description: "Link to the call for papers" },
+        cfp_submitted_at: { type: "string", description: "YYYY-MM-DD or ISO timestamp, only if already submitted" },
+      },
+      required: ["title", "event_date"],
     },
   },
   {
@@ -2373,6 +2401,15 @@ async function callTool(
         return textResult(`Update error: ${e instanceof Error ? e.message : "failed"}`, true);
       }
     }
+    case "create_event": {
+      try {
+        const userId = await getAllowedUserId(supabase);
+        if (!userId) return textResult("Accès refusé : utilisateur MCP introuvable", true);
+        return textResult(await createEvent(supabase, args as Record<string, unknown>, userId, log));
+      } catch (e) {
+        return textResult(`Save error: ${e instanceof Error ? e.message : "failed"}`, true);
+      }
+    }
     case "invite_game_author":
     case "send_author_invitation": {
       try {
@@ -3303,7 +3340,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.24.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.25.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }
