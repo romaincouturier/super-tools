@@ -771,6 +771,13 @@
       "when": 1796853056318,
       "tag": "0109_tender_staff_select",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796892111856,
+      "tag": "0110_tender_duplicate_reference_priority",
+      "breakpoints": true
     }
   ]
 }

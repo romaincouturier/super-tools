@@ -1,5 +1,8 @@
 # Roadmap
 
+## Avis écartés et doublons inter-sources (2026-12-10)
+- [x] Masquage reproduit puis corrigé en base : référence non écartée prioritaire, liens recalculés sans changer les décisions ni les droits ; 6 tests SQL et 93 tests appels d'offres réussis, 103/103 règles, 68 avis visibles à l'écran, aucun avis actuellement masqué par une référence écartée.
+
 ## Rappel formateur : suggestions de stories (2026-12-10)
 - [x] Corriger uniquement le prompt et le parsing des phrases, avec repli sûr et tests de régression (21 tests réussis, 103/103 règles).
 - [x] Déployer le correctif sans déclencher de rappel ni modifier le cron ; aucun email envoyé pendant la vérification.
