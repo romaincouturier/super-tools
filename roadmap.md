@@ -1,5 +1,10 @@
 # Roadmap
 
+## Conventions des formations permanentes (2026-12-11)
+- [x] Autoriser les conventions e-learning sans dates avec la mention « Accès permanent », sans modifier les sessions ni les autres formats ; 42 tests ciblés et 104 contrôles réussis, fonction déployée.
+- [x] Contrôle des droits ajouté avant la génération (staff formations ou appel interne vérifié) : appel anonyme réellement refusé en 403 ; sessions relues, dates toujours vides, aucun email envoyé.
+- [x] Deux PDF générés avec la session autorisée de Romain : réponses 200/success, mention « Accès permanent » transmise, documents enregistrés sur les inscriptions et génération journalisée ; dates toujours vides, aucun envoi exécuté.
+
 ## Avis écartés et doublons inter-sources (2026-12-10)
 - [x] Masquage reproduit puis corrigé en base : référence non écartée prioritaire, liens recalculés sans changer les décisions ni les droits ; 6 tests SQL et 93 tests appels d'offres réussis, 103/103 règles, 68 avis visibles à l'écran, aucun avis actuellement masqué par une référence écartée.
 

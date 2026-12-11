@@ -1,9 +1,10 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
-import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
-import { reportEdgeError } from "../_shared/sentry.ts";
+import { corsHeaders, createErrorResponse, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatDateFr, formatDateFr as formatDateFrench } from "../_shared/date-utils.ts";
+import { resolveConventionDates } from "./convention-dates.ts";
+import { canGenerateConvention } from "./access.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -151,6 +152,9 @@ serve(async (req: Request): Promise<Response> => {
   if (corsResponse) return corsResponse;
 
   try {
+    if (!await canGenerateConvention(req)) {
+      return createErrorResponse("Accès réservé aux personnes autorisées à gérer les formations", 403);
+    }
     const body: RequestBody = await req.json();
     console.log("Received request:", JSON.stringify(body));
 
@@ -430,9 +434,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Build the payload for PDFMonkey
 
-    const conventionDates = training.format_formation === "e_learning"
-      ? (training.start_date ? "ok" : "")
-      : formatDateRange(scheduleList);
+    const conventionDates = resolveConventionDates(training, formatDateRange(scheduleList));
     if (!conventionDates) {
       return new Response(JSON.stringify({
         error: "Dates de formation manquantes : renseignez la date de début (e-learning) ou le planning avant de générer la convention (mention exigée par les OPCO).",
@@ -449,11 +451,7 @@ serve(async (req: Request): Promise<Response> => {
         : (maxParticipants > 0 ? maxParticipants.toString() : "1"),
 
       URL_PROGRAMME_FORMATION: training.program_file_url || "",
-      DATES: training.format_formation === "e_learning"
-        ? (training.start_date
-            ? `Du ${formatDateFrench(training.start_date)} au ${formatDateFrench(training.end_date || training.start_date)}`
-            : "Accès permanent (formation e-learning)")
-        : formatDateRange(scheduleList),
+      DATES: conventionDates,
       JOURS: training.format_formation === "e_learning"
         ? ((singleParticipant as any)?._formulaDureeHeures || elearningDefaultDuration).toString()
         : calculateTotalHours(scheduleList).toString(),
@@ -628,12 +626,8 @@ serve(async (req: Request): Promise<Response> => {
 
     throw new Error("Delai de generation PDF depasse");
   } catch (error: unknown) {
-    await reportEdgeError(error, { fn: "generate-convention-formation" });
     console.error("Error:", error);
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    return new Response(
-      JSON.stringify({ error: errorMessage }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return createErrorResponse(errorMessage, 500, { cause: error, fn: "generate-convention-formation" });
   }
 });
