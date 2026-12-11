@@ -40,3 +40,4 @@ search_book_productions
 book_metadata_manual_guard
 book_analysis_title_guard
 link_tender_duplicates
+get_academy_course_outline

@@ -778,6 +778,20 @@
       "when": 1796892111856,
       "tag": "0110_tender_duplicate_reference_priority",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796977922290,
+      "tag": "0111_lms_course_public_tagline",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796978370964,
+      "tag": "0112_academy_course_outline",
+      "breakpoints": true
     }
   ]
 }

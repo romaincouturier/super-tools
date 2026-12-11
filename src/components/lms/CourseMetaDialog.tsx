@@ -7,12 +7,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateCourse, type LmsCourse } from "@/hooks/useLms";
-import { ACCESS_OPTIONS, EXPERTISE_OPTIONS, STATUS_OPTIONS, nextStartReminderSince } from "@/lib/lmsCourseMeta";
+import { ACCESS_OPTIONS, EXPERTISE_OPTIONS, STATUS_OPTIONS, nextStartReminderSince, ANNOUNCED_DURATION_ERROR, parseAnnouncedDuration } from "@/lib/lmsCourseMeta";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { useActiveFormationConfigs } from "@/hooks/useFormationConfigs";
 import CourseIntegrationStatus from "@/components/lms/CourseIntegrationStatus";
 import CourseCoverField from "@/components/lms/CourseCoverField";
+import CourseTaglineField from "@/components/lms/CourseTaglineField";
+import CourseDurationField from "@/components/lms/CourseDurationField";
 import { uploadCourseCover } from "@/lib/lmsCourseCover";
 
 const NO_EXPERTISE = "none";
@@ -27,6 +29,8 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
   const updateCourse = useUpdateCourse();
   const { toast } = useToast();
   const [description, setDescription] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [duration, setDuration] = useState("0");
   const [expertise, setExpertise] = useState(NO_EXPERTISE);
   const [access, setAccess] = useState("gratuit");
   const [status, setStatus] = useState("draft");
@@ -42,6 +46,8 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
   useEffect(() => {
     if (!course) return;
     setDescription(course.description ?? "");
+    setTagline(course.public_tagline ?? "");
+    setDuration(String(course.estimated_duration_minutes ?? 0));
     setExpertise(course.expertise ?? NO_EXPERTISE);
     setAccess(course.access_type ?? "gratuit");
     setStatus(course.status);
@@ -61,6 +67,11 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
       toast({ title: "Ordre sur la landing invalide", description: "Indiquez un nombre entier à partir de 1, ou laissez vide.", variant: "destructive" });
       return;
     }
+    const parsedDuration = parseAnnouncedDuration(duration);
+    if (parsedDuration === null) {
+      toast({ title: "Durée annoncée invalide", description: ANNOUNCED_DURATION_ERROR, variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
       const imageUrl = coverFile ? await uploadCourseCover(coverFile, course.id) : coverUrl;
@@ -71,6 +82,8 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
       await updateCourse.mutateAsync({
         id: course.id,
         cover_image_url: imageUrl,
+        public_tagline: tagline.trim() || null,
+        estimated_duration_minutes: parsedDuration,
         description: description.trim() || null,
         expertise: expertise === NO_EXPERTISE ? null : expertise,
         access_type: access,
@@ -103,14 +116,17 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
             disabled={saving}
             onChange={(url, file) => { setCoverUrl(url); setCoverFile(file); }}
           />
+          <CourseTaglineField value={tagline} onChange={setTagline} disabled={saving} />
+          <CourseDurationField value={duration} onChange={setDuration} disabled={saving} />
           <div>
-            <Label>Description courte</Label>
+            <Label htmlFor="course-internal-description">Description interne</Label>
             <Textarea
+              id="course-internal-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              placeholder="Décrivez le contenu du cours..."
             />
+            <p className="mt-1 text-xs text-muted-foreground">Visible uniquement par l'équipe.</p>
           </div>
           <div>
             <Label>Expertise</Label>

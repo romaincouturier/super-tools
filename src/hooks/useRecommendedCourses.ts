@@ -6,7 +6,7 @@ import { HIDDEN_FREE_COURSE_IDS } from "@/lib/academyFreeCourses";
 export type RecoCourse = {
   id: string;
   title: string;
-  description: string | null;
+  public_tagline: string | null;
   cover_image_url: string | null;
   estimated_duration_minutes: number | null;
   boutique_url: string;
@@ -71,7 +71,7 @@ export function useRecommendedCourses(excludedCourseIds: string[]) {
         (supabase as any)
           .from("lms_courses")
           .select(
-            "id, title, description, cover_image_url, estimated_duration_minutes, expertise, access_type, formation_config_id, created_at",
+            "id, title, public_tagline, cover_image_url, estimated_duration_minutes, expertise, access_type, formation_config_id, created_at",
           )
           .eq("status", "published")
           .order("created_at", { ascending: true }),
@@ -158,7 +158,7 @@ export function useRecommendedCourses(excludedCourseIds: string[]) {
             course: {
               id: c.id,
               title: c.title,
-              description: c.description,
+              public_tagline: c.public_tagline?.trim() || null,
               cover_image_url: c.cover_image_url,
               estimated_duration_minutes: c.estimated_duration_minutes,
               boutique_url,

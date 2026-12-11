@@ -25,7 +25,12 @@ export interface ListCoursesInput {
 export interface CourseSummary {
   id: string;
   title: string;
+  /** Note interne (équipe). */
   description: string | null;
+  /** Accroche publique affichée aux apprenant·es. */
+  public_tagline: string | null;
+  /** Durée annoncée aux apprenant·es, en minutes (0 = non affichée). */
+  estimated_duration_minutes: number;
   status: "draft" | "published" | "archived";
   updated_at: string;
 }
@@ -135,7 +140,7 @@ export async function listLmsCourses(input: ListCoursesInput = {}): Promise<{ co
 
   let query = supabase
     .from("lms_courses")
-    .select("id, title, description, status, updated_at", { count: "exact" })
+    .select("id, title, description, public_tagline, estimated_duration_minutes, status, updated_at", { count: "exact" })
     .order("updated_at", { ascending: false });
   if (input.status) query = query.eq("status", input.status);
 
@@ -146,6 +151,8 @@ export async function listLmsCourses(input: ListCoursesInput = {}): Promise<{ co
     id: c.id,
     title: c.title,
     description: c.description,
+    public_tagline: c.public_tagline,
+    estimated_duration_minutes: c.estimated_duration_minutes ?? 0,
     status: c.status,
     updated_at: c.updated_at,
   }));
@@ -766,13 +773,16 @@ export async function updateLmsLesson(lessonId: string, rawPatch: unknown) {
   return { lesson: after, changes };
 }
 
-const COURSE_PATCH_FIELDS = ["cover_image_url", "landing_position"] as const;
+const COURSE_PATCH_FIELDS = ["cover_image_url", "landing_position", "public_tagline", "estimated_duration_minutes"] as const;
+export const PUBLIC_TAGLINE_MAX = 240;
+export const ANNOUNCED_DURATION_MAX = 1440;
+type CoursePatch = { cover_image_url?: string | null; landing_position?: number | null; public_tagline?: string | null; estimated_duration_minutes?: number };
 
-export function validateCoursePatch(raw: unknown): { cover_image_url?: string | null; landing_position?: number | null } {
+export function validateCoursePatch(raw: unknown): CoursePatch {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("patch must be an object");
   const entries = Object.entries(raw as Record<string, unknown>);
   if (entries.length === 0) throw new Error(`patch is empty. Allowed fields: ${COURSE_PATCH_FIELDS.join(", ")}`);
-  const out: { cover_image_url?: string | null; landing_position?: number | null } = {};
+  const out: CoursePatch = {};
   for (const [k, v] of entries) {
     if (k === "cover_image_url") {
       if (v === null) { out.cover_image_url = null; continue; }
@@ -786,6 +796,19 @@ export function validateCoursePatch(raw: unknown): { cover_image_url?: string | 
         throw new Error("landing_position must be an integer between 1 and 1000, or null (end of list)");
       }
       out.landing_position = v;
+    } else if (k === "public_tagline") {
+      if (v === null) { out.public_tagline = null; continue; }
+      if (typeof v !== "string") throw new Error("public_tagline must be a string or null");
+      const text = sanitizePlainText(v).replace(/\s+/g, " ").trim();
+      if (text.length > PUBLIC_TAGLINE_MAX) {
+        throw new Error(`public_tagline must be at most ${PUBLIC_TAGLINE_MAX} characters (got ${text.length})`);
+      }
+      out.public_tagline = text || null;
+    } else if (k === "estimated_duration_minutes") {
+      if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > ANNOUNCED_DURATION_MAX) {
+        throw new Error(`estimated_duration_minutes must be an integer between 0 and ${ANNOUNCED_DURATION_MAX} (0 = not displayed)`);
+      }
+      out.estimated_duration_minutes = v;
     } else {
       throw new Error(`Field '${k}' is not allowed. Allowed fields: ${COURSE_PATCH_FIELDS.join(", ")}`);
     }
@@ -798,7 +821,7 @@ export async function updateLmsCourse(courseId: string, rawPatch: unknown) {
   const patch = validateCoursePatch(rawPatch);
   await requireStaffOrService();
   const supabase = getSupabaseClient();
-  const cols = "id, title, status, access_type, cover_image_url, landing_position";
+  const cols = "id, title, status, access_type, cover_image_url, landing_position, public_tagline, estimated_duration_minutes";
   const { data: before } = await supabase.from("lms_courses").select(cols).eq("id", courseId).maybeSingle();
   if (!before) throw new Error(`Course ${courseId} not found`);
   const { data: after, error } = await supabase

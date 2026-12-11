@@ -1,3 +1,4 @@
+import { formatAnnouncedDuration } from "@/lib/lmsCourseMeta";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -32,12 +33,10 @@ const expertise = [
   { label: "Gestion de projet", text: "Cadrer un projet, suivre son avancement et mieux communiquer avec les personnes impliquées.", mark: "03" },
 ];
 
-const fallbackDescription = "Un parcours concret pour apprendre à votre rythme, avec des vidéos, des exercices et des ressources.";
 
+// Durée annoncée uniquement : 0 = rien d'affiché (pas de repli sur la durée de la formation catalogue).
 function formatDuration(course: AcademyCatalogCourse) {
-  const minutes = course.estimated_duration_minutes || ((course.formation_configs?.duree_heures ?? 0) * 60);
-  if (!minutes) return null;
-  return minutes >= 60 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
+  return formatAnnouncedDuration(course.estimated_duration_minutes);
 }
 
 function CourseImage({ course, className = "", src }: { course: AcademyCatalogCourse; className?: string; src?: string }) {
@@ -50,14 +49,14 @@ function FreeCourseCard({ course, index }: { course: AcademyCatalogCourse; index
   return (
     <motion.article initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ delay: index * 0.08, duration: 0.45 }} className="group flex h-full flex-col overflow-hidden border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
       <div className="relative aspect-[16/9] overflow-hidden"><CourseImage course={course} src={FREE_COURSE_THUMBNAILS[course.id]} className="transition-transform duration-500 group-hover:scale-[1.03]" /><span className="absolute left-4 top-4 inline-flex items-center gap-1.5 bg-primary px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-primary-foreground"><Gift className="h-3.5 w-3.5" /> Gratuit</span></div>
-      <div className="flex flex-1 flex-col p-6"><h3 className="text-xl font-bold leading-tight text-foreground">{course.title}</h3><p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{course.description || fallbackDescription}</p>{formatDuration(course) && <div className="mt-5 flex items-center gap-2 text-xs font-medium text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" /> {formatDuration(course)} de contenu</div>}<Button asChild className="mt-6 w-full font-bold"><Link to={`/academy/inscription?course=${encodeURIComponent(course.id)}`}>Commencer la formation <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>
+      <div className="flex flex-1 flex-col p-6"><h3 className="text-xl font-bold leading-tight text-foreground">{course.title}</h3>{course.public_tagline?.trim() ? <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{course.public_tagline.trim()}</p> : <div className="flex-1" />}{formatDuration(course) && <div className="mt-5 flex items-center gap-2 text-xs font-medium text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" /> {formatDuration(course)} de contenu</div>}<Button asChild className="mt-6 w-full font-bold"><Link to={`/academy/inscription?course=${encodeURIComponent(course.id)}`}>Commencer la formation <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>
     </motion.article>
   );
 }
 
 function PaidCourseCard({ course }: { course: AcademyCatalogCourse }) {
   const href = course.formation_configs?.supertilt_link;
-  return <article className="group flex min-h-[370px] flex-col overflow-hidden border border-border bg-card shadow-sm transition-shadow hover:shadow-md"><div className="relative h-44 overflow-hidden"><CourseImage course={course} className="transition-transform duration-500 group-hover:scale-[1.03]" />{course.is_featured && <span className="absolute right-4 top-4 bg-foreground px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-background">À découvrir</span>}</div><div className="flex flex-1 flex-col p-6"><h3 className="text-xl font-bold leading-tight">{course.title}</h3><p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{course.description || fallbackDescription}</p><div className="mt-6 flex items-center justify-between gap-4">{course.formation_configs?.prix != null && <span className="text-lg font-bold">{course.formation_configs.prix.toLocaleString("fr-FR")} €</span>}{href ? <Button asChild variant="outline" className="font-bold"><a href={href} target="_blank" rel="noreferrer">Découvrir la formation <ArrowRight className="ml-2 h-4 w-4" /></a></Button> : <span className="text-sm text-muted-foreground">Bientôt disponible</span>}</div></div></article>;
+  return <article className="group flex min-h-[370px] flex-col overflow-hidden border border-border bg-card shadow-sm transition-shadow hover:shadow-md"><div className="relative h-44 overflow-hidden"><CourseImage course={course} className="transition-transform duration-500 group-hover:scale-[1.03]" />{course.is_featured && <span className="absolute right-4 top-4 bg-foreground px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-background">À découvrir</span>}</div><div className="flex flex-1 flex-col p-6"><h3 className="text-xl font-bold leading-tight">{course.title}</h3>{course.public_tagline?.trim() ? <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{course.public_tagline.trim()}</p> : <div className="flex-1" />}<div className="mt-6 flex items-center justify-between gap-4">{course.formation_configs?.prix != null && <span className="text-lg font-bold">{course.formation_configs.prix.toLocaleString("fr-FR")} €</span>}{href ? <Button asChild variant="outline" className="font-bold"><a href={href} target="_blank" rel="noreferrer">Découvrir la formation <ArrowRight className="ml-2 h-4 w-4" /></a></Button> : <span className="text-sm text-muted-foreground">Bientôt disponible</span>}</div></div></article>;
 }
 
 export default function Landing() {

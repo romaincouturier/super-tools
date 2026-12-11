@@ -856,3 +856,31 @@ body:has(.lms-learner) .chatbot-launcher { background: var(--st-ink); color: #ff
 .academy-gallery-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .academy-gallery-frame:focus-visible { outline: 2px solid #101820; outline-offset: 2px; }
 .academy-gallery-caption { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.4; text-align: center; color: #101820; }
+
+/* Inscription Academy : même charte que l'espace apprenant (tokens .lms-learner). */
+.lms-learner.academy-signup { min-height: 100dvh; background: var(--st-cream); }
+.lms-learner .academy-signup-header { justify-content: space-between; }
+.lms-learner .academy-signup-login { font-size: 14px; font-weight: 700; color: var(--st-ink); text-decoration: underline; text-underline-offset: 3px; }
+.lms-learner .academy-signup-content { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 768px; margin: 0 auto; padding: 40px 24px 64px; }
+.lms-learner .academy-signup-panel { padding: 36px 40px; background: var(--st-white); border: 1px solid var(--st-ink-08); border-radius: var(--st-radius-panel); }
+.lms-learner .academy-signup-title { margin-top: 10px; }
+.lms-learner .academy-signup-title::after { content: ''; display: block; width: 96px; height: 5px; margin-top: 16px; background: var(--st-yellow); }
+.lms-learner .academy-signup-promise { margin-top: 16px; max-width: var(--st-reading); color: var(--st-ink); }
+.lms-learner .academy-signup-field { height: 44px; border-radius: var(--st-radius-sm); border-color: var(--st-ink-12); font-size: 16px; }
+.lms-learner .academy-signup-criteria { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--st-ink-muted); }
+.lms-learner .academy-signup-criteria li { display: inline-flex; align-items: center; gap: 6px; }
+.lms-learner .academy-signup-criteria li[data-met="true"] { color: var(--st-ink); }
+.lms-learner .academy-signup-submit { width: 100%; min-height: 50px; border-radius: 999px; font-size: 16px; }
+.lms-learner .academy-signup-outline { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+.lms-learner .academy-signup-outline-title { font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--st-ink); }
+.lms-learner .academy-signup-outline-more { margin-top: 16px; font-size: 15px; color: var(--st-ink-muted); }
+.lms-learner .academy-signup-outline-summary { margin-top: 20px; }
+.lms-learner .academy-signup-notice { padding: 14px 18px; background: hsl(var(--academy-yellow) / .16); border-radius: var(--st-radius-sm); font-size: 15px; }
+@media (max-width: 639px) {
+  .lms-learner .academy-signup-content { gap: 12px; padding: 12px 12px 40px; }
+  .lms-learner .academy-signup-panel { padding: 18px 18px 20px; }
+  .lms-learner .academy-signup-title { margin-top: 4px; font-size: 24px; }
+  .lms-learner .academy-signup-title::after { margin-top: 10px; }
+  .lms-learner .academy-signup-promise { margin-top: 10px; font-size: 15px; line-height: 1.45; }
+  .lms-learner .academy-signup-panel h2 { font-size: 19px; }
+}

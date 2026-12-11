@@ -5,11 +5,13 @@ import AcademySignup from "./AcademySignup";
 import { AcademyAccountExistsError, AcademyAccountValidationError } from "@/services/academyAccount";
 
 const COURSE = "65592ca7-4cbb-43f1-b9f3-cc2a3134742e";
-const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn() }));
+const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), reset: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn(), tagline: "Un micro learning de 10 minutes." as string | null, outlineFor: vi.fn(), outline: { modules: [] as { title: string; position: number }[], lessonCount: 0 } }));
 vi.mock("@/hooks/useAcademyAccount", () => ({ useAcademyAccount: () => ({ mutateAsync: h.create, isPending: false }) }));
 vi.mock("@/hooks/useAcademyAuth", () => ({ useAcademyAuth: () => ({ loading: false, user: h.user, signIn: h.signIn }) }));
-vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [] }, isLoading: false }) }));
+vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [{ id: "65592ca7-4cbb-43f1-b9f3-cc2a3134742e", title: "La météo intérieure", access_type: "gratuit", public_tagline: h.tagline, description: "Note interne : cible RH, intention SEO.", estimated_duration_minutes: 0 }] }, isLoading: false }) }));
+vi.mock("@/hooks/useAcademyCourseOutline", () => ({ useAcademyCourseOutline: (id?: string) => { h.outlineFor(id); return { data: id ? h.outline : undefined }; } }));
 vi.mock("@/hooks/useAcademyEnrollment", () => ({ useAcademyEnrollment: () => ({ mutateAsync: h.enroll }) }));
+vi.mock("@/hooks/useEdgeFunction", () => ({ useEdgeFunction: () => ({ invoke: h.reset, loading: false }) }));
 vi.mock("@/hooks/useSession", () => ({ useSession: () => ({ refresh: h.refresh }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock("@/services/academyAccount", async (load) => ({ ...await load<typeof import("@/services/academyAccount")>(), hasExistingAcademyEnrollment: h.existing, isEnrolledInAcademyCourse: h.enrolled }));
@@ -18,25 +20,29 @@ function Destination() { const location = useLocation(); return <div data-testid
 function open(path = "/academy/inscription") {
   render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/academy/inscription" element={<AcademySignup />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
 }
+const submitName = (path: string) => path.includes("course=") ? "Commencer la formation" : "Créer mon compte";
 function start(path = "/academy/inscription") {
-  render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/academy/inscription" element={<AcademySignup />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
+  open(path);
   fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Marie" } });
   fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Leurent" } });
-  fireEvent.change(screen.getByLabelText("Adresse email"), { target: { value: "marie.leurent@orange.fr" } });
+  fireEvent.change(screen.getByLabelText("Adresse e-mail"), { target: { value: "marie.leurent@orange.fr" } });
   fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "TestPassword123!" } });
-  fireEvent.click(screen.getByRole("button", { name: "Créer mon compte" }));
+  fireEvent.click(screen.getByRole("button", { name: submitName(path) }));
 }
 
 describe("Orientation Academy après inscription", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.user = null;
+    h.tagline = "Un micro learning de 10 minutes.";
+    h.outline = { modules: [{ title: "Vivre la météo intérieure", position: 0 }, { title: "L'animer en atelier", position: 1 }], lessonCount: 3 };
     h.enrolled.mockResolvedValue(false);
     h.enroll.mockResolvedValue({ success: true, enrolled: [COURSE] });
     h.create.mockResolvedValue({ success: true });
     h.signIn.mockResolvedValue(undefined);
     h.refresh.mockResolvedValue(undefined);
     h.existing.mockResolvedValue(true);
+    h.reset.mockResolvedValue({ success: true });
   });
 
   it.each(["weak_password", "invalid_email"] as const)("un refus %s conserve la saisie et autorise une nouvelle tentative sans connexion ni toast", async (code) => {
@@ -46,11 +52,11 @@ describe("Orientation Academy après inscription", () => {
     expect(screen.queryByTestId("destination")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Prénom")).toHaveValue("Marie");
     expect(screen.getByLabelText("Nom")).toHaveValue("Leurent");
-    expect(screen.getByLabelText("Adresse email")).toHaveValue("marie.leurent@orange.fr");
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("marie.leurent@orange.fr");
     expect(screen.getByLabelText("Mot de passe")).toHaveValue("TestPassword123!");
     expect(h.signIn).not.toHaveBeenCalled();
     expect(h.toast).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText(code === "weak_password" ? "Mot de passe" : "Adresse email"), { target: { value: code === "weak_password" ? "AnotherTest123!" : "other@example.com" } });
+    fireEvent.change(screen.getByLabelText(code === "weak_password" ? "Mot de passe" : "Adresse e-mail"), { target: { value: code === "weak_password" ? "AnotherTest123!" : "other@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Créer mon compte" }));
     expect(await screen.findByTestId("destination")).toHaveTextContent("/espace-apprenant");
     expect(h.create).toHaveBeenCalledTimes(2);
@@ -69,14 +75,25 @@ describe("Orientation Academy après inscription", () => {
     expect(await screen.findByTestId("destination")).toHaveTextContent("/academy/choisir-mes-formations");
   });
 
-  it("un doublon ne tente pas de connexion ni d'envoi et permet la récupération avec l'adresse", async () => {
+  it("adresse déjà connue : écran « Bon retour », un seul lien de mot de passe envoyé, sans connexion", async () => {
     h.create.mockRejectedValue(new AcademyAccountExistsError());
     start();
-    const link = await screen.findByRole("link", { name: "Mot de passe oublié / créer mon mot de passe" });
-    fireEvent.click(link);
-    expect(await screen.findByTestId("destination")).toHaveTextContent("/connexion/mot-de-passe-oublie?email=marie.leurent%40orange.fr");
+    expect(await screen.findByRole("heading", { name: "Bon retour parmi nous" })).toBeInTheDocument();
+    expect(screen.getByText(/Vous avez déjà suivi une formation SuperTilt avec/)).toHaveTextContent("marie.leurent@orange.fr");
+    expect(await screen.findByText("E-mail envoyé. Pensez à regarder vos indésirables.")).toBeInTheDocument();
+    expect(h.reset).toHaveBeenCalledExactlyOnceWith({ email: "marie.leurent@orange.fr" });
+    expect(screen.queryByLabelText("Mot de passe")).toBeNull();
+    expect(screen.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/connexion?email=marie.leurent%40orange.fr");
     expect(h.signIn).not.toHaveBeenCalled();
     expect(h.enroll).not.toHaveBeenCalled();
+  });
+
+  it("adresse déjà connue : un envoi en échec propose de redemander le lien, sans annoncer d'e-mail envoyé", async () => {
+    h.create.mockRejectedValue(new AcademyAccountExistsError());
+    h.reset.mockResolvedValue(null);
+    start();
+    expect(await screen.findByRole("link", { name: "Demander le lien à nouveau" })).toHaveAttribute("href", "/connexion/mot-de-passe-oublie?email=marie.leurent%40orange.fr");
+    expect(screen.queryByText(/E-mail envoyé/)).toBeNull();
   });
 
   it("verrouille la soumission pendant la connexion, après la création", async () => {
@@ -127,18 +144,20 @@ describe("Orientation Academy après inscription", () => {
       expect(h.enroll).not.toHaveBeenCalled();
     });
 
-    it("compte existant non connecté : la formation suit vers la connexion et le mot de passe oublié", async () => {
+    it("adresse déjà connue : le lien de mot de passe et la connexion gardent la formation", async () => {
       h.create.mockRejectedValue(new AcademyAccountExistsError());
       start(link);
-      expect(await screen.findByRole("link", { name: "Se connecter" })).toHaveAttribute("href", `/connexion?email=marie.leurent%40orange.fr&course=${COURSE}`);
-      expect(screen.getByRole("link", { name: "Mot de passe oublié / créer mon mot de passe" })).toHaveAttribute("href", `/connexion/mot-de-passe-oublie?email=marie.leurent%40orange.fr&course=${COURSE}`);
+      expect(await screen.findByText(/il vous ramène directement dans La météo intérieure\./)).toBeInTheDocument();
+      expect(await screen.findByText("E-mail envoyé. Pensez à regarder vos indésirables.")).toBeInTheDocument();
+      expect(h.reset).toHaveBeenCalledExactlyOnceWith({ email: "marie.leurent@orange.fr", course: COURSE });
+      expect(screen.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", `/connexion?email=marie.leurent%40orange.fr&course=${COURSE}`);
       expect(h.enroll).not.toHaveBeenCalled();
     });
 
-    it("nouveau compte : inscrit à la formation puis ouvre l'espace apprenant", async () => {
+    it("nouveau compte : inscrit à la formation puis ouvre l'accueil du cours", async () => {
       h.existing.mockResolvedValue(false);
       start(link);
-      expect(await screen.findByTestId("destination")).toHaveTextContent("/espace-apprenant");
+      expect(await screen.findByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`);
       expect(h.enroll).toHaveBeenCalledExactlyOnceWith([COURSE]);
       expect(h.refresh).toHaveBeenCalledTimes(2);
     });
@@ -146,8 +165,15 @@ describe("Orientation Academy après inscription", () => {
     it("nouveau compte dont l'adresse a déjà une inscription : inscrit quand même à la formation du lien", async () => {
       h.existing.mockResolvedValue(true);
       start(link);
-      expect(await screen.findByTestId("destination")).toHaveTextContent("/espace-apprenant");
+      expect(await screen.findByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`);
       expect(h.enroll).toHaveBeenCalledExactlyOnceWith([COURSE]);
+    });
+
+    it("nouveau compte, inscription directe refusée : repli inchangé sur le choix des formations", async () => {
+      h.existing.mockResolvedValue(false);
+      h.enroll.mockRejectedValue(new Error("Aucune de ces formations n'est disponible"));
+      start(link);
+      expect(await screen.findByTestId("destination")).toHaveTextContent(`/academy/choisir-mes-formations?course=${COURSE}`);
     });
 
     it("un identifiant de formation mal formé est ignoré", async () => {
@@ -157,22 +183,124 @@ describe("Orientation Academy après inscription", () => {
       expect(h.enroll).not.toHaveBeenCalled();
     });
 
-    it("annonce un démarrage immédiat quand une formation est présélectionnée", () => {
+    it("présente la formation : titre, promesse et bouton « Commencer la formation »", () => {
       open(link);
-      expect(screen.getByText("Créez votre compte et commencez tout de suite.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "La météo intérieure" })).toBeInTheDocument();
+      expect(screen.getByText("Un micro learning de 10 minutes.")).toBeInTheDocument();
+      expect(screen.getByText("Formation gratuite")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Commencer la formation" })).toBeEnabled();
       expect(screen.queryByText(/vous choisirez vos formations juste après/)).toBeNull();
+    });
+
+    it("formation absente du catalogue : gabarit sans cours et démarrage immédiat annoncé", () => {
+      open("/academy/inscription?course=11111111-1111-4111-8111-111111111111");
+      expect(screen.getByRole("heading", { level: 1, name: "Créez votre compte gratuit" })).toBeInTheDocument();
+      expect(screen.getByText("Créez votre compte et commencez tout de suite.")).toBeInTheDocument();
     });
   });
 
-  it("exige 8 caractères avec majuscule, minuscule, chiffre et symbole", () => {
+  it("le bouton reste actif et un clic incomplet dit ce qui manque, sans rien envoyer", () => {
     open();
     const button = screen.getByRole("button", { name: "Créer mon compte" });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(screen.getByRole("alert")).toHaveTextContent("Il manque : votre prénom, votre nom, votre adresse e-mail, un mot de passe.");
+    fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Marie" } });
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Leurent" } });
+    fireEvent.change(screen.getByLabelText("Adresse e-mail"), { target: { value: "marie.leurent@orange.fr" } });
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "abcdefgh!" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(screen.getByRole("alert")).toHaveTextContent("Il manque à votre mot de passe : une majuscule, un chiffre.");
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it("coche les quatre critères pendant la saisie", () => {
+    open();
+    const met = () => Array.from(document.querySelectorAll("#academy-password-criteria li")).map((item) => `${item.textContent?.split(" :")[0]}=${item.getAttribute("data-met")}`);
+    expect(met()).toEqual(["8 caractères=false", "une majuscule=false", "un chiffre=false", "un symbole (! ? @ #…)=false"]);
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "Abc1" } });
+    expect(met()).toEqual(["8 caractères=false", "une majuscule=true", "un chiffre=true", "un symbole (! ? @ #…)=false"]);
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "Abcdefg1!" } });
+    expect(met()).toEqual(["8 caractères=true", "une majuscule=true", "un chiffre=true", "un symbole (! ? @ #…)=true"]);
+    expect(screen.queryByText(/Les lettres accentuées/)).toBeNull();
+  });
+
+  it("un mot de passe refusé par le serveur affiche un message clair sous le champ", async () => {
+    h.create.mockRejectedValueOnce(new AcademyAccountValidationError("weak_password"));
+    start();
+    expect(await screen.findByText(/trop courant ou figure dans une fuite de données connue/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Mot de passe")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("exige toujours 8 caractères avec majuscule, minuscule, chiffre et symbole avant tout envoi", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Marie" } });
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Leurent" } });
+    fireEvent.change(screen.getByLabelText("Adresse e-mail"), { target: { value: "marie.leurent@orange.fr" } });
     for (const weak of ["abcdefgh", "Abcdefg1", "abcdefg1!", "ABCDEFG1!", "Abc1!xy", "Crème2026", "Formation2026€", "Bonjour 2026"]) {
       fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: weak } });
-      expect(button).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Créer mon compte" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Il manque à votre mot de passe");
     }
-    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "Abcdefg1!" } });
-    expect(button).toBeEnabled();
-    expect(screen.getByText(/avec une majuscule, une minuscule, un chiffre et un symbole/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "ABCDEFG1!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Créer mon compte" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Il manque à votre mot de passe : une minuscule.");
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it("la promesse affiche l'accroche publique, jamais la description interne", () => {
+    open(`/academy/inscription?course=${COURSE}`);
+    expect(screen.getByText("Un micro learning de 10 minutes.")).toBeInTheDocument();
+    expect(screen.queryByText(/Note interne/)).not.toBeInTheDocument();
+  });
+
+  it.each([null, "", "   "])("sans accroche (%j), la promesse est le texte générique et la description reste cachée", (tagline) => {
+    h.tagline = tagline;
+    open(`/academy/inscription?course=${COURSE}`);
+    expect(screen.getByText("Créez votre compte et commencez tout de suite.")).toBeInTheDocument();
+    expect(screen.queryByText(/Note interne/)).not.toBeInTheDocument();
+  });
+
+  describe("bloc « Au programme »", () => {
+    it("cours publié avec modules : modules numérotés dans l'ordre, sous le formulaire, sans durée si elle vaut 0", () => {
+      open(`/academy/inscription?course=${COURSE}`);
+      const block = screen.getByRole("region", { name: "Au programme" });
+      expect(block).toHaveTextContent("Module 01Vivre la météo intérieure");
+      expect(block).toHaveTextContent("Module 02L'animer en atelier");
+      expect(block).toHaveTextContent("3 leçons · gratuit");
+      const submit = screen.getByRole("button", { name: "Commencer la formation" });
+      expect(submit.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("au-delà de 6 modules : les 6 premiers puis « et n autres modules »", () => {
+      h.outline = { modules: Array.from({ length: 8 }, (_, i) => ({ title: `Titre ${i + 1}`, position: i })), lessonCount: 20 };
+      open(`/academy/inscription?course=${COURSE}`);
+      const block = screen.getByRole("region", { name: "Au programme" });
+      expect(block).toHaveTextContent("Titre 6");
+      expect(block).not.toHaveTextContent("Titre 7");
+      expect(block).toHaveTextContent("et 2 autres modules");
+    });
+
+    it("absent sans ?course=, et le sommaire n'est pas demandé", () => {
+      open();
+      expect(screen.queryByRole("region", { name: "Au programme" })).not.toBeInTheDocument();
+      expect(h.outlineFor).not.toHaveBeenCalledWith(expect.any(String));
+    });
+
+    it("absent pour un cours sans module", () => {
+      h.outline = { modules: [], lessonCount: 0 };
+      open(`/academy/inscription?course=${COURSE}`);
+      expect(screen.queryByRole("region", { name: "Au programme" })).not.toBeInTheDocument();
+    });
+
+    it("absent sur l'écran « Bon retour parmi nous »", async () => {
+      h.create.mockRejectedValue(new AcademyAccountExistsError());
+      h.reset.mockResolvedValue({ success: true });
+      start(`/academy/inscription?course=${COURSE}`);
+      expect(await screen.findByRole("heading", { name: "Bon retour parmi nous" })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Au programme" })).not.toBeInTheDocument();
+    });
   });
 });

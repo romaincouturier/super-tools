@@ -237,3 +237,16 @@ INSERT INTO public.lms_work_deposits (id, lesson_id, course_id, module_id, learn
 
 -- Galerie en grille d'exemple (formats variés, légendes inégales) pour vérifier l'affichage image entière + légende.
 INSERT INTO public.lms_lesson_blocks (id, lesson_id, type, kind, parent_block_id, position, hidden, content) VALUES ('aa500000-0000-4000-8000-000000002001', 'aa400000-0000-4000-8000-000000000104', 'gallery', 'content', NULL, 50, false, '{"mode":"grid","columns":3,"images":[{"url":"https://placehold.co/1200x500/FFD100/101820/png?text=Paysage","caption_html":"<p>Une fresque en format paysage</p>"},{"url":"https://placehold.co/500x900/101820/FFFFFF/png?text=Portrait","caption_html":"<p>Un sketchnote en format portrait, avec une légende plus longue qui passe sur deux lignes</p>"},{"url":"https://placehold.co/800x800/FFFFFF/101820/png?text=Carre"},{"url":"https://placehold.co/1000x700/F2F4F4/101820/png?text=Modele","caption_html":"<p>Un modèle visuel</p>"}]}'::jsonb) ON CONFLICT (id) DO NOTHING;
+
+-- Fiche publique de la formation gratuite « La météo intérieure » (catalogue en ligne), pour vérifier la page d'inscription.
+INSERT INTO public.lms_courses (id, title, status, access_type, description, estimated_duration_minutes, difficulty_level) VALUES ('65592ca7-4cbb-43f1-b9f3-cc2a3134742e', 'La météo intérieure', 'published', 'gratuit', 'Un micro learning de 10 minutes pour vivre la météo intérieure, puis apprendre à l’animer en atelier, en formation ou en réunion. Cartes à télécharger incluses.', 0, 'beginner') ON CONFLICT (id) DO NOTHING;
+UPDATE public.lms_courses SET public_tagline = description WHERE id = '65592ca7-4cbb-43f1-b9f3-cc2a3134742e' AND public_tagline IS NULL;
+-- Modules et leçons d'exemple de « La météo intérieure », pour le bloc « Au programme » de la page d'inscription.
+INSERT INTO public.lms_modules (id, course_id, title, description, position) VALUES ('aa300000-0000-4000-8000-000000000201', '65592ca7-4cbb-43f1-b9f3-cc2a3134742e', 'Vivre la météo intérieure', NULL, 0) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_modules (id, course_id, title, description, position) VALUES ('aa300000-0000-4000-8000-000000000202', '65592ca7-4cbb-43f1-b9f3-cc2a3134742e', 'Animer la météo intérieure', NULL, 1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_modules (id, course_id, title, description, position, is_special_section) VALUES ('aa300000-0000-4000-8000-000000000203', '65592ca7-4cbb-43f1-b9f3-cc2a3134742e', 'Ressources', NULL, 2, true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_lessons (id, module_id, title, position) VALUES ('aa400000-0000-4000-8000-000000000201', 'aa300000-0000-4000-8000-000000000201', 'Votre météo du moment', 0) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_lessons (id, module_id, title, position) VALUES ('aa400000-0000-4000-8000-000000000202', 'aa300000-0000-4000-8000-000000000202', 'Préparer l''atelier', 0) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_lessons (id, module_id, title, position) VALUES ('aa400000-0000-4000-8000-000000000203', 'aa300000-0000-4000-8000-000000000202', 'Animer en réunion', 1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.lms_lessons (id, module_id, title, position) VALUES ('aa400000-0000-4000-8000-000000000204', 'aa300000-0000-4000-8000-000000000203', 'Cartes à télécharger', 0) ON CONFLICT (id) DO NOTHING;
+

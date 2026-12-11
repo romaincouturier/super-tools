@@ -71,6 +71,7 @@ export interface LmsCourse {
   formation_config_id: string | null;
   title: string;
   description: string | null;
+  public_tagline?: string | null;
   cover_image_url: string | null;
   status: string;
   expertise: string | null;

@@ -45,18 +45,9 @@ async function emailsWith(supabase: any, table: string, courseId: string, emails
 // deno-lint-ignore no-explicit-any
 async function buildReminder(supabase: any, course: any, email: string, appUrl: string, durations: Map<string, number>) {
   if (!durations.has(course.id)) {
-    let minutes = Number(course.estimated_duration_minutes ?? 0);
-    if (!(minutes > 0)) {
-      const { data: modules } = await supabase.from("lms_modules").select("id").eq("course_id", course.id);
-      // deno-lint-ignore no-explicit-any
-      const moduleIds = (modules ?? []).map((m: any) => m.id);
-      const { data: lessons } = moduleIds.length
-        ? await supabase.from("lms_lessons").select("estimated_minutes").in("module_id", moduleIds)
-        : { data: [] };
-      // deno-lint-ignore no-explicit-any
-      minutes = (lessons ?? []).reduce((sum: number, l: any) => sum + Number(l.estimated_minutes ?? 0), 0);
-    }
-    durations.set(course.id, minutes);
+    // Durée annoncée uniquement (saisie sur la fiche du cours) : 0 = aucune
+    // mention de durée. La somme des leçons n'est pas fiable, on ne la calcule pas.
+    durations.set(course.id, Number(course.estimated_duration_minutes ?? 0));
   }
   const { data: profile } = await supabase.from("learner_profiles").select("first_name").eq("email", email).maybeSingle();
   return await renderCatalogEmail(supabase, START_REMINDER_EMAIL_TYPE, {

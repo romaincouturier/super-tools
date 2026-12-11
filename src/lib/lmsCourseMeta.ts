@@ -105,3 +105,29 @@ export function nextStartReminderSince(
   if (enabled) return current ? undefined : now.toISOString();
   return current ? null : undefined;
 }
+
+/** Longueur maximale de l'accroche publique d'un cours. */
+export const PUBLIC_TAGLINE_MAX = 240;
+
+/** Durée annoncée d'un cours, en minutes : saisie à la main, jamais calculée. */
+export const ANNOUNCED_DURATION_MAX = 1440;
+
+/** « 45 min », « 2 h », « 1 h 30 » ; null si la durée vaut 0 ou est inconnue. */
+export function formatAnnouncedDuration(minutes: number | null | undefined): string | null {
+  const total = Math.round(Number(minutes ?? 0));
+  if (!Number.isFinite(total) || total <= 0) return null;
+  if (total < 60) return `${total} min`;
+  const rest = total % 60;
+  return rest ? `${Math.floor(total / 60)} h ${String(rest).padStart(2, "0")}` : `${total / 60} h`;
+}
+
+/** Saisie du champ « Durée annoncée » : vide = 0 ; null si la valeur est invalide. */
+export function parseAnnouncedDuration(raw: string): number | null {
+  const text = raw.trim();
+  if (text === "") return 0;
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  return value <= ANNOUNCED_DURATION_MAX ? value : null;
+}
+
+export const ANNOUNCED_DURATION_ERROR = `Indiquez un nombre entier de minutes entre 0 et ${ANNOUNCED_DURATION_MAX}.`;

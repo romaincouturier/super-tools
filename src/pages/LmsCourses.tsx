@@ -22,12 +22,13 @@ import { toastError } from "@/lib/toastError";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useCommunityPendingPosts } from "@/hooks/useCommunityPendingPosts";
 import CourseMetaDialog from "@/components/lms/CourseMetaDialog";
+import CourseTaglineField from "@/components/lms/CourseTaglineField";
+import CourseDurationField from "@/components/lms/CourseDurationField";
 import {
   EXPERTISE_OPTIONS, ACCESS_OPTIONS, STATUS_OPTIONS, SCOPE_OPTIONS,
   DEFAULT_COURSE_META_FILTERS, courseMatchesMetaFilters,
   statusLabel, accessLabel, expertiseLabel,
-  type CourseMetaFilters,
-} from "@/lib/lmsCourseMeta";
+  type CourseMetaFilters, parseAnnouncedDuration } from "@/lib/lmsCourseMeta";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -87,7 +88,7 @@ export default function LmsCourses() {
     }
     setEditingId(null);
   };
-  const [form, setForm] = useState({ title: "", description: "", difficulty_level: "beginner" });
+  const [form, setForm] = useState({ title: "", public_tagline: "", estimated_duration_minutes: "0", description: "", difficulty_level: "beginner" });
 
   const { data: enrollmentCounts = {} } = useCourseEnrollmentCounts();
   const [filters, setFilters] = useState<CourseMetaFilters>(DEFAULT_COURSE_META_FILTERS);
@@ -115,8 +116,10 @@ export default function LmsCourses() {
 
   const handleCreate = async () => {
     if (!form.title.trim()) return;
-    await createCourse.mutateAsync(form as Record<string, unknown>);
-    setForm({ title: "", description: "", difficulty_level: "beginner" });
+    const duration = parseAnnouncedDuration(form.estimated_duration_minutes);
+    if (duration === null) return;
+    await createCourse.mutateAsync({ ...form, public_tagline: form.public_tagline.trim() || null, estimated_duration_minutes: duration } as Record<string, unknown>);
+    setForm({ title: "", public_tagline: "", estimated_duration_minutes: "0", description: "", difficulty_level: "beginner" });
     setOpen(false);
   };
 
@@ -197,14 +200,17 @@ export default function LmsCourses() {
                     placeholder="Ex: Prise de parole en public"
                   />
                 </div>
+                <CourseTaglineField value={form.public_tagline} onChange={(v) => setForm({ ...form, public_tagline: v })} />
+                <CourseDurationField value={form.estimated_duration_minutes} onChange={(v) => setForm({ ...form, estimated_duration_minutes: v })} />
                 <div>
-                  <Label>Description</Label>
+                  <Label htmlFor="new-course-internal-description">Description interne</Label>
                   <Textarea
+                    id="new-course-internal-description"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    placeholder="Décrivez le contenu du cours..."
                     rows={3}
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">Visible uniquement par l'équipe.</p>
                 </div>
                 <div>
                   <Label>Niveau</Label>

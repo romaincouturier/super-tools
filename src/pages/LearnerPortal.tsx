@@ -1,3 +1,4 @@
+import { formatAnnouncedDuration } from "@/lib/lmsCourseMeta";
 import { lmsCourseHref, setLearnerLinksStaff, withoutIdentityParams } from "@/lib/learnerLinks";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { normalizeEmail } from "@/lib/stringUtils";
@@ -187,17 +188,17 @@ function RecommendedCoursesBlock({
               {c.reason}
             </p>
             <h3 className="text-base font-bold leading-tight" style={{ color: "var(--st-ink)" }}>{c.title}</h3>
-            {c.description && (
-              <p className="text-sm line-clamp-3" style={{ color: "var(--st-ink-muted)" }}>{c.description}</p>
+            {c.public_tagline && (
+              <p className="text-sm line-clamp-3" style={{ color: "var(--st-ink-muted)" }}>{c.public_tagline}</p>
             )}
             <div className="mt-auto pt-2 flex items-end justify-between gap-3">
               <div>
                 {priceLabel(c) && (
                   <p className="text-lg font-black" style={{ color: "var(--st-ink)" }}>{priceLabel(c)}</p>
                 )}
-                {c.estimated_duration_minutes ? (
+                {formatAnnouncedDuration(c.estimated_duration_minutes) ? (
                   <p className="text-xs" style={{ color: "var(--st-ink-muted)" }}>
-                    {Math.round(c.estimated_duration_minutes / 60)}h de contenu
+                    {formatAnnouncedDuration(c.estimated_duration_minutes)} de contenu
                   </p>
                 ) : null}
               </div>

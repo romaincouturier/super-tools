@@ -531,3 +531,14 @@
 
 ## MCP : instructions d'accès dans update_training (2026-12-10)
 - [x] Champ `access_instructions` ajouté à `update_training` (serveur 1.23.0, redéployé), 2 tests ; session Cegid du 16/12 renseignée directement en base et tracée. Appel réel de l'outil par l'assistant MCP : non testé.
+
+## LMS : accroche publique séparée de la description interne (2026-12-11)
+- [x] Colonne `lms_courses.public_tagline` (reprise : cours publiés gratuits), champ « Accroche publique » dans l'éditeur, pages apprenant/publiques sur l'accroche seule, MCP 1.25.0 (`list_lms_courses`, `update_lms_course`), tests ajoutés.
+- [ ] Redéployer `mcp-server` et `get-academy-catalog` après acceptation du brouillon.
+
+## Inscription Academy : bloc « Au programme » (2026-12-11)
+- [x] Bloc sous le formulaire (modules numérotés, 6 max, ligne leçons/durée/gratuit), lecture publique restreinte `get_academy_course_outline` (cours gratuits publiés, sans contenu de leçon), tests page + base, captures 1440 et 390.
+
+## Durée annoncée des cours (2026-12-11)
+- [x] Champ « Durée annoncée (minutes) » dans les deux formulaires de cours, MCP 1.26.0 (`update_lms_course`, `list_lms_courses`), affichage min / h / h mm côté apprenant et landing sans repli catalogue, rappel de démarrage sans recalcul depuis les leçons, tests ajoutés.
+- [ ] Redéployer aussi `process-free-course-start-reminders` après acceptation du brouillon.

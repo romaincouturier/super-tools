@@ -412,7 +412,7 @@ Le serveur est principalement en lecture seule. Les écritures sont ADDITIVES ou
 - prepare_newsletter : compose le sommaire ordonné d'une newsletter en BROUILLON (création du brouillon ou reprise d'un brouillon existant), à partir de cartes existantes et/ou de nouveaux contenus créés au passage. Remplace le sommaire du brouillon visé uniquement ; refuse toute newsletter déjà envoyée. Aucun envoi n'est possible d'ici : ne jamais prétendre avoir envoyé une newsletter. Récapituler le sommaire et obtenir l'accord de l'utilisateur avant d'écraser le sommaire d'un brouillon existant.
 - update_lms_block : modifie le contenu texte/HTML d'un seul bloc pédagogique d'une leçon (encadré, points clés, exercice, etc.). Ne change JAMAIS le type d'un bloc : le paramètre « type » doit être le type actuel du bloc, sinon l'appel est refusé. Pour convertir un bloc en un autre type, passer par apply_lesson_restructure.
 - create_lms_quiz / create_lms_assignment : créent un quiz (avec ses questions) ou un devoir dans un cours et renvoient le bloc prêt à insérer ({type:"quiz",content:{quiz_id}} ou {type:"assignment",content:{assignment_id}}). Créer d'abord le quiz/devoir, puis référencer son id dans apply_lesson_restructure ou create_lms_lesson. read_lms_quiz relit un quiz.
-- update_lms_course : modifie uniquement l'image de couverture (URL https) et l'ordre sur la landing Academy (landing_position) d'un cours. Annoncer le changement.
+- update_lms_course : modifie uniquement l'image de couverture (URL https), l'ordre sur la landing Academy (landing_position) et l'accroche publique (public_tagline, 240 caractères max, seul texte de présentation montré aux apprenant·es ; la description est une note interne) et la durée annoncée (estimated_duration_minutes, entier de 0 à 1440, 0 = non affichée ; jamais calculée depuis les leçons) d'un cours. Annoncer le changement.
 - update_lms_lesson : modifie uniquement titre, durée estimée, position dans le module ou caractère obligatoire d'une leçon, sans toucher aux blocs. Annoncer le changement à l'utilisateur.
 - create_lms_lesson : crée une leçon dans un module, avec éventuellement ses blocs de contenu initiaux (paramètre « blocks », même schéma que apply_lesson_restructure). Position facultative : si elle est fournie, les leçons suivantes du module sont décalées d'un rang. Écriture additive : aucune leçon existante n'est modifiée dans son contenu. Retourne l'id et l'empreinte de la leçon créée.
 - apply_lesson_restructure : remplace TOUS les blocs de premier niveau d'une leçon par une nouvelle structure proposée. Tous les types du menu « Ajouter un bloc » sont acceptés : blocs de contenu (texte, tableau, encadré, points clés, liste, checklist, synthèse, accordéon, frise, cartes à retourner, code, exercice, auto-évaluation, texte à trous, mots à glisser, quiz, devoir, dépôt de travail, vidéo, image, galerie, fichier, image interactive, avant/après, bouton, CTA, sessions à venir, intégration HTML, shortcode) et blocs de mise en page (section, colonnes, conteneur, contenu progressif, séparateur, espace) qui peuvent porter un tableau « children » de blocs de contenu (un seul niveau d'imbrication). EXIGE : l'empreinte de la leçon (fingerprint) à jour et une validation humaine explicite dans la conversation. Un snapshot est automatiquement créé avant application, restorable via restore_lesson_version. Ne JAMAIS appeler sans avoir d'abord obtenu le consentement explicite de l'utilisateur.
@@ -1532,7 +1532,7 @@ const MCP_TOOLS = [
   {
     name: "list_lms_courses",
     description:
-      "List the LMS courses the current staff member can access, with id, title, status, and updated_at. Use this as the entry point before listing lessons.",
+      "List the LMS courses the current staff member can access, with id, title, description (internal team note, never shown to learners), public_tagline (public hook shown to learners on the signup page and the Academy catalogue), estimated_duration_minutes (announced duration shown to learners, 0 = not displayed), status, and updated_at. Use this as the entry point before listing lessons.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1680,7 +1680,7 @@ const MCP_TOOLS = [
   {
     name: "update_lms_course",
     description:
-      "Update the Academy display settings of an LMS course. Allowed patch fields: cover_image_url (https URL of a 16:9 image, 1200x675 recommended, or null to remove), landing_position (integer >= 1 = order in the 'Commencez gratuitement' section of the Academy landing for free published courses; null = end of list, sorted by creation date). Any other field is rejected. Returns the course and before/after values of changed fields.",
+      "Update the Academy display settings of an LMS course. Allowed patch fields: cover_image_url (https URL of a 16:9 image, 1200x675 recommended, or null to remove), landing_position (integer >= 1 = order in the 'Commencez gratuitement' section of the Academy landing for free published courses; null = end of list, sorted by creation date), public_tagline (public hook shown to learners on the Academy signup page and catalogue, plain text, 240 characters max; null or empty string to clear; the internal description is not editable here), estimated_duration_minutes (announced course duration in minutes shown to learners on the signup page, the catalogue and emails; integer 0 to 1440, 0 = nothing displayed; entered by hand, never computed from lesson durations). Any other field is rejected. Returns the course and before/after values of changed fields.",
     inputSchema: {
       type: "object",
       properties: {
@@ -3340,7 +3340,7 @@ async function handleMcpRequest(req: Request, supabase: Supabase, baseUrl: strin
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "supertools", title: "SuperTools", version: "1.25.0" },
+        serverInfo: { name: "supertools", title: "SuperTools", version: "1.27.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     }
