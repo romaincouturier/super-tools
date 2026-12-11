@@ -204,6 +204,7 @@ export const EXPECTED_FUNCTIONS = [
   "upload-content-image",
   "upload-crm-attachment",
   "upload-crm-image",
+  "upload-event-document",
   "upload-event-media",
   "upload-idea-file",
   "upload-learner-photo",

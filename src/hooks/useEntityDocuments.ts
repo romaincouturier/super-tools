@@ -9,7 +9,7 @@ import { invokeEdge } from "@/lib/invokeEdge";
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type DocumentEntityType = "mission" | "training" | "tender";
+export type DocumentEntityType = "mission" | "training" | "tender" | "event";
 
 export interface EntityDocument {
   id: string;
@@ -33,7 +33,7 @@ export interface EntityDocument {
 // ── Config per entity type ───────────────────────────────────────────
 
 interface EntityDocumentConfig {
-  table: "mission_documents" | "training_documents" | "tender_documents";
+  table: "mission_documents" | "training_documents" | "tender_documents" | "event_documents";
   foreignKey: string;
   bucket: string;
   queryKey: string;
@@ -61,6 +61,14 @@ const configs: Record<DocumentEntityType, EntityDocumentConfig> = {
     foreignKey: "tender_id",
     bucket: "tender-documents",
     queryKey: "tender-documents",
+  },
+  // Programmes, supports et autres fichiers d'un événement. Bucket privé, pas
+  // de notion de livrable.
+  event: {
+    table: "event_documents",
+    foreignKey: "event_id",
+    bucket: "event-documents",
+    queryKey: "event-documents",
   },
 };
 
@@ -243,6 +251,7 @@ export const uploadEntityDocument = async (
     mission: { idKey: "missionId", fn: "upload-mission-document" },
     training: { idKey: "trainingId", fn: "upload-training-document" },
     tender: { idKey: "tenderId", fn: "upload-tender-document" },
+    event: { idKey: "eventId", fn: "upload-event-document" },
   };
   const uploader = uploaders[entityType];
   if (uploader) {

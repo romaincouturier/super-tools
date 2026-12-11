@@ -174,3 +174,24 @@ describe("deleteEntityDocumentFile", () => {
     expect(mockStorageRemove).not.toHaveBeenCalled();
   });
 });
+
+describe("uploadEntityDocument — event", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("passe par upload-event-document avec eventId, comme les missions", async () => {
+    const file = new File(["content"], "programme.pdf", { type: "application/pdf" });
+    mockInvoke.mockResolvedValue({
+      data: { document: { id: "doc-evt", file_url: "https://example.com/programme.pdf" } },
+      error: null,
+    });
+
+    const result = await uploadEntityDocument(file, "event", "event-1");
+
+    const [fnName, options] = mockInvoke.mock.calls[0] as [string, { body: FormData }];
+    expect(fnName).toBe("upload-event-document");
+    expect(options.body.get("eventId")).toBe("event-1");
+    expect(options.body.get("file")).toBe(file);
+    expect(result.document?.id).toBe("doc-evt");
+    expect(mockStorageFrom).not.toHaveBeenCalled();
+  });
+});

@@ -57,6 +57,7 @@ import {
 } from "@/hooks/useEvents";
 import { useEntityMedia, useAddMedia, useDeleteMedia } from "@/hooks/useMedia";
 import EntityMediaManager from "@/components/media/EntityMediaManager";
+import EntityDocumentsManager from "@/components/shared/EntityDocumentsManager";
 import SendToContentBoardButton from "@/components/events/SendToContentBoardButton";
 import AddEventToGoogleCalendarButton from "@/components/events/AddEventToGoogleCalendarButton";
 
@@ -495,6 +496,16 @@ const EventDetail = () => {
             sourceId={id}
             sourceLabel={event.title}
             allowReorder
+          />
+        )}
+
+        {/* Documents : même gestionnaire que les missions */}
+        {id && (
+          <EntityDocumentsManager
+            entityType="event"
+            entityId={id}
+            title="Documents"
+            showDeliverableToggle={false}
           />
         )}
 

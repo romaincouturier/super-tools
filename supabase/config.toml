@@ -744,6 +744,10 @@ verify_jwt = true
 [functions.upload-tender-document]
 verify_jwt = true
 
+# Parcours partagé _shared/upload-handler.ts : appelant staff vérifié dans le code.
+[functions.upload-event-document]
+verify_jwt = true
+
 [functions.create-mission-invoice]
 verify_jwt = false
 

@@ -557,3 +557,7 @@
 - [ ] Après acceptation : appel réel des outils MCP de leçons et parcours apprenant sur l'app en ligne (non testables depuis le brouillon) ; « Au programme » à vérifier quand l'autre brouillon est réuni.
 - [ ] En option, hors périmètre : fichiers des cours et dépôts en accès privé (plan dédié).
 
+
+## Documents sur les événements (2026-12-11)
+- [x] Section « Documents » sur la fiche événement, avec le gestionnaire déjà utilisé par les missions ; table `event_documents`, stockage privé réservé à l'équipe, sauvegardes mises à jour ; essai réel ajout / téléchargement / suppression.
+- [ ] Limite connue : fichiers au-delà d'environ 20 Mo non pris en charge sur les événements (l'envoi en direct des gros fichiers reste propre aux missions).
