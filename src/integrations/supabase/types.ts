@@ -17045,10 +17045,7 @@ export type Database = {
           last_sign_in_at: string
         }[]
       }
-      lms_can_read_course: {
-        Args: { _course_id: string }
-        Returns: boolean
-      }
+      lms_can_read_course: { Args: { _course_id: string }; Returns: boolean }
       lms_deposit_comments_learner_rows: {
         Args: Record<PropertyKey, never>
         Returns: {
