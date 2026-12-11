@@ -21,7 +21,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </Link>
         <Link to="/" className="academy-signup-login academy-auth-back">
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>Revenir à l'Académie SuperTilt</span>
+          <span>Revenir à la SuperTilt Academy</span>
         </Link>
       </header>
       <MaintenanceBanner />
