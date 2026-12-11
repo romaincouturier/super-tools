@@ -24,7 +24,7 @@ function open(path: string) {
 }
 async function logIn() {
   fireEvent.change(await screen.findByLabelText("Mot de passe"), { target: { value: "motdepasse" } });
-  fireEvent.click(screen.getByRole("button", { name: "Me connecter" }));
+  fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
 }
 
 describe("Connexion depuis un lien d'inscription à une formation", () => {

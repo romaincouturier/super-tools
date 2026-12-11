@@ -98,7 +98,7 @@ describe("ConnexionReinitialisation", () => {
     expect(screen.getByLabelText("Nom (obligatoire)")).toHaveValue("Martin");
     fireEvent.change(screen.getByLabelText("Prénom (obligatoire)"), { target: { value: "Alicia" } });
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "Str0ng!Pass" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
     await waitFor(() => expect(h.navigate).toHaveBeenCalled());
     expect(h.saveIdentity).toHaveBeenCalledWith({ firstName: "Alicia", lastName: "Martin" });
   });
@@ -107,7 +107,7 @@ describe("ConnexionReinitialisation", () => {
     h.saveIdentity.mockRejectedValue(new Error("Refus"));
     renderPage();
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "Str0ng!Pass" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
     await screen.findByText("Votre prénom et votre nom n’ont pas été enregistrés. Réessayez.");
     expect(h.updatePassword).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe("ConnexionReinitialisation", () => {
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), {
       target: { value: "Str0ng!Pass" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
 
     await waitFor(() => expect(h.markPasswordChanged).toHaveBeenCalledTimes(1));
     expect(h.confirmRecovery).not.toHaveBeenCalled();
@@ -131,7 +131,7 @@ describe("ConnexionReinitialisation", () => {
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), {
       target: { value: "Str0ng!Pass" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
 
     await waitFor(() => expect(h.markPasswordChanged).toHaveBeenCalledTimes(1));
     expect(h.updatePassword).toHaveBeenCalledWith("Str0ng!Pass");
@@ -147,7 +147,7 @@ describe("ConnexionReinitialisation", () => {
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), {
       target: { value: "Str0ng!Pass" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
 
     await waitFor(() => expect(screen.getByText("Erreur serveur")).toBeInTheDocument());
     expect(h.markPasswordChanged).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ describe("ConnexionReinitialisation : bouton toujours actif", () => {
 
   it("mot de passe incomplet : le clic dit ce qui manque et n'enregistre rien", () => {
     renderPage();
-    const button = screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" });
+    const button = screen.getByRole("button", { name: "Enregistrer et continuer" });
     expect(button).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "abcdefgh" } });
     fireEvent.click(button);
@@ -178,7 +178,7 @@ describe("ConnexionReinitialisation : bouton toujours actif", () => {
     renderPage();
     fireEvent.change(screen.getByLabelText("Prénom (obligatoire)"), { target: { value: "  " } });
     fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "Str0ng!Pass" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Il manque : votre prénom.");
     expect(h.updatePassword).not.toHaveBeenCalled();
   });

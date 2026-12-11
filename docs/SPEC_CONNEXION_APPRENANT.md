@@ -426,11 +426,11 @@ Libellés de référence. Ton : vous, phrases courtes, aucune formulation culpab
 | Écran ou état | Titre | Texte | Actions |
 |---------------|-------|-------|---------|
 | Étape 1, saisie | Se connecter | Indiquez l'adresse email utilisée lors de votre inscription. | Champ "Adresse email", bouton "Continuer", lien "Créer un compte" |
-| Étape 2, état `password` | Content de vous revoir | Saisissez votre mot de passe pour accéder à vos formations. | Adresse rappelée et modifiable par "Revenir à la page de connexion", champ "Mot de passe", bouton "Me connecter", lien "Mot de passe oublié" |
-| Étape 2, mot de passe refusé | Content de vous revoir | Email ou mot de passe incorrect. Vous pouvez réessayer, ou réinitialiser votre mot de passe. | Idem, avec le compteur d'essais existant |
+| Étape 2, état `password` | Bon retour | Connexion avec {email} · modifier | "modifier" revient à l'étape 1 en gardant l'adresse, champ "Mot de passe", lien "Mot de passe oublié ?" à droite sous le champ, bouton "Se connecter" (libellés revus le 11/12/2026) |
+| Étape 2, mot de passe refusé | Bon retour | Email ou mot de passe incorrect. Vous pouvez réessayer, ou réinitialiser votre mot de passe. | Idem, avec le compteur d'essais existant |
 | État `unknown` | Nous n'avons pas trouvé de compte | Aucun compte n'est associé à {email}. Si vous avez suivi une formation avec nous, essayez l'adresse utilisée lors de votre inscription, souvent votre adresse professionnelle. Sinon, créez un compte gratuit pour commencer. | Bouton principal "Créer un compte gratuitement", lien "Essayer une autre adresse", lien "Écrire au support" |
 | État `throttled` | Trop de tentatives | Vous avez fait plusieurs demandes coup sur coup. Réessayez dans quelques minutes. | Lien "Écrire au support" |
-| Mode dégradé | Se connecter | Nous n'avons pas pu identifier votre compte pour l'instant. Saisissez votre adresse et votre mot de passe. | Champs email et mot de passe ensemble, bouton "Me connecter", lien "Mot de passe oublié" |
+| Mode dégradé | Se connecter | Nous n'avons pas pu identifier votre compte pour l'instant. Saisissez votre adresse et votre mot de passe. | Champs email et mot de passe ensemble, bouton "Se connecter", lien "Mot de passe oublié" |
 
 Les états `link` et `activation` de la version initiale sont retirés le 2026-09-18 avec le mécanisme de lien qu'ils décrivaient (chapitre 6.1).
 
@@ -444,7 +444,7 @@ Ce qui reste, un lien menant toujours à une saisie de mot de passe, jamais à u
 
 | Écran ou état | Titre | Texte | Actions |
 |---------------|-------|-------|---------|
-| Mot de passe oublié | Mot de passe oublié | Indiquez l'adresse email de votre compte. Nous vous enverrons un lien pour définir un nouveau mot de passe. | Champ email, bouton "Envoyer le lien", lien "Je me souviens de mon mot de passe" |
+| Mot de passe oublié | Mot de passe oublié | Nous vous envoyons un lien pour choisir un nouveau mot de passe. Il est valable 24 heures. | Champ email, bouton "Recevoir le lien", encart "E-mail envoyé. Pensez à regarder vos indésirables.", lien "Revenir à la connexion" (libellés revus le 11/12/2026) |
 | Confirmation d'envoi | Vérifiez votre boîte mail | Si un compte existe pour cette adresse, un email vient de partir. Le lien est valable 1 heure. | Lien "Retour à la connexion" |
 | Définition du mot de passe | Choisissez votre mot de passe | Au moins 8 caractères, avec une majuscule, une minuscule, un chiffre et un caractère spécial. | Champs "Mot de passe" et "Confirmation", bouton "Enregistrer et continuer" |
 | Lien de réinitialisation expiré | Ce lien a expiré | Les liens de réinitialisation sont valables 1 heure. Demandez-en un nouveau. | Bouton "Recevoir un nouveau lien" |

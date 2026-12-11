@@ -18,7 +18,7 @@ export async function loadPasswordIdentity() {
   const { data, error } = await supabase.from("learner_profiles")
     .select("first_name, last_name").eq("email", email).maybeSingle();
   if (error) throw error;
-  return { firstName: data?.first_name ?? "", lastName: data?.last_name ?? "" };
+  return { email, firstName: data?.first_name ?? "", lastName: data?.last_name ?? "" };
 }
 
 export async function savePasswordIdentity(identity: z.infer<typeof passwordIdentitySchema>) {

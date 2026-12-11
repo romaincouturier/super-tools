@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import SupertiltLogo from "@/components/SupertiltLogo";
 import { Spinner } from "@/components/ui/spinner";
 import MaintenanceBanner from "@/components/auth/MaintenanceBanner";
@@ -8,10 +8,10 @@ import { useContactEmail } from "@/hooks/useContactEmail";
 
 /**
  * Coquille commune aux écrans de connexion apprenant, au gabarit de
- * l'inscription Academy : en-tête blanc (logo, un lien à droite), fond crème,
- * un panneau blanc. Aucun décor ni illustration.
+ * l'inscription Academy : en-tête blanc (logo, retour à l'accueil Academy à
+ * droite), fond crème, un panneau blanc. Aucun décor ni illustration.
  */
-export function AuthShell({ children, link }: { children: ReactNode; link?: { to: string; label: string } }) {
+export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="lms-learner academy-signup">
       <header className="academy-header academy-signup-header">
@@ -19,7 +19,10 @@ export function AuthShell({ children, link }: { children: ReactNode; link?: { to
           <SupertiltLogo className="h-8 sm:h-9" />
           <span>Academy</span>
         </Link>
-        {link && <Link to={link.to} className="academy-signup-login">{link.label}</Link>}
+        <Link to="/" className="academy-signup-login academy-auth-back">
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Revenir à l'Académie SuperTilt</span>
+        </Link>
       </header>
       <MaintenanceBanner />
       <main className="academy-signup-content academy-auth-content">{children}</main>

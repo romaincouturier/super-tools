@@ -13,7 +13,7 @@ import { useAuthActions } from "@/hooks/useAuthActions";
  * pas et n'offre aucune sortie. Panneau unique, au gabarit des autres écrans
  * de connexion.
  */
-export function PasswordCreationCard({ onDone }: { onDone: () => void }) {
+export function PasswordCreationCard({ email, onDone }: { email?: string | null; onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -40,10 +40,10 @@ export function PasswordCreationCard({ onDone }: { onDone: () => void }) {
 
   return (
     <AuthCard>
-      <AuthTitle>Dernière étape : votre mot de passe</AuthTitle>
+      <AuthTitle>Choisissez votre mot de passe</AuthTitle>
       <AuthLead>
-        Choisissez le mot de passe qui protégera votre espace apprenant. Vous vous connecterez
-        ensuite directement, sans passer par votre boîte mail.
+        {email && <>Pour <strong className="break-words">{email}</strong>. </>}
+        Vous l'utiliserez à chaque connexion.
       </AuthLead>
 
       <form onSubmit={handleSubmit} noValidate className="academy-auth-form">
@@ -61,7 +61,7 @@ export function PasswordCreationCard({ onDone }: { onDone: () => void }) {
           />
           <PasswordCriteria id="creation-password-criteria" password={password} />
         </div>
-        <AuthButton busy={saving}>Enregistrer et accéder à mon espace</AuthButton>
+        <AuthButton busy={saving}>Enregistrer et continuer</AuthButton>
         <AuthError>{errorMsg}</AuthError>
       </form>
 

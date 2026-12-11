@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AuthCard, AuthError, AuthLead, AuthShell, AuthSupportLine, AuthTitle } from "@/components/auth/AuthShell";
 import { AuthField, AuthButton } from "@/components/auth/AuthField";
 import { useEdgeFunction } from "@/hooks/useEdgeFunction";
@@ -33,12 +33,11 @@ export default function ConnexionMotDePasseOublie() {
   };
 
   return (
-    <AuthShell link={{ to: withAcademyCourse("/connexion", courseId), label: "Se connecter" }}>
+    <AuthShell>
       <AuthCard>
         <AuthTitle>Mot de passe oublié</AuthTitle>
         <AuthLead>
-          Indiquez l'adresse e-mail utilisée pour votre compte. Nous vous enverrons un lien
-          pour définir un nouveau mot de passe.
+          Nous vous envoyons un lien pour choisir un nouveau mot de passe. Il est valable 24 heures.
         </AuthLead>
 
         <form onSubmit={handleSubmit} noValidate className="academy-auth-form">
@@ -52,19 +51,18 @@ export default function ConnexionMotDePasseOublie() {
             autoFocus
             required
           />
-          <AuthButton busy={loading}>Envoyer le lien de réinitialisation</AuthButton>
+          <AuthButton busy={loading}>Recevoir le lien</AuthButton>
           <AuthError>{missing}</AuthError>
         </form>
 
         {sent && (
           <p role="status" className="academy-signup-notice mt-5">
-            Si un compte existe pour cette adresse, un e-mail vient d'être envoyé.
-            Le lien est valable 24 heures.
+            E-mail envoyé. Pensez à regarder vos indésirables.
           </p>
         )}
 
-        <p className="academy-meta mt-5">
-          Le lien ne sert qu'une fois. Pas d'e-mail reçu ? Pensez à vérifier vos courriers indésirables.
+        <p className="academy-auth-alt">
+          <Link to={withAcademyCourse("/connexion", courseId)} className="academy-auth-link">Revenir à la connexion</Link>
         </p>
         <AuthSupportLine />
       </AuthCard>

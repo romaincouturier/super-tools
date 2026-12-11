@@ -47,7 +47,7 @@ describe("Boutons toujours actifs des écrans de connexion", () => {
 
   it("connexion : mot de passe vide, aucun essai de connexion n'est compté", async () => {
     open("/connexion?email=marie%40example.fr", <Connexion />);
-    fireEvent.click(await screen.findByRole("button", { name: "Me connecter" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Se connecter" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Saisissez votre mot de passe.");
     expect(h.checkAttempt).not.toHaveBeenCalled();
     expect(h.signIn).not.toHaveBeenCalled();
@@ -56,14 +56,14 @@ describe("Boutons toujours actifs des écrans de connexion", () => {
   it("mot de passe oublié : adresse invalide, rien n'est envoyé ; adresse valide, la formation suit", async () => {
     const course = "65592ca7-4cbb-43f1-b9f3-cc2a3134742e";
     open(`/connexion/mot-de-passe-oublie?course=${course}`, <ConnexionMotDePasseOublie />);
-    const button = screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" });
+    const button = screen.getByRole("button", { name: "Recevoir le lien" });
     fireEvent.click(button);
     expect(screen.getByRole("alert")).toHaveTextContent("Indiquez votre adresse e-mail.");
     expect(h.invoke).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Adresse e-mail"), { target: { value: "Marie@Example.fr" } });
     fireEvent.click(button);
-    expect(await screen.findByRole("status")).toHaveTextContent("un e-mail vient d'être envoyé");
+    expect(await screen.findByRole("status")).toHaveTextContent("E-mail envoyé. Pensez à regarder vos indésirables.");
     expect(h.invoke).toHaveBeenCalledWith({ email: "marie@example.fr", course });
-    expect(screen.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", `/connexion?course=${course}`);
+    expect(screen.getByRole("link", { name: "Revenir à la connexion" })).toHaveAttribute("href", `/connexion?course=${course}`);
   });
 });

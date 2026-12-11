@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuthCard, AuthError, AuthLead, AuthLoading, AuthShell, AuthTitle } from "@/components/auth/AuthShell";
 import { AuthArrow, AuthField, AuthButton } from "@/components/auth/AuthField";
@@ -145,7 +144,7 @@ export default function Connexion() {
   const typePassword = (value: string) => { setPassword(value); setMissing(null); };
 
   return (
-    <AuthShell link={{ to: signupPath, label: "Créer un compte gratuit" }}>
+    <AuthShell>
       <AuthCard>
         {step === "email" && (
           <>
@@ -156,17 +155,23 @@ export default function Connexion() {
               <AuthButton busy={resolving}>Continuer</AuthButton>
               <AuthError>{missing}</AuthError>
             </form>
+            <p className="academy-auth-alt">
+              Pas encore de compte ? <Link to={signupPath} className="academy-auth-link">Créer un compte gratuit</Link>
+            </p>
           </>
         )}
 
         {step === "password" && (
           <>
-            <AuthTitle>Content de vous revoir</AuthTitle>
-            <AuthLead>Saisissez votre mot de passe pour accéder à vos formations.</AuthLead>
+            <AuthTitle>Bon retour</AuthTitle>
+            <AuthLead>
+              Connexion avec <strong className="break-words">{email}</strong> ·{" "}
+              <button type="button" onClick={backToEmail} className="academy-auth-link">modifier</button>
+            </AuthLead>
             <form onSubmit={handlePasswordStep} noValidate className="academy-auth-form">
               {/* L'adresse reste dans le formulaire pour que les gestionnaires de
                   mots de passe enregistrent le couple (RG-20). */}
-              <EmailField value={email} onChange={typeEmail} readOnly />
+              <input type="email" name="email" value={email} readOnly autoComplete="username" tabIndex={-1} aria-hidden="true" className="sr-only" />
               <AuthField
                 id="connexion-password"
                 label="Mot de passe"
@@ -178,10 +183,7 @@ export default function Connexion() {
                 required
               />
 
-              <div className="academy-auth-row">
-                <button type="button" onClick={backToEmail} className="academy-auth-quiet inline-flex items-center gap-2">
-                  <ArrowLeft className="h-4 w-4" /> Revenir à la page de connexion
-                </button>
+              <div className="academy-auth-row justify-end">
                 <Link to={forgotPath} className="academy-auth-link">
                   Mot de passe oublié&nbsp;?
                 </Link>
@@ -195,7 +197,7 @@ export default function Connexion() {
                 showRemaining={showAttemptFeedback}
               />
 
-              <AuthButton busy={submitting}>Me connecter</AuthButton>
+              <AuthButton busy={submitting}>Se connecter</AuthButton>
               <AuthError>{missing ?? (attempts.isBlocked ? null : errorMsg)}</AuthError>
             </form>
           </>
@@ -261,7 +263,7 @@ export default function Connexion() {
                   Mot de passe oublié&nbsp;?
                 </Link>
               </div>
-              <AuthButton busy={submitting}>Me connecter</AuthButton>
+              <AuthButton busy={submitting}>Se connecter</AuthButton>
               <AuthError>{missing ?? errorMsg}</AuthError>
             </form>
           </>
@@ -272,8 +274,8 @@ export default function Connexion() {
 }
 
 function EmailField({
-  value, onChange, readOnly, autoFocus,
-}: { value: string; onChange: (v: string) => void; readOnly?: boolean; autoFocus?: boolean }) {
+  value, onChange, autoFocus,
+}: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <AuthField
       id="connexion-email"
@@ -283,7 +285,6 @@ function EmailField({
       onChange={onChange}
       autoComplete="email"
       autoFocus={autoFocus}
-      readOnly={readOnly}
       required
     />
   );

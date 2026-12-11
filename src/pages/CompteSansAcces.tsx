@@ -15,7 +15,7 @@ export default function CompteSansAcces() {
   const navigate = useNavigate();
 
   return (
-    <AuthShell link={{ to: "/connexion", label: "Aller à la connexion" }}>
+    <AuthShell>
       <AuthCard>
         <AuthTitle>
           Votre compte n'a pas encore d'accès

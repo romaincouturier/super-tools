@@ -89,12 +89,11 @@ export default function ConnexionReinitialisation() {
 
   if (stage === "checking") return <AuthLoading />;
 
-  const loginLink = { to: withAcademyCourse("/connexion", courseId), label: "Se connecter" };
   const clearMissing = () => { if (missing.length) setMissing([]); };
 
   if (stage === "invalid") {
     return (
-      <AuthShell link={loginLink}>
+      <AuthShell>
         <AuthCard>
           <AuthTitle>Ce lien a expiré</AuthTitle>
           <AuthLead>
@@ -129,10 +128,13 @@ export default function ConnexionReinitialisation() {
   }
 
   return (
-    <AuthShell link={loginLink}>
+    <AuthShell>
       <AuthCard>
-        <AuthTitle>Nouveau mot de passe</AuthTitle>
-        <AuthLead>Choisissez un nouveau mot de passe pour sécuriser votre compte.</AuthLead>
+        <AuthTitle>Choisissez votre mot de passe</AuthTitle>
+        <AuthLead>
+          {identity.data?.email && <>Pour <strong className="break-words">{identity.data.email}</strong>. </>}
+          Vous l'utiliserez à chaque connexion.
+        </AuthLead>
 
         {stage === "confirm" ? (
           <AuthButton type="button" busy={submitting} onClick={async () => {
@@ -168,16 +170,13 @@ export default function ConnexionReinitialisation() {
               />
               <PasswordCriteria id="new-password-criteria" password={password} />
             </div>
-            <AuthButton busy={submitting}>Enregistrer mon nouveau mot de passe</AuthButton>
+            <AuthButton busy={submitting}>Enregistrer et continuer</AuthButton>
             <AuthError>
               {missing.length > 0 ? missing.map((line) => <p key={line}>{line}</p>) : errorMsg}
             </AuthError>
           </form>
         )}
 
-        <p className="academy-meta mt-5">
-          Utilisez un mot de passe que vous n'utilisez pas ailleurs. Une fois enregistré, vous arrivez directement dans votre espace.
-        </p>
         <AuthSupportLine />
       </AuthCard>
     </AuthShell>

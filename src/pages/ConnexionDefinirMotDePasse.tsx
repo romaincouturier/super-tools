@@ -13,7 +13,7 @@ import { resolvePostLoginPath, REDIRECT_PARAM } from "@/lib/authRouting";
 export default function ConnexionDefinirMotDePasse() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { status, isStaff, passwordSet, refresh } = useSession();
+  const { status, isStaff, passwordSet, refresh, email } = useSession();
   const next = searchParams.get(REDIRECT_PARAM);
   const home = resolvePostLoginPath({ isStaff, mustChangePassword: false, next });
 
@@ -33,6 +33,7 @@ export default function ConnexionDefinirMotDePasse() {
   return (
     <AuthShell>
       <PasswordCreationCard
+        email={email}
         onDone={async () => {
           await refresh();
           navigate(home, { replace: true });
