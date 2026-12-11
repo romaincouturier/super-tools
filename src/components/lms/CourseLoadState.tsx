@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { BookOpen, WifiOff } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BookOpen, Lock, WifiOff } from "lucide-react";
 
 type Props = {
   /** true tant que la requête tourne */
@@ -10,6 +11,8 @@ type Props = {
   onRetry: () => void;
   /** requête terminée sans cours : supprimé ou pas encore publié */
   notFound?: boolean;
+  /** compte connecté mais non inscrit à cette formation */
+  notEnrolled?: boolean;
 };
 
 /**
@@ -18,7 +21,7 @@ type Props = {
  * Filet supplémentaire : au-delà de 15s sans réponse, on propose "Réessayer"
  * même si React Query n'a pas encore rendu la main.
  */
-export default function CourseLoadState({ isLoading, error, onRetry, notFound }: Props) {
+export default function CourseLoadState({ isLoading, error, onRetry, notFound, notEnrolled }: Props) {
   const [tooSlow, setTooSlow] = useState(false);
 
   useEffect(() => {
@@ -33,7 +36,19 @@ export default function CourseLoadState({ isLoading, error, onRetry, notFound }:
       className="min-h-screen flex items-center justify-center p-6"
       style={{ background: "var(--st-white)", fontFamily: "'Lexend', ui-sans-serif, system-ui, sans-serif" }}
     >
-      {notFound && !isLoading && !error ? (
+      {notEnrolled ? (
+        <div className="max-w-sm w-full text-center space-y-4">
+          <Lock className="w-10 h-10 mx-auto text-muted-foreground" />
+          <h2 className="text-lg font-semibold">Vous n'êtes pas inscrit·e à cette formation</h2>
+          <p className="text-sm text-muted-foreground">
+            Cette formation est réservée aux personnes inscrites. Retrouvez vos formations dans
+            votre espace, ou contactez votre formateur si vous pensez qu'il s'agit d'une erreur.
+          </p>
+          <Button asChild className="w-full">
+            <Link to="/espace-apprenant">Retour à mon espace</Link>
+          </Button>
+        </div>
+      ) : notFound && !isLoading && !error ? (
         <div className="max-w-sm w-full text-center space-y-4">
           <BookOpen className="w-10 h-10 mx-auto text-muted-foreground" />
           <h2 className="text-lg font-semibold">Formation pas encore disponible</h2>

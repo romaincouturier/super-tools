@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
-import { verifyAuth } from "../_shared/supabase-client.ts";
+import { verifyAuth, getSupabaseClient } from "../_shared/supabase-client.ts";
+import { isStaffUser } from "../_shared/cron-auth.ts";
 
 serve(async (req) => {
   const corsRes = handleCorsPreflightIfNeeded(req);
@@ -16,6 +16,14 @@ serve(async (req) => {
   }
 
   try {
+    const admin = getSupabaseClient();
+    if (!(await isStaffUser(admin, authedUser.id))) {
+      return new Response(JSON.stringify({ error: "La duplication de cours est réservée à l’équipe." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { courseId, mode } = await req.json() as { courseId: string; mode: "structure" | "full" };
     if (!courseId || !["structure", "full"].includes(mode)) {
       return new Response(JSON.stringify({ error: "Paramètres invalides" }), {
@@ -23,11 +31,6 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
 
     // 1. Copy course
     const { data: src, error: srcErr } = await admin

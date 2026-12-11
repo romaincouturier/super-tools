@@ -6,6 +6,7 @@ import {
   createJsonResponse,
 } from "../_shared/cors.ts";
 import { resolveContentType } from "../_shared/file-utils.ts";
+import { verifyAuth } from "../_shared/supabase-client.ts";
 
 const BUCKET = "lms-content";
 
@@ -31,6 +32,11 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceKey) return createErrorResponse("Configuration serveur manquante", 500);
+
+    // Envoi réservé aux comptes connectés (apprenant ou équipe) : sans cela,
+    // n'importe qui pouvait écrire dans l'espace public des cours.
+    const user = await verifyAuth(req);
+    if (!user) return createErrorResponse("Connexion requise", 401);
 
     const form = await req.formData();
     const file = form.get("file");

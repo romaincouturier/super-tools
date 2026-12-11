@@ -17045,6 +17045,10 @@ export type Database = {
           last_sign_in_at: string
         }[]
       }
+      lms_can_read_course: {
+        Args: { _course_id: string }
+        Returns: boolean
+      }
       lms_deposit_comments_learner_rows: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -17099,6 +17103,10 @@ export type Database = {
           fingerprint: string
           lesson_id: string
         }[]
+      }
+      lms_readable_course_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       lms_work_deposits_learner_rows: {
         Args: Record<PropertyKey, never>

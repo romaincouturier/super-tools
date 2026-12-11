@@ -792,6 +792,13 @@
       "when": 1796978370964,
       "tag": "0112_academy_course_outline",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796981841302,
+      "tag": "0113_lms_content_enrolled_only",
+      "breakpoints": true
     }
   ]
 }

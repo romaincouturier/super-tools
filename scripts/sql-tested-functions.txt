@@ -41,3 +41,5 @@ book_metadata_manual_guard
 book_analysis_title_guard
 link_tender_duplicates
 get_academy_course_outline
+lms_readable_course_ids
+lms_can_read_course

@@ -62,6 +62,7 @@ import AcademyIllustration from "@/components/lms/AcademyIllustration";
 import { academyIllustration, customHeaderIllustration } from "@/lib/academyIllustrations";
 import HomeIntroBox from "@/components/lms/HomeIntroBox";
 import CourseLoadState from "@/components/lms/CourseLoadState";
+import { useCourseAccess } from "@/hooks/useCourseAccess";
 import { videoEmbed } from "@/lib/lmsVideoEmbed";
 import { Button } from "@/components/ui/button";
 
@@ -922,7 +923,8 @@ export default function LmsCourseHomePage() {
   const navigate = useNavigate();
 
   // L'identité vient de la session ; la prévisualisation est réservée à l'équipe.
-  const { email, isStaff } = useLearnerIdentity(normalizeEmail(searchParams.get("email")) ?? "");
+  const { email, isStaff, resolved: identityResolved, sessionEmail } = useLearnerIdentity(normalizeEmail(searchParams.get("email")) ?? "");
+  const { denied: accessDenied } = useCourseAccess(courseId, identityResolved && !!sessionEmail);
   const isPreview = isStaff && searchParams.get("preview") === "admin";
   const initialLessonId = searchParams.get("lesson");
 
@@ -1099,6 +1101,10 @@ export default function LmsCourseHomePage() {
 
   // Best meeting for LiveBanner: current live → next upcoming → most recent past
   const currentOrNextMeeting = useMemo(() => upcomingLive(meetings, new Date()), [meetings]);
+
+  if (accessDenied) {
+    return <CourseLoadState isLoading={false} notEnrolled onRetry={() => refetchCourse()} />;
+  }
 
   if (courseLoading || !course) {
     return (

@@ -46,6 +46,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { supabase } from "@/integrations/supabase/client";
 import CourseLoadState from "@/components/lms/CourseLoadState";
 import { useLearnerIdentity } from "@/hooks/useLearnerIdentity";
+import { useCourseAccess } from "@/hooks/useCourseAccess";
 
 export default function LmsCoursePlayer() {
   const { courseId } = useParams<{ courseId: string }>();
@@ -61,6 +62,7 @@ export default function LmsCoursePlayer() {
   const initialLessonId = searchParams.get("lesson");
 
   const { data: course, isLoading: courseLoading, error: courseError, refetch: refetchCourse } = useCourse(courseId);
+  const { denied: accessDenied } = useCourseAccess(courseId, identityResolved && !!sessionEmail);
   const { data: modules = [] } = useCourseModules(courseId);
   const { data: allLessons = [] } = useCourseLessons(courseId);
   const { data: progress = [] } = useLearnerProgress(courseId, learnerEmail || undefined);
@@ -388,6 +390,10 @@ export default function LmsCoursePlayer() {
       scrollToTop();
     }
   };
+
+  if (accessDenied) {
+    return <CourseLoadState isLoading={false} notEnrolled onRetry={() => refetchCourse()} />;
+  }
 
   if (!course || !identityResolved) {
     return (

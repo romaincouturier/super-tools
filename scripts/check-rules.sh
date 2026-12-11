@@ -848,6 +848,12 @@ check "069" "useResolvedStorageUrl ne rend pas l'URL d'un bucket prive avant sa 
   count_076=$(bash scripts/check-staff-directory.sh --count)
   ratchet "076" "Ratchet lectures d'annuaire sur profiles (utiliser get_staff_directory)" "$count_076"
 
+  # [081] Contenu des cours LMS : aucune lecture anonyme (fuite du contenu payant).
+  check "081" "Aucune policy TO anon sur le contenu des cours LMS depuis la migration 0111" \
+    "for f in drizzle/migrations/*.sql; do n=\$(basename \"\$f\" | cut -c1-4); [ \"\$n\" -ge 0111 ] 2>/dev/null || continue; \
+       perl -0ne 'while (/CREATE POLICY[^;]*?ON public\\.lms_(modules|lessons|lesson_blocks|quizzes|quiz_questions|assignments|forums|badges)\\b[^;]*?TO[^;]*?\\banon\\b[^;]*;/gis) { print \"VIOLATION [081]: policy anon sur lms_\$1 dans \$ARGV\\n\" }' \"\$f\"; done; \
+     grep -q 'aucune règle de lecture anonyme' supabase/tests/lms-content-access.test.ts || echo 'VIOLATION [081]: test des rôles absent'"
+
 fi
 
 echo ""

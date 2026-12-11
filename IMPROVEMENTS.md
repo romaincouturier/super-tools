@@ -740,3 +740,11 @@ Ce ne sont pas des tickets : ce sont des **invariants** à vérifier en permanen
 - **Vérification** : check [080] de `scripts/check-rules.sh` : `git grep -nE '^(<<<<<<< |>>>>>>> )'` sur les fichiers suivis hors Markdown ne doit rien trouver.
 - **Origine** : rebase de la PR Perles clients sur `main`
 - **Date** : 2026-11-05
+
+### [081] Contenu des cours LMS — jamais lisible par un visiteur ni par un compte non inscrit
+- **Constat** : 11/12/2026, les règles de lecture des modules, leçons, blocs, quiz, questions, devoirs et forums ne testaient que « le cours est publié », pour le visiteur non connecté comme pour tout compte connecté. Aucune page ne l'affichait, mais un appel direct à l'API renvoyait le contenu de tout cours publié, payants et intra compris. Le lecteur ne vérifiait aucune inscription non plus.
+- **Règle** : Le contenu d'un cours n'est lisible que par l'équipe (`is_staff_user()`) et par les personnes rattachées à ce cours publié, via `lms_readable_course_ids()` (elle-même fondée sur `learner_community_course_ids()`, sans recopie du test d'identité). Aucune policy `TO anon` sur `lms_modules`, `lms_lessons`, `lms_lesson_blocks`, `lms_quizzes`, `lms_quiz_questions`, `lms_assignments`, `lms_forums`, `lms_badges`. Une page publique qui a besoin d'un extrait (titres du programme) passe par une fonction `SECURITY DEFINER` dédiée qui ne renvoie que cet extrait. Les écrans demandent `lms_can_read_course()` au lieu de recalculer le droit.
+- **Vérification** : check [081] de `scripts/check-rules.sh` (aucune migration à partir de `0111` ne crée de policy `TO anon` sur ces tables) et `supabase/tests/lms-content-access.test.ts`, qui exécute la migration sur un vrai Postgres pour chaque rôle (visiteur, connecté non inscrit, inscrit·e, participant·e de session, équipe).
+- **Fichiers de référence** : `drizzle/migrations/0113_lms_content_enrolled_only.sql`, `supabase/tests/lms-content-access.test.ts`, `src/services/lmsCourseAccess.ts`
+- **Origine** : chantier sécurité « fermer la lecture anonyme des modules et leçons »
+- **Date** : 2026-12-11

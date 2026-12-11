@@ -542,3 +542,13 @@
 ## Durée annoncée des cours (2026-12-11)
 - [x] Champ « Durée annoncée (minutes) » dans les deux formulaires de cours, MCP 1.26.0 (`update_lms_course`, `list_lms_courses`), affichage min / h / h mm côté apprenant et landing sans repli catalogue, rappel de démarrage sans recalcul depuis les leçons, tests ajoutés.
 - [ ] Redéployer aussi `process-free-course-start-reminders` après acceptation du brouillon.
+
+## Sécurité LMS : contenu des cours réservé aux inscrits (2026-12-11)
+- [x] Règles de lecture fermées au visiteur et aux comptes non inscrits (modules, leçons, blocs, quiz, questions, devoirs, forums, badges) ; fiche des cours intra masquée au visiteur.
+- [x] Message « Vous n'êtes pas inscrit·e à cette formation » sur l'accueil et le lecteur ; envoi de fichiers réservé aux comptes connectés.
+- [x] Tests par rôle (API réelle du brouillon, 9 tests permanents, parcours navigateur), règle [081].
+- [x] Décision de Romain : les trois participant·es intra ont été inscrit·es en production par Romain ; aucune inscription à créer ici, perte d'accès acceptée pour les trois autres.
+- [x] Duplication réservée à l'équipe : 50 tests ciblés et 104/104 règles réussis ; appels réels du brouillon équipe 200, apprenant 403, anonyme 401, copie d'exemple relue et invisible à l'apprenant. Aucune inscription ni donnée en production modifiée.
+- [ ] Après acceptation : appel réel des outils MCP de leçons et parcours apprenant sur l'app en ligne (non testables depuis le brouillon) ; « Au programme » à vérifier quand l'autre brouillon est réuni.
+- [ ] En option, hors périmètre : fichiers des cours et dépôts en accès privé (plan dédié).
+
