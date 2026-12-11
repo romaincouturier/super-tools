@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Mail, Lock, ShieldCheck, ArrowLeft } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
-import { AuthCard, AuthShell, AuthTitle } from "@/components/auth/AuthShell";
-import { AuthField, AuthButton } from "@/components/auth/AuthField";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { AuthCard, AuthError, AuthLead, AuthLoading, AuthShell, AuthTitle } from "@/components/auth/AuthShell";
+import { AuthArrow, AuthField, AuthButton } from "@/components/auth/AuthField";
+import { emailProblem } from "@/lib/authFormMessages";
 import LoginAttemptFeedback from "@/components/LoginAttemptFeedback";
 import { useLoginAttempts } from "@/hooks/useLoginAttempts";
 import { useAuthActions } from "@/hooks/useAuthActions";
@@ -38,6 +39,8 @@ export default function Connexion() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Ce qui manque au formulaire, affiché sous le bouton au clic.
+  const [missing, setMissing] = useState<string | null>(null);
   const [showAttemptFeedback, setShowAttemptFeedback] = useState(false);
 
   const { status: attempts, countdown, checkAttempt, logAttempt, formatTimeRemaining } = useLoginAttempts();
@@ -59,7 +62,9 @@ export default function Connexion() {
     e.preventDefault();
     const fields = new FormData(e.currentTarget as HTMLFormElement);
     const submittedEmail = String(fields.get("email") ?? "").trim().toLowerCase();
-    if (!submittedEmail.includes("@")) return;
+    const problem = emailProblem(submittedEmail);
+    setMissing(problem);
+    if (problem) return;
     setEmail(submittedEmail);
     await resolveAndRoute(submittedEmail);
   };
@@ -82,7 +87,10 @@ export default function Connexion() {
     const fields = new FormData(e.currentTarget as HTMLFormElement);
     const normalizedEmail = String(fields.get("email") ?? "").trim().toLowerCase();
     const password = String(fields.get("password") ?? "");
-    if (!normalizedEmail.includes("@") || !password) return;
+    const problem = emailProblem(normalizedEmail) ?? (password ? null : "Saisissez votre mot de passe.");
+    setMissing(problem);
+    // Blocage temporaire : le compte à rebours est déjà affiché, rien à envoyer.
+    if (problem || submitting || attempts.isBlocked) return;
     setSubmitting(true);
     setErrorMsg(null);
     setShowAttemptFeedback(false);
@@ -121,69 +129,60 @@ export default function Connexion() {
     setStep("email");
     setPassword("");
     setErrorMsg(null);
+    setMissing(null);
     setShowAttemptFeedback(false);
   };
 
-  if (status === "loading") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" className="text-primary" />
-      </div>
-    );
-  }
+  if (status === "loading") return <AuthLoading />;
 
   if (status === "learner" || status === "staff") {
     return <Navigate to={courseId ? academyCourseEntryPath(courseId) : resolvePostLoginPath({ isStaff: false, mustChangePassword: false, next })} replace />;
   }
 
+  const signupPath = next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId);
+  const forgotPath = withAcademyCourse("/connexion/mot-de-passe-oublie", courseId);
+  const typeEmail = (value: string) => { setEmail(value); setMissing(null); };
+  const typePassword = (value: string) => { setPassword(value); setMissing(null); };
+
   return (
-    <AuthShell>
+    <AuthShell link={{ to: signupPath, label: "Créer un compte gratuit" }}>
       <AuthCard>
         {step === "email" && (
           <>
-            <Title>Se connecter</Title>
-            <Subtitle>Indiquez l'adresse email utilisée lors de votre inscription.</Subtitle>
-            <form onSubmit={handleEmailStep}>
-              <EmailField value={email} onChange={setEmail} autoFocus />
-              <AuthButton disabled={resolving || !normalizedEmail.includes("@")}>
-                {resolving ? <Spinner /> : "Continuer"}
-              </AuthButton>
+            <AuthTitle>Se connecter</AuthTitle>
+            <AuthLead>Indiquez l'adresse e-mail utilisée lors de votre inscription.</AuthLead>
+            <form onSubmit={handleEmailStep} noValidate className="academy-auth-form">
+              <EmailField value={email} onChange={typeEmail} autoFocus />
+              <AuthButton busy={resolving}>Continuer</AuthButton>
+              <AuthError>{missing}</AuthError>
             </form>
-            <p className="mt-5 text-[15px] text-muted-foreground">
-              Vous n'avez pas encore de compte&nbsp;?{" "}
-              <Link to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId)} className="font-bold text-foreground underline underline-offset-[3px]">
-                Créer un compte gratuitement
-              </Link>
-            </p>
           </>
         )}
 
         {step === "password" && (
           <>
-            <Title>Content de vous revoir</Title>
-            <Subtitle>Saisissez votre mot de passe pour accéder à vos formations.</Subtitle>
-            <form onSubmit={handlePasswordStep}>
+            <AuthTitle>Content de vous revoir</AuthTitle>
+            <AuthLead>Saisissez votre mot de passe pour accéder à vos formations.</AuthLead>
+            <form onSubmit={handlePasswordStep} noValidate className="academy-auth-form">
               {/* L'adresse reste dans le formulaire pour que les gestionnaires de
                   mots de passe enregistrent le couple (RG-20). */}
-              <EmailField value={email} onChange={setEmail} readOnly />
+              <EmailField value={email} onChange={typeEmail} readOnly />
               <AuthField
                 id="connexion-password"
                 label="Mot de passe"
                 type="password"
                 value={password}
-                onChange={setPassword}
-                placeholder="Votre mot de passe"
+                onChange={typePassword}
                 autoComplete="current-password"
-                icon={<Lock className="h-[18px] w-[18px]" />}
                 autoFocus
                 required
               />
 
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 text-[15px]">
-                <button type="button" onClick={backToEmail} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
+              <div className="academy-auth-row">
+                <button type="button" onClick={backToEmail} className="academy-auth-quiet inline-flex items-center gap-2">
                   <ArrowLeft className="h-4 w-4" /> Revenir à la page de connexion
                 </button>
-                <Link to={withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)} className="underline underline-offset-[3px]">
+                <Link to={forgotPath} className="academy-auth-link">
                   Mot de passe oublié&nbsp;?
                 </Link>
               </div>
@@ -195,107 +194,81 @@ export default function Connexion() {
                 formatTimeRemaining={formatTimeRemaining}
                 showRemaining={showAttemptFeedback}
               />
-              {errorMsg && !attempts.isBlocked && (
-                <p className="mb-4 text-left text-sm text-destructive">{errorMsg}</p>
-              )}
 
-              <AuthButton disabled={submitting || attempts.isBlocked || !password}>
-                {submitting ? <Spinner /> : "Me connecter"}
-              </AuthButton>
+              <AuthButton busy={submitting}>Me connecter</AuthButton>
+              <AuthError>{missing ?? (attempts.isBlocked ? null : errorMsg)}</AuthError>
             </form>
           </>
         )}
 
         {step === "unknown" && (
           <>
-            <Title>Nous n'avons pas trouvé de compte</Title>
-            <Subtitle>
+            <AuthTitle>Nous n'avons pas trouvé de compte</AuthTitle>
+            <AuthLead>
               Aucun compte n'est associé à {normalizedEmail}. Si vous avez suivi une formation avec
               nous, essayez l'adresse utilisée lors de votre inscription, souvent votre adresse
               professionnelle. Sinon, créez un compte gratuit pour commencer.
-            </Subtitle>
-            <div className="flex flex-col gap-3">
-              <Link
-                to={next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId)}
-                className="flex h-14 w-full items-center justify-center rounded-[11px] bg-primary text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
-              >
-                Créer un compte gratuitement
-              </Link>
-              <button type="button" onClick={backToEmail} className="text-[15px] underline underline-offset-[3px] text-muted-foreground">
-                Essayer une autre adresse
-              </button>
-              <a
-                href={`mailto:${contactEmail}?subject=${encodeURIComponent("Accès à mon espace apprenant")}&body=${encodeURIComponent(`Bonjour,\n\nJe n'arrive pas à accéder à mon espace apprenant avec l'adresse ${normalizedEmail}.\n\nMerci de votre aide.`)}`}
-                className="text-[15px] underline underline-offset-[3px] text-muted-foreground"
-              >
-                Écrire au support
-              </a>
+            </AuthLead>
+            <div className="academy-auth-form">
+              <Button asChild className="academy-primary academy-signup-submit">
+                <Link to={signupPath}>Créer un compte gratuitement <AuthArrow /></Link>
+              </Button>
+              <div className="academy-auth-row">
+                <button type="button" onClick={backToEmail} className="academy-auth-quiet">
+                  Essayer une autre adresse
+                </button>
+                <a
+                  href={`mailto:${contactEmail}?subject=${encodeURIComponent("Accès à mon espace apprenant")}&body=${encodeURIComponent(`Bonjour,\n\nJe n'arrive pas à accéder à mon espace apprenant avec l'adresse ${normalizedEmail}.\n\nMerci de votre aide.`)}`}
+                  className="academy-auth-quiet"
+                >
+                  Écrire au support
+                </a>
+              </div>
             </div>
           </>
         )}
 
         {step === "throttled" && (
           <>
-            <Title>Trop de tentatives</Title>
-            <Subtitle>
+            <AuthTitle>Trop de tentatives</AuthTitle>
+            <AuthLead>
               Vous avez fait plusieurs demandes coup sur coup. Réessayez dans quelques minutes.
-            </Subtitle>
+            </AuthLead>
             <AuthButton type="button" onClick={backToEmail}>Revenir à la connexion</AuthButton>
           </>
         )}
 
         {step === "degraded" && (
           <>
-            <Title>Se connecter</Title>
-            <Subtitle>
+            <AuthTitle>Se connecter</AuthTitle>
+            <AuthLead>
               Nous n'avons pas pu identifier votre compte pour l'instant. Saisissez votre adresse et
               votre mot de passe.
-            </Subtitle>
-            <form onSubmit={handlePasswordStep}>
-              <EmailField value={email} onChange={setEmail} />
+            </AuthLead>
+            <form onSubmit={handlePasswordStep} noValidate className="academy-auth-form">
+              <EmailField value={email} onChange={typeEmail} />
               <AuthField
                 id="connexion-password-degraded"
                 label="Mot de passe"
                 type="password"
                 value={password}
-                onChange={setPassword}
-                placeholder="Votre mot de passe"
+                onChange={typePassword}
                 autoComplete="current-password"
-                icon={<Lock className="h-[18px] w-[18px]" />}
                 required
               />
-              <div className="mb-6 flex justify-end text-[15px]">
-                <Link to={withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)} className="underline underline-offset-[3px]">
+              <div className="academy-auth-row justify-end">
+                <Link to={forgotPath} className="academy-auth-link">
                   Mot de passe oublié&nbsp;?
                 </Link>
               </div>
-              {errorMsg && <p className="mb-4 text-left text-sm text-destructive">{errorMsg}</p>}
-              <AuthButton disabled={submitting || !password || !normalizedEmail.includes("@")}>
-                {submitting ? <Spinner /> : "Me connecter"}
-              </AuthButton>
+              <AuthButton busy={submitting}>Me connecter</AuthButton>
+              <AuthError>{missing ?? errorMsg}</AuthError>
             </form>
           </>
         )}
-
-        <div className="mt-6 flex items-center justify-center gap-2.5 border-t pt-6 text-[14.5px] text-muted-foreground">
-          <ShieldCheck className="h-[18px] w-[18px]" />
-          Connexion sécurisée
-        </div>
       </AuthCard>
     </AuthShell>
   );
-}
-
-function Title({ children }: { children: React.ReactNode }) {
-  return (
-    <AuthTitle>
-      {children}
-    </AuthTitle>
-  );
-}
-
-function Subtitle({ children }: { children: React.ReactNode }) {
-  return <p className="mb-8 text-base text-muted-foreground">{children}</p>;
 }
 
 function EmailField({
@@ -308,9 +281,7 @@ function EmailField({
       type="email"
       value={value}
       onChange={onChange}
-      placeholder="votre.email@exemple.com"
       autoComplete="email"
-      icon={<Mail className="h-[18px] w-[18px]" />}
       autoFocus={autoFocus}
       readOnly={readOnly}
       required

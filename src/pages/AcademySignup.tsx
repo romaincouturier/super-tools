@@ -1,6 +1,7 @@
 import { formatAnnouncedDuration } from "@/lib/lmsCourseMeta";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { validatePassword, type PasswordValidation } from "@/lib/passwordValidation";
+import { passwordProblem } from "@/lib/authFormMessages";
+import PasswordCriteria from "@/components/academy/PasswordCriteria";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import SupertiltLogo from "@/components/SupertiltLogo";
-import LessonStatusIcon from "@/components/lms/LessonStatusIcon";
 import { useAcademyAccount } from "@/hooks/useAcademyAccount";
 import { useAcademyAuth } from "@/hooks/useAcademyAuth";
 import { useAcademyCatalog } from "@/hooks/useAcademyCatalog";
@@ -26,14 +26,6 @@ import { AcademyAccountExistsError, AcademyAccountValidationError, hasExistingAc
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Critères affichés et cochés pendant la saisie. La minuscule reste exigée par validatePassword, sans critère affiché. */
-const PASSWORD_CRITERIA: { key: keyof PasswordValidation; label: string }[] = [
-  { key: "hasMinLength", label: "8 caractères" },
-  { key: "hasUppercase", label: "une majuscule" },
-  { key: "hasNumber", label: "un chiffre" },
-  { key: "hasSpecialChar", label: "un symbole (! ? @ #…)" },
-];
-
 /** Ce qui empêche l'envoi du formulaire, en phrases ; tableau vide si tout est prêt. */
 function missingSignupParts(input: { firstName: string; lastName: string; email: string; password: string }): string[] {
   const fields = [
@@ -44,17 +36,8 @@ function missingSignupParts(input: { firstName: string; lastName: string; email:
   ].filter(Boolean) as string[];
   const messages = fields.length ? [`Il manque : ${fields.join(", ")}.`] : [];
   if (input.email.trim() && !EMAIL_SHAPE.test(input.email.trim())) messages.push("Vérifiez votre adresse e-mail.");
-  if (input.password) {
-    const check = validatePassword(input.password);
-    const missing = [
-      !check.hasMinLength && "8 caractères",
-      !check.hasUppercase && "une majuscule",
-      !check.hasLowercase && "une minuscule",
-      !check.hasNumber && "un chiffre",
-      !check.hasSpecialChar && "un symbole (! ? @ #…)",
-    ].filter(Boolean) as string[];
-    if (missing.length) messages.push(`Il manque à votre mot de passe : ${missing.join(", ")}.`);
-  }
+  const weak = input.password ? passwordProblem(input.password) : null;
+  if (weak) messages.push(weak);
   return messages;
 }
 
@@ -193,7 +176,6 @@ export default function AcademySignup() {
 
   if (isLoading || authLoading || openingCourse) return <div className="lms-learner academy-signup flex items-center justify-center"><Spinner size="lg" /></div>;
 
-  const check = validatePassword(password);
   const duration = preselectedCourse?.estimated_duration_minutes;
   const durationLabel = formatAnnouncedDuration(duration);
   const eyebrow = durationLabel ? `Formation gratuite · Durée : ${durationLabel}` : "Formation gratuite";
@@ -265,15 +247,7 @@ export default function AcademySignup() {
                     aria-invalid={passwordRefused} aria-describedby={passwordRefused ? "academy-password-criteria academy-password-error" : "academy-password-criteria"} required />
                   <Button type="button" variant="ghost" size="icon" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setShowPassword((value) => !value)} className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff /> : <Eye />}</Button>
                 </div>
-                <ul id="academy-password-criteria" className="academy-signup-criteria" aria-label="Critères du mot de passe">
-                  {PASSWORD_CRITERIA.map(({ key, label }) => (
-                    <li key={key} data-met={check[key]}>
-                      <LessonStatusIcon completed={check[key]} />
-                      <span>{label}</span>
-                      <span className="sr-only">{check[key] ? " : rempli" : " : à remplir"}</span>
-                    </li>
-                  ))}
-                </ul>
+                <PasswordCriteria id="academy-password-criteria" password={password} />
                 {passwordRefused && <p id="academy-password-error" role="alert" className="text-sm text-destructive">Ce mot de passe a été refusé : il est trop courant ou figure dans une fuite de données connue. Choisissez-en un autre.</p>}
               </div>
               <Button type="submit" className="academy-primary academy-signup-submit" disabled={submitting}>

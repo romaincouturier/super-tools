@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { academyCharte } from "@/lib/academyCharte";
+import { cn } from "@/lib/utils";
 
-/** Champ de saisie des écrans de connexion, au gabarit de la maquette. */
+/** Champ de saisie des écrans de connexion, au gabarit de l'inscription Academy. */
 export function AuthField({
   id,
   label,
@@ -10,10 +16,10 @@ export function AuthField({
   onChange,
   placeholder,
   autoComplete,
-  icon,
   autoFocus,
   readOnly,
   required,
+  describedBy,
 }: {
   id: string;
   label: string;
@@ -22,26 +28,23 @@ export function AuthField({
   onChange: (value: string) => void;
   placeholder?: string;
   autoComplete?: string;
-  icon?: ReactNode;
   autoFocus?: boolean;
   readOnly?: boolean;
   required?: boolean;
+  describedBy?: string;
 }) {
   const [revealed, setRevealed] = useState(false);
   const isPassword = type === "password";
-  const inputType = isPassword && revealed ? "text" : type;
 
   return (
-    <div className="mb-5 text-left">
-      <label htmlFor={id} className="mb-2.5 block text-[14.5px] font-bold">
-        {label}
-      </label>
-      <div className="flex h-[54px] items-center gap-3 rounded-[11px] border border-input bg-card px-4 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/20">
-        {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
-        <input
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="relative">
+        <Input
           id={id}
           name={type === "email" ? "email" : isPassword ? "password" : id}
-          type={inputType}
+          type={isPassword && revealed ? "text" : type}
+          className={cn("academy-signup-field", isPassword && "pr-11", readOnly && "academy-auth-readonly")}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
@@ -49,43 +52,48 @@ export function AuthField({
           autoFocus={autoFocus}
           readOnly={readOnly}
           required={required}
-          className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15.5px] text-foreground outline-none placeholder:text-muted-foreground"
+          aria-describedby={describedBy}
         />
         {isPassword && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setRevealed((v) => !v)}
             aria-label={revealed ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-            className="flex rounded-md p-1.5 text-muted-foreground hover:text-foreground"
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
-            {revealed ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-          </button>
+            {revealed ? <EyeOff /> : <Eye />}
+          </Button>
         )}
       </div>
     </div>
   );
 }
 
-/** Bouton principal jaune, pleine largeur. */
+/** Flèche de la charte, à droite du libellé d'un bouton d'action. */
+export function AuthArrow() {
+  return <img src={academyCharte.fleche} alt="" width={26} height={18} className="academy-charte-arrow" />;
+}
+
+/**
+ * Bouton principal : pilule jaune pleine largeur, toujours actif. Il n'est
+ * inerte que pendant l'envoi (busy) ; ce qui manque s'affiche sous le bouton.
+ */
 export function AuthButton({
   children,
-  disabled,
+  busy,
   type = "submit",
   onClick,
 }: {
   children: ReactNode;
-  disabled?: boolean;
+  busy?: boolean;
   type?: "submit" | "button";
   onClick?: () => void;
 }) {
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-14 w-full items-center justify-center rounded-[11px] bg-primary text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {children}
-    </button>
+    <Button type={type} onClick={onClick} disabled={busy} className="academy-primary academy-signup-submit">
+      {busy ? <Spinner /> : <>{children} <AuthArrow /></>}
+    </Button>
   );
 }

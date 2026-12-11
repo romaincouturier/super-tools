@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Spinner } from "@/components/ui/spinner";
-import { AuthShell } from "@/components/auth/AuthShell";
+import { AuthLoading, AuthShell } from "@/components/auth/AuthShell";
 import { PasswordCreationCard } from "@/components/auth/PasswordCreationCard";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath, REDIRECT_PARAM } from "@/lib/authRouting";
@@ -28,11 +27,7 @@ export default function ConnexionDefinirMotDePasse() {
   }, [status, passwordSet, home, navigate]);
 
   if (status === "loading" || status === "anon" || passwordSet) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" className="text-primary" />
-      </div>
-    );
+    return <AuthLoading />;
   }
 
   return (

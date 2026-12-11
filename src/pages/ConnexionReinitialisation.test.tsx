@@ -154,3 +154,39 @@ describe("ConnexionReinitialisation", () => {
     expect(h.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe("ConnexionReinitialisation : bouton toujours actif", () => {
+  beforeEach(() => {
+    h.names = { firstName: "Alice", lastName: "Martin" };
+    h.stage = "ready";
+    h.saveIdentity.mockReset().mockResolvedValue(undefined);
+    h.updatePassword.mockReset().mockResolvedValue(null);
+  });
+
+  it("mot de passe incomplet : le clic dit ce qui manque et n'enregistre rien", () => {
+    renderPage();
+    const button = screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" });
+    expect(button).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "abcdefgh" } });
+    fireEvent.click(button);
+    expect(screen.getByRole("alert")).toHaveTextContent("Il manque à votre mot de passe : une majuscule, un chiffre, un symbole");
+    expect(h.saveIdentity).not.toHaveBeenCalled();
+    expect(h.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it("prénom vide : le clic le signale et n'enregistre rien", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Prénom (obligatoire)"), { target: { value: "  " } });
+    fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "Str0ng!Pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer mon nouveau mot de passe" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Il manque : votre prénom.");
+    expect(h.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it("affiche les quatre critères cochés en direct", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Nouveau mot de passe"), { target: { value: "Abcdefgh" } });
+    const items = screen.getByRole("list", { name: "Critères du mot de passe" }).querySelectorAll("li");
+    expect(Array.from(items).map((li) => li.getAttribute("data-met"))).toEqual(["true", "true", "false", "false"]);
+  });
+});

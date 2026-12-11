@@ -1,0 +1,1 @@
+- Learner login screens (`/connexion*`, `CompteSansAcces`) render through `components/auth/AuthShell` + `AuthField` on the Academy signup classes; the primary button is disabled only while sending and blockers come from `lib/authFormMessages.ts`, shown under the button, because greyed buttons gave no reason.

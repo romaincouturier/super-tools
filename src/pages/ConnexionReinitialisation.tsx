@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { KeyRound, Lock, ShieldCheck, CheckCircle2, Circle } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
-import { AuthBadge, AuthInfoPanel, AuthShell, AuthSplitCard, AuthSupportLine, AuthTitle } from "@/components/auth/AuthShell";
+import { AuthCard, AuthError, AuthLead, AuthLoading, AuthShell, AuthSupportLine, AuthTitle } from "@/components/auth/AuthShell";
 import { AuthField, AuthButton } from "@/components/auth/AuthField";
+import PasswordCriteria from "@/components/academy/PasswordCriteria";
+import { passwordProblem } from "@/lib/authFormMessages";
+import { Spinner } from "@/components/ui/spinner";
 import { validatePassword } from "@/lib/passwordValidation";
 import { useAuthActions, usePasswordRecoverySession } from "@/hooks/useAuthActions";
 import { useSession } from "@/hooks/useSession";
@@ -24,6 +25,8 @@ export default function ConnexionReinitialisation() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Ce qui manque au formulaire, affiché sous le bouton au clic.
+  const [missing, setMissing] = useState<string[]>([]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const identity = usePasswordIdentity(stage === "ready");
@@ -34,14 +37,21 @@ export default function ConnexionReinitialisation() {
     setLastName(identity.data.lastName);
   }, [identity.data]);
 
-  const rules = validatePassword(password);
-  const canSubmit = stage === "ready" && !identity.isPending && !identity.isError
-    && passwordIdentitySchema.safeParse({ firstName, lastName }).success
-    && rules.isValid && !submitting;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (stage !== "ready" || identity.isPending || identity.isError || submitting) return;
+    const fields = [
+      !firstName.trim() && "votre prénom",
+      !lastName.trim() && "votre nom",
+      !password && "un mot de passe",
+    ].filter(Boolean) as string[];
+    const blockers = fields.length ? [`Il manque : ${fields.join(", ")}.`] : [];
+    const names = passwordIdentitySchema.safeParse({ firstName, lastName });
+    if (!names.success && firstName.trim() && lastName.trim()) blockers.push(names.error.issues[0].message);
+    const weak = password ? passwordProblem(password) : null;
+    if (weak) blockers.push(weak);
+    setMissing(blockers);
+    if (blockers.length || !validatePassword(password).isValid) return;
     setSubmitting(true);
     setErrorMsg(null);
 
@@ -77,150 +87,99 @@ export default function ConnexionReinitialisation() {
     );
   };
 
-  if (stage === "checking") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" className="text-primary" />
-      </div>
-    );
-  }
+  if (stage === "checking") return <AuthLoading />;
+
+  const loginLink = { to: withAcademyCourse("/connexion", courseId), label: "Se connecter" };
+  const clearMissing = () => { if (missing.length) setMissing([]); };
 
   if (stage === "invalid") {
     return (
-      <AuthShell backLabel="Retour à la connexion" onBack={() => navigate(withAcademyCourse("/connexion", courseId))}>
-        <AuthSplitCard
-          left={
-            <>
-              <AuthBadge><KeyRound className="h-6 w-6" /></AuthBadge>
-              <AuthTitle>
-                Ce lien a expiré
-              </AuthTitle>
-              <p className="mb-7 w-full text-[15.5px] text-muted-foreground">
-                Ce lien n'est plus valable : il a expiré ou a déjà servi.
-                {canResend
-                  ? " Recevez un nouveau lien à votre adresse email, valable 24 heures."
-                  : " Demandez-en un nouveau, nous vous l'envoyons tout de suite."}
-              </p>
-              {resend === "sent" ? (
-                <p className="mb-4 text-[15.5px] text-foreground" role="status">
-                  Un nouveau lien vient de vous être envoyé par email. Il est valable 24 heures.
-                </p>
-              ) : (
-                <AuthButton type="button" disabled={resend === "sending"} onClick={async () => {
-                  if (!canResend) { navigate(withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)); return; }
-                  setResend("sending");
-                  setResend((await requestNewLink()) ? "sent" : "error");
-                }}>
-                  {resend === "sending" ? <Spinner /> : "Recevoir un nouveau lien"}
-                </AuthButton>
-              )}
-              {resend === "error" && (
-                <p className="mt-3 text-sm text-destructive">L'envoi a échoué. Réessayez dans quelques minutes.</p>
-              )}
-              <AuthSupportLine />
-            </>
-          }
-          right={
-            <AuthInfoPanel
-              items={[{
-                icon: <ShieldCheck className="h-[21px] w-[21px]" />,
-                title: "Pourquoi un lien à usage unique ?",
-                text: "Un lien qui ne sert qu'une fois protège votre compte si votre messagerie est consultée par quelqu'un d'autre.",
-              }]}
-            />
-          }
-        />
+      <AuthShell link={loginLink}>
+        <AuthCard>
+          <AuthTitle>Ce lien a expiré</AuthTitle>
+          <AuthLead>
+            Ce lien n'est plus valable : il a expiré ou a déjà servi.
+            {canResend
+              ? " Recevez un nouveau lien à votre adresse e-mail, valable 24 heures."
+              : " Demandez-en un nouveau, nous vous l'envoyons tout de suite."}
+          </AuthLead>
+          {resend === "sent" ? (
+            <p className="academy-signup-notice" role="status">
+              Un nouveau lien vient de vous être envoyé par e-mail. Il est valable 24 heures.
+            </p>
+          ) : (
+            <div className="academy-auth-form">
+              <AuthButton type="button" busy={resend === "sending"} onClick={async () => {
+                if (!canResend) { navigate(withAcademyCourse("/connexion/mot-de-passe-oublie", courseId)); return; }
+                setResend("sending");
+                setResend((await requestNewLink()) ? "sent" : "error");
+              }}>
+                Recevoir un nouveau lien
+              </AuthButton>
+              <AuthError>{resend === "error" ? "L'envoi a échoué. Réessayez dans quelques minutes." : null}</AuthError>
+            </div>
+          )}
+          <p className="academy-meta mt-5">
+            Un lien qui ne sert qu'une fois protège votre compte si votre messagerie est consultée par quelqu'un d'autre.
+          </p>
+          <AuthSupportLine />
+        </AuthCard>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell backLabel="Retour à la connexion" onBack={() => navigate(withAcademyCourse("/connexion", courseId))}>
-      <AuthSplitCard
-        left={
-          <>
-            <AuthBadge><KeyRound className="h-6 w-6" /></AuthBadge>
-            <AuthTitle>
-              Nouveau mot de passe
-            </AuthTitle>
-            <p className="mb-5 max-w-[42ch] text-[15.5px] text-muted-foreground">
-              Choisissez un nouveau mot de passe pour sécuriser votre compte.
-            </p>
+    <AuthShell link={loginLink}>
+      <AuthCard>
+        <AuthTitle>Nouveau mot de passe</AuthTitle>
+        <AuthLead>Choisissez un nouveau mot de passe pour sécuriser votre compte.</AuthLead>
 
-            {stage === "confirm" ? (
-              <AuthButton type="button" disabled={submitting} onClick={async () => {
-                setSubmitting(true);
-                await confirmRecovery();
-                setSubmitting(false);
-              }}>
-                {submitting ? <Spinner /> : "Continuer"}
-              </AuthButton>
-            ) : identity.isPending ? <Spinner /> : identity.isError ? (
-              <>
-                <p className="mb-4 text-sm text-destructive">Impossible de charger vos informations.</p>
-                <AuthButton type="button" onClick={() => { void identity.refetch(); }}>Réessayer</AuthButton>
-              </>
-            ) : <form onSubmit={handleSubmit}>
+        {stage === "confirm" ? (
+          <AuthButton type="button" busy={submitting} onClick={async () => {
+            setSubmitting(true);
+            await confirmRecovery();
+            setSubmitting(false);
+          }}>
+            Continuer
+          </AuthButton>
+        ) : identity.isPending ? <Spinner /> : identity.isError ? (
+          <div className="academy-auth-form">
+            <AuthError>Impossible de charger vos informations.</AuthError>
+            <AuthButton type="button" onClick={() => { void identity.refetch(); }}>Réessayer</AuthButton>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="academy-auth-form">
+            <div className="grid grid-cols-2 gap-3">
               <AuthField id="first-name" label="Prénom (obligatoire)" value={firstName}
-                onChange={setFirstName} autoComplete="given-name" required autoFocus />
+                onChange={(value) => { setFirstName(value); clearMissing(); }} autoComplete="given-name" required autoFocus />
               <AuthField id="last-name" label="Nom (obligatoire)" value={lastName}
-                onChange={setLastName} autoComplete="family-name" required />
+                onChange={(value) => { setLastName(value); clearMissing(); }} autoComplete="family-name" required />
+            </div>
+            <div className="space-y-1.5">
               <AuthField
                 id="new-password"
                 label="Nouveau mot de passe"
                 type="password"
                 value={password}
-                onChange={setPassword}
+                onChange={(value) => { setPassword(value); clearMissing(); }}
                 autoComplete="new-password"
-                icon={<Lock className="h-[18px] w-[18px]" />}
+                describedBy="new-password-criteria"
                 required
               />
+              <PasswordCriteria id="new-password-criteria" password={password} />
+            </div>
+            <AuthButton busy={submitting}>Enregistrer mon nouveau mot de passe</AuthButton>
+            <AuthError>
+              {missing.length > 0 ? missing.map((line) => <p key={line}>{line}</p>) : errorMsg}
+            </AuthError>
+          </form>
+        )}
 
-              <div className="mb-5 flex flex-col gap-1.5 rounded-[11px] bg-primary/10 px-4 py-3.5">
-                <Rule ok={rules.hasMinLength} label="Au moins 8 caractères" />
-                <Rule ok={rules.hasUppercase && rules.hasLowercase} label="Une majuscule et une minuscule" />
-                <Rule ok={rules.hasNumber} label="Un chiffre" />
-                <Rule ok={rules.hasSpecialChar} label="Un caractère spécial" />
-              </div>
-
-              {errorMsg && <p className="mb-4 text-sm text-destructive">{errorMsg}</p>}
-
-              <AuthButton disabled={!canSubmit}>
-                {submitting ? <Spinner /> : "Enregistrer mon nouveau mot de passe"}
-              </AuthButton>
-            </form>}
-
-            <AuthSupportLine />
-          </>
-        }
-        right={
-          <AuthInfoPanel
-            items={[
-              {
-                icon: <ShieldCheck className="h-[21px] w-[21px]" />,
-                title: "Mot de passe sécurisé",
-                text: "Utilisez un mot de passe unique, que vous n'utilisez pas ailleurs.",
-              },
-              {
-                icon: <CheckCircle2 className="h-[21px] w-[21px]" />,
-                title: "Connexion ensuite",
-                text: "Une fois enregistré, vous arrivez directement dans votre espace.",
-              },
-            ]}
-          />
-        }
-      />
+        <p className="academy-meta mt-5">
+          Utilisez un mot de passe que vous n'utilisez pas ailleurs. Une fois enregistré, vous arrivez directement dans votre espace.
+        </p>
+        <AuthSupportLine />
+      </AuthCard>
     </AuthShell>
-  );
-}
-
-function Rule({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div className={`flex items-center gap-2.5 text-[14.5px] ${ok ? "text-foreground" : "text-muted-foreground"}`}>
-      {ok
-        ? <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-primary" />
-        : <Circle className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />}
-      {label}
-    </div>
   );
 }

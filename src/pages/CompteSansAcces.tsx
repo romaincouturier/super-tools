@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { UserX } from "lucide-react";
-import { AuthCard, AuthShell, AuthTitle } from "@/components/auth/AuthShell";
+import { AuthCard, AuthLead, AuthShell, AuthTitle } from "@/components/auth/AuthShell";
 import { AuthButton } from "@/components/auth/AuthField";
 import { useSession } from "@/hooks/useSession";
 import { useContactEmail } from "@/hooks/useContactEmail";
@@ -16,22 +15,19 @@ export default function CompteSansAcces() {
   const navigate = useNavigate();
 
   return (
-    <AuthShell backLabel="Aller à la connexion" onBack={() => navigate("/connexion")}>
+    <AuthShell link={{ to: "/connexion", label: "Aller à la connexion" }}>
       <AuthCard>
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#fdf6e4]">
-          <UserX className="h-7 w-7 text-[#1a2230]" />
-        </div>
         <AuthTitle>
           Votre compte n'a pas encore d'accès
         </AuthTitle>
-        <p className="mb-8 text-base text-[#6b7686]">
+        <AuthLead>
           Votre compte {email ? <strong>{email}</strong> : null} existe bien, mais aucune formation
           ni aucun espace ne lui est rattaché. Écrivez-nous, nous réglons cela rapidement.
-        </p>
-        <div className="flex flex-col gap-3">
+        </AuthLead>
+        <div className="academy-auth-form">
           <a
             href={`mailto:${contactEmail}?subject=${encodeURIComponent("Mon compte n'a pas d'accès")}&body=${encodeURIComponent(`Bonjour,\n\nMon compte ${email ?? ""} n'a accès à aucune formation.\n\nMerci de votre aide.`)}`}
-            className="text-[15px] font-bold underline underline-offset-[3px]"
+            className="academy-auth-link"
           >
             Écrire au support
           </a>
