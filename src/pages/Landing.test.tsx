@@ -59,13 +59,13 @@ describe("texte des cartes du catalogue Academy", () => {
 
   it("affiche la durée annoncée, en minutes puis en heures", async () => {
     await show([course({ title: "Court", public_tagline: "Accroche." }), course({ title: "Long", public_tagline: "Accroche.", estimated_duration_minutes: 90 })]);
-    expect(within(card("Court")).getByText(/10 min de contenu/)).toBeInTheDocument();
-    expect(within(card("Long")).getByText(/1 h 30 de contenu/)).toBeInTheDocument();
+    expect(within(card("Court")).getByText(/Durée : 10 min/)).toBeInTheDocument();
+    expect(within(card("Long")).getByText(/Durée : 1 h 30/)).toBeInTheDocument();
   });
 
   it("durée annoncée à 0 : aucune durée, même avec une formation catalogue liée", async () => {
     await show([course({ title: "Sans durée", public_tagline: "Accroche.", estimated_duration_minutes: 0, formation_configs: { formation_name: "F", supertilt_link: null, prix: null, duree_heures: 14 } })]);
-    expect(within(card("Sans durée")).queryByText(/de contenu/)).not.toBeInTheDocument();
+    expect(within(card("Sans durée")).queryByText(/Durée :/)).not.toBeInTheDocument();
   });
 
   it("sans accroche, aucun texte sous le titre", async () => {

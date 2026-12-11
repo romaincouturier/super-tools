@@ -198,7 +198,7 @@ function RecommendedCoursesBlock({
                 )}
                 {formatAnnouncedDuration(c.estimated_duration_minutes) ? (
                   <p className="text-xs" style={{ color: "var(--st-ink-muted)" }}>
-                    {formatAnnouncedDuration(c.estimated_duration_minutes)} de contenu
+                    Durée : {formatAnnouncedDuration(c.estimated_duration_minutes)}
                   </p>
                 ) : null}
               </div>

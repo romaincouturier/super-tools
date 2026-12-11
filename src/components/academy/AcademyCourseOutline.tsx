@@ -3,11 +3,11 @@ import type { AcademyCourseOutline as Outline } from "@/services/academyCourseOu
 
 export const OUTLINE_MAX_MODULES = 6;
 
-/** « 12 leçons · environ 10 min · gratuit » ; la durée est omise si elle est absente ou nulle. */
+/** « 12 leçons · Durée : 10 min · gratuit » ; la durée est omise si elle est absente ou nulle. */
 export function outlineSummary(lessonCount: number, durationMinutes: number | null | undefined): string {
   return [
     `${lessonCount} leçon${lessonCount > 1 ? "s" : ""}`,
-    formatAnnouncedDuration(durationMinutes) ? `environ ${formatAnnouncedDuration(durationMinutes)}` : null,
+    formatAnnouncedDuration(durationMinutes) ? `Durée : ${formatAnnouncedDuration(durationMinutes)}` : null,
     "gratuit",
   ].filter(Boolean).join(" · ");
 }

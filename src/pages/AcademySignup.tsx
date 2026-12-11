@@ -196,7 +196,7 @@ export default function AcademySignup() {
   const check = validatePassword(password);
   const duration = preselectedCourse?.estimated_duration_minutes;
   const durationLabel = formatAnnouncedDuration(duration);
-  const eyebrow = durationLabel ? `Formation gratuite · ${durationLabel}` : "Formation gratuite";
+  const eyebrow = durationLabel ? `Formation gratuite · Durée : ${durationLabel}` : "Formation gratuite";
   const promise = preselectedCourse?.public_tagline?.trim()
     || (courseId ? "Créez votre compte et commencez tout de suite." : "Créez votre compte gratuitement, vous choisirez vos formations juste après.");
   const clearMissing = () => { if (missing.length) setMissing([]); };

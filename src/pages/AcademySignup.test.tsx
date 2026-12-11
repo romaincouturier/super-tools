@@ -5,10 +5,10 @@ import AcademySignup from "./AcademySignup";
 import { AcademyAccountExistsError, AcademyAccountValidationError } from "@/services/academyAccount";
 
 const COURSE = "65592ca7-4cbb-43f1-b9f3-cc2a3134742e";
-const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), reset: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn(), tagline: "Un micro learning de 10 minutes." as string | null, outlineFor: vi.fn(), outline: { modules: [] as { title: string; position: number }[], lessonCount: 0 } }));
+const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), reset: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn(), duration: 0, tagline: "Un micro learning de 10 minutes." as string | null, outlineFor: vi.fn(), outline: { modules: [] as { title: string; position: number }[], lessonCount: 0 } }));
 vi.mock("@/hooks/useAcademyAccount", () => ({ useAcademyAccount: () => ({ mutateAsync: h.create, isPending: false }) }));
 vi.mock("@/hooks/useAcademyAuth", () => ({ useAcademyAuth: () => ({ loading: false, user: h.user, signIn: h.signIn }) }));
-vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [{ id: "65592ca7-4cbb-43f1-b9f3-cc2a3134742e", title: "La météo intérieure", access_type: "gratuit", public_tagline: h.tagline, description: "Note interne : cible RH, intention SEO.", estimated_duration_minutes: 0 }] }, isLoading: false }) }));
+vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [{ id: "65592ca7-4cbb-43f1-b9f3-cc2a3134742e", title: "La météo intérieure", access_type: "gratuit", public_tagline: h.tagline, description: "Note interne : cible RH, intention SEO.", estimated_duration_minutes: h.duration }] }, isLoading: false }) }));
 vi.mock("@/hooks/useAcademyCourseOutline", () => ({ useAcademyCourseOutline: (id?: string) => { h.outlineFor(id); return { data: id ? h.outline : undefined }; } }));
 vi.mock("@/hooks/useAcademyEnrollment", () => ({ useAcademyEnrollment: () => ({ mutateAsync: h.enroll }) }));
 vi.mock("@/hooks/useEdgeFunction", () => ({ useEdgeFunction: () => ({ invoke: h.reset, loading: false }) }));
@@ -34,6 +34,7 @@ describe("Orientation Academy après inscription", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.user = null;
+    h.duration = 0;
     h.tagline = "Un micro learning de 10 minutes.";
     h.outline = { modules: [{ title: "Vivre la météo intérieure", position: 0 }, { title: "L'animer en atelier", position: 1 }], lessonCount: 3 };
     h.enrolled.mockResolvedValue(false);
@@ -183,11 +184,17 @@ describe("Orientation Academy après inscription", () => {
       expect(h.enroll).not.toHaveBeenCalled();
     });
 
-    it("présente la formation : titre, promesse et bouton « Commencer la formation »", () => {
+    it.each([
+      [0, "Formation gratuite"],
+      [18, "Formation gratuite · Durée : 18 min"],
+      [60, "Formation gratuite · Durée : 1 h"],
+      [90, "Formation gratuite · Durée : 1 h 30"],
+    ])("présente la formation avec une durée de %i minutes", (duration, eyebrow) => {
+      h.duration = duration;
       open(link);
       expect(screen.getByRole("heading", { level: 1, name: "La météo intérieure" })).toBeInTheDocument();
       expect(screen.getByText("Un micro learning de 10 minutes.")).toBeInTheDocument();
-      expect(screen.getByText("Formation gratuite")).toBeInTheDocument();
+      expect(screen.getByText(eyebrow)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Commencer la formation" })).toBeEnabled();
       expect(screen.queryByText(/vous choisirez vos formations juste après/)).toBeNull();
     });
@@ -264,12 +271,18 @@ describe("Orientation Academy après inscription", () => {
   });
 
   describe("bloc « Au programme »", () => {
-    it("cours publié avec modules : modules numérotés dans l'ordre, sous le formulaire, sans durée si elle vaut 0", () => {
+    it.each([
+      [0, "3 leçons · gratuit"],
+      [18, "3 leçons · Durée : 18 min · gratuit"],
+      [60, "3 leçons · Durée : 1 h · gratuit"],
+      [90, "3 leçons · Durée : 1 h 30 · gratuit"],
+    ])("cours publié avec modules : résumé pour %i minutes, sous le formulaire", (duration, summary) => {
+      h.duration = duration;
       open(`/academy/inscription?course=${COURSE}`);
       const block = screen.getByRole("region", { name: "Au programme" });
       expect(block).toHaveTextContent("Module 01Vivre la météo intérieure");
       expect(block).toHaveTextContent("Module 02L'animer en atelier");
-      expect(block).toHaveTextContent("3 leçons · gratuit");
+      expect(block).toHaveTextContent(summary);
       const submit = screen.getByRole("button", { name: "Commencer la formation" });
       expect(submit.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
