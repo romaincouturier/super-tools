@@ -42,6 +42,7 @@ import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskText } from "@/lib/demoMask";
 import KanbanStatsDialog from "@/components/shared/kanban/KanbanStatsDialog";
 import type { KanbanColumnDef, KanbanStatsItem } from "@/types/kanban";
+import { fetchAllRows } from "@/lib/supabase-helpers";
 
 const FORMATION_STATS_COLUMNS: KanbanColumnDef[] = [
   { id: "a_venir", name: "À venir", position: 0, color: "#3b82f6" },
@@ -150,9 +151,13 @@ const Formations = () => {
         .from("training_actions")
         .select("id, training_id, status")
         .eq("status", "pending"),
-      supabase
-        .from("training_participants")
-        .select("training_id, first_name, last_name, email, sponsor_first_name, sponsor_last_name, sponsor_email, invoice_file_url, payment_mode, source_financement_bpf, type_stagiaire_bpf, sold_price_ht"),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("training_participants")
+          .select("training_id, first_name, last_name, email, sponsor_first_name, sponsor_last_name, sponsor_email, invoice_file_url, payment_mode, source_financement_bpf, type_stagiaire_bpf, sold_price_ht")
+          .order("id")
+          .range(from, to),
+      ),
     ]);
 
     const firstError = trainingsResult.error || participantsResult.error || actionsResult.error;

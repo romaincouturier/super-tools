@@ -60,3 +60,22 @@ export async function fetchStaffPublicProfiles(): Promise<
   if (error) return [];
   return (data as { email: string }[] | null) ?? [] as any;
 }
+
+const ROWS_PAGE = 1000;
+
+/**
+ * Lit toutes les lignes d'une requête par pages : une réponse est plafonnée
+ * à 1000 lignes. La requête doit être triée sur une clé unique.
+ */
+export async function fetchAllRows<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  pageSize = ROWS_PAGE,
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build(from, from + pageSize - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) return { data: rows, error: null };
+  }
+}
