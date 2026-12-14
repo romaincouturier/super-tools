@@ -150,6 +150,8 @@ const STORAGE_BUCKETS = [
   "support-attachments",
   "training-supports",
   "watch",
+  // Contrats auteurs signés, preuves de signature, logos et photos des jeux.
+  "author-onboarding",
 ];
 
 // ─── GFS Retention ──────────────────────────────────────────────────────────

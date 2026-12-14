@@ -577,19 +577,21 @@ function gameQuoteAppUrl(quoteId) {
 }
 
 // src/lib/mcp/tools/list-games.ts
+var isStoredPath = (value) => !!value && !/^https?:\/\//i.test(value);
 var list_games_default = defineTool17({
   name: "list_games",
   title: "List game catalog",
-  description: "Lists games with id, title, default catalog price HT, stock, per-unit shipping fee HT and weight. Includes sale/rental price options so create_game_quote can use the right game_id and price_option_id.",
+  description: "Lists games with id, title, default catalog price HT, stock, per-unit shipping fee HT and weight. Includes sale/rental price options so create_game_quote can use the right game_id and price_option_id. Also returns pitch, photo_count and has_cover: the photos an author uploaded in the onboarding form are attached to the game. Pass include_photos=true to get temporary links (1 hour) to the cover and every photo; photo_count=0 is the only case meaning the game has no photo.",
   inputSchema: {
     search: z20.string().trim().max(120).optional().describe("Optional case-insensitive title filter"),
     include_inactive: z20.boolean().default(false),
+    include_photos: z20.boolean().default(false).describe("Return temporary signed links (1 hour) to the cover and photos of each game"),
     limit: z20.number().int().min(1).max(200).default(100)
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ search, include_inactive, limit }, ctx) => {
+  handler: async ({ search, include_inactive, include_photos, limit }, ctx) => {
     const db = await dropshippingClient(ctx);
-    let query = db.from("games").select(GAME_CATALOG_FIELDS).order("title").limit(limit);
+    let query = db.from("games").select(`${GAME_CATALOG_FIELDS},pitch,cover_url,photo_paths`).order("title").limit(limit);
     if (!include_inactive) query = query.eq("status", "active");
     if (search) query = query.ilike("title", `%${search.replace(/[%,]/g, "")}%`);
     const { data, error } = await query;
@@ -599,6 +601,14 @@ var list_games_default = defineTool17({
     const { data: optionData, error: optionError } = ids.length ? await db.from("game_price_options").select(GAME_PRICE_FIELDS).in("game_id", ids).order("display_order") : { data: [], error: null };
     if (optionError) throw optionError;
     const options = optionData ?? [];
+    const links = /* @__PURE__ */ new Map();
+    const paths = include_photos ? [...new Set(games.flatMap((game) => [...game.photo_paths ?? [], ...isStoredPath(game.cover_url) ? [game.cover_url] : []]))] : [];
+    if (paths.length) {
+      const { data: signed, error: signError } = await db.storage.from("author-onboarding").createSignedUrls(paths, 3600);
+      if (signError) throw signError;
+      for (const item of signed ?? []) if (item.path && item.signedUrl) links.set(item.path, item.signedUrl);
+    }
+    const link = (path) => path ? isStoredPath(path) ? links.get(path) ?? null : path : null;
     return result(games.map((game) => {
       const gameOptions = options.filter((option) => option.game_id === game.id);
       const catalog = selectCatalogPrice(game, gameOptions);
@@ -612,6 +622,10 @@ var list_games_default = defineTool17({
         stock: game.current_stock ?? game.stock,
         shipping_fee_ht: game.shipping_fee == null ? null : Number(game.shipping_fee),
         weight_g: game.weight_g,
+        pitch: game.pitch,
+        photo_count: (game.photo_paths ?? []).length,
+        has_cover: !!game.cover_url,
+        ...include_photos ? { cover_url: link(game.cover_url), photos: (game.photo_paths ?? []).map(link).filter(Boolean) } : {},
         price_options: gameOptions.map((option) => ({
           id: option.id,
           offer_type: option.offer_type,
@@ -1927,7 +1941,7 @@ var search_book_productions_default = defineTool25({
 
 // src/lib/mcp/index.ts
 var ref = "yewffntzgrdgztrwtava";
-var mcp_default = defineMcp({ name: "supertools", title: "SuperTools", version: "1.0.0", auth: auth.oauth.issuer({ issuer: `https://${ref}.supabase.co/auth/v1`, acceptedAudiences: "authenticated" }), instructions: "Extensions r\xE9serv\xE9es au personnel : modules LMS, rattachement de transcripts aux formations, sources de veille, couvertures et attestations de bonne ex\xE9cution (cr\xE9ation, modification, liste, lien de signature, PDF sign\xE9), sessions live des formations (liste, mise \xE0 jour, replay), catalogue jeux et devis dropshipping, archives entreprise (archive_email_attachments, upload_company_document, list_company_documents, read_company_document). Les archives sont r\xE9serv\xE9es aux administrateurs, strictement additives, sans email ni suppression. list_games retrouve les jeux, prix, stocks, frais de port et poids. create_game_quote renvoie par d\xE9faut un preview sans \xE9criture ; confirm=true est obligatoire pour cr\xE9er le brouillon, apr\xE8s accord explicite. Le devis jeux n\u2019envoie jamais d\u2019email ou de Slack, ne cr\xE9e pas de commande pay\xE9e et ne d\xE9cr\xE9mente pas le stock. Aucun outil de suppression ni envoi d\u2019email hors rappels live reprogramm\xE9s comme dans l\u2019application. Ne jamais modifier les le\xE7ons. Confirmer allow_multiple avec l\u2019utilisateur. Audit blanc Qualiopi : list_audit_questions lit les questions manuelles et leur derni\xE8re preuve ; record_audit_evidence ajoute une r\xE9ponse oui/non avec preuve, soumise ensuite \xE0 validation humaine (45 jours pour les contr\xF4les vivants, un an pour les pi\xE8ces annuelles, historique conserv\xE9, sans suppression). Book : search_book_productions recherche les visuels par titre, tags et description, uniquement dans les productions accessibles au compte connect\xE9. Les outils historiques restent sur leur connecteur existant.", tools: [upload_company_document_default, archive_email_attachments_default, list_company_documents_default, read_company_document_default, list_lms_modules_default, create_lms_module_default, update_lms_module_default, assign_transcript_default, list_unassigned_transcripts_default, list_watch_sources_default, propose_watch_source_default, update_watch_source_default, update_lms_course_default, create_execution_attestation_default, update_execution_attestation_default, list_execution_attestations_default, get_execution_attestation_link_default, get_execution_attestation_pdf_default, list_live_meetings_default, update_live_meeting_default, list_games_default, create_game_quote_default, list_audit_questions_default, record_audit_evidence_default, search_book_productions_default] });
+var mcp_default = defineMcp({ name: "supertools", title: "SuperTools", version: "1.0.0", auth: auth.oauth.issuer({ issuer: `https://${ref}.supabase.co/auth/v1`, acceptedAudiences: "authenticated" }), instructions: "Extensions r\xE9serv\xE9es au personnel : modules LMS, rattachement de transcripts aux formations, sources de veille, couvertures et attestations de bonne ex\xE9cution (cr\xE9ation, modification, liste, lien de signature, PDF sign\xE9), sessions live des formations (liste, mise \xE0 jour, replay), catalogue jeux et devis dropshipping, archives entreprise (archive_email_attachments, upload_company_document, list_company_documents, read_company_document). Les archives sont r\xE9serv\xE9es aux administrateurs, strictement additives, sans email ni suppression. list_games retrouve les jeux, prix, stocks, frais de port, poids, accroche et photos (photo_count, et liens temporaires avec include_photos=true). create_game_quote renvoie par d\xE9faut un preview sans \xE9criture ; confirm=true est obligatoire pour cr\xE9er le brouillon, apr\xE8s accord explicite. Le devis jeux n\u2019envoie jamais d\u2019email ou de Slack, ne cr\xE9e pas de commande pay\xE9e et ne d\xE9cr\xE9mente pas le stock. Aucun outil de suppression ni envoi d\u2019email hors rappels live reprogramm\xE9s comme dans l\u2019application. Ne jamais modifier les le\xE7ons. Confirmer allow_multiple avec l\u2019utilisateur. Audit blanc Qualiopi : list_audit_questions lit les questions manuelles et leur derni\xE8re preuve ; record_audit_evidence ajoute une r\xE9ponse oui/non avec preuve, soumise ensuite \xE0 validation humaine (45 jours pour les contr\xF4les vivants, un an pour les pi\xE8ces annuelles, historique conserv\xE9, sans suppression). Book : search_book_productions recherche les visuels par titre, tags et description, uniquement dans les productions accessibles au compte connect\xE9. Les outils historiques restent sur leur connecteur existant.", tools: [upload_company_document_default, archive_email_attachments_default, list_company_documents_default, read_company_document_default, list_lms_modules_default, create_lms_module_default, update_lms_module_default, assign_transcript_default, list_unassigned_transcripts_default, list_watch_sources_default, propose_watch_source_default, update_watch_source_default, update_lms_course_default, create_execution_attestation_default, update_execution_attestation_default, list_execution_attestations_default, get_execution_attestation_link_default, get_execution_attestation_pdf_default, list_live_meetings_default, update_live_meeting_default, list_games_default, create_game_quote_default, list_audit_questions_default, record_audit_evidence_default, search_book_productions_default] });
 
 // lovable-mcp-supabase-entry.ts
 import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@3.4.0/stacks/supabase";

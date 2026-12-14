@@ -14,6 +14,8 @@ export function useInvalidateOnboarding() {
     qc.invalidateQueries({ queryKey: ["author-invitation"] });
     qc.invalidateQueries({ queryKey: ["game-authors"] });
     qc.invalidateQueries({ queryKey: ["games"] });
+    qc.invalidateQueries({ queryKey: ["game-photos"] });
+    qc.invalidateQueries({ queryKey: ["game-contracts"] });
   };
 }
 export function useOnboardingAction<T, A>(fn: (a: A) => Promise<T>) {

@@ -9,6 +9,7 @@ import {
 import { skipIfNonWorkingDay } from "../_shared/working-days.ts";
 import {
   fetchAllDailyData,
+  fetchUnfinalizedAuthorContracts,
   userCanSee,
   type Recipient,
 } from "../_shared/daily-data-fetchers.ts";
@@ -545,6 +546,19 @@ serve(async (req) => {
         description,
         link: `${appUrl}/commandes-jeux`,
         entityType: "supertilt_order_item", entityId: v.id,
+        scope: "global",
+      });
+    }
+
+    // 17bis. Contrats auteurs signés mais non finalisés (PDF signé manquant depuis plus d'une heure)
+    for (const c of await fetchUnfinalizedAuthorContracts(supabase)) {
+      const signed = new Date(c.signedAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" });
+      actions.push({
+        category: "dropshipping_contrat_non_finalise",
+        title: `🔴 ${c.contratReference} — ${c.gameName} : contrat signé non finalisé`,
+        description: `Signé le ${signed}, mais le PDF signé, la preuve et la copie par email manquent. Relancer la finalisation depuis la fiche de l'auteur.`,
+        link: `${appUrl}/dropshipping/auteurs/${c.invitationId}`,
+        entityType: "author_contract", entityId: c.id,
         scope: "global",
       });
     }

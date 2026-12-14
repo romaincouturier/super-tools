@@ -23,7 +23,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetEmail, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetEmail, textLimitErrors, gamePhotoFields, normalizeJourneyEvents, mergeProductSheet, productSheetUpdatedEmail, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
@@ -130,9 +130,27 @@ async function contractByDelegateToken(db: Db, token: unknown) {
 }
 const isDelegated = (c: Db | null) => !!c?.delegate_token_hash;
 
+async function signedContract(db: Db, invitationId: string) {
+  const { data } = await db.from("distribution_contract_signatures").select("id, contrat_reference, game_name").eq("invitation_id", invitationId).eq("status", "signed").order("signed_at", { ascending: false }).limit(1);
+  return data?.[0] ?? null;
+}
+
+/** Photos du formulaire reprises sur le jeu : liste ordonnée et couverture. Renvoie le nombre de photos. */
+async function syncGamePhotos(db: Db, inv: Db): Promise<number> {
+  const [{ data: rows }, { data: game }] = await Promise.all([
+    db.from("author_onboarding_files").select("storage_path").eq("invitation_id", inv.id).eq("kind", "photo").order("created_at"),
+    db.from("games").select("cover_url").eq("id", inv.game_id).maybeSingle(),
+  ]);
+  const fields = gamePhotoFields((rows ?? []).map((r: Db) => r.storage_path), game?.cover_url);
+  const { error } = await db.from("games").update(fields).eq("id", inv.game_id);
+  if (error) throw error;
+  return fields.photo_paths.length;
+}
+
 function publicView(inv: Db, resp: Db, files: Db[], contract: Db | null) {
   const delegatedAway = contract?.status === "pending" && isDelegated(contract);
   return {
+    sheet_editable: contract?.status === "signed",
     status: contract?.status === "signed" ? "signed" : delegatedAway ? "delegated" : contract ? "contract" : inv.submitted_at ? "submitted" : "form",
     delegated_to: delegatedAway ? { name: contract.recipient_name, role: contract.signer_role, delegated_at: contract.delegated_at } : null,
     game_name: resp?.data?.game_name,
@@ -180,9 +198,11 @@ serve(async (req) => {
       }
       const inv = await invitationByToken(db, fd.get("token"));
       if (!inv) return fail("Lien invalide ou expiré", 404);
-      if (inv.submitted_at) return fail("Formulaire déjà soumis");
-      const file = fd.get("file");
       const kind = String(fd.get("kind") || "");
+      // Après signature, la fiche produit reste ouverte : seules les photos peuvent encore être ajoutées.
+      const sheetOpen = inv.submitted_at ? !!(await signedContract(db, inv.id)) : false;
+      if (inv.submitted_at && !(sheetOpen && kind === "photo")) return fail(sheetOpen ? "Après signature, seules les photos peuvent être ajoutées" : "Formulaire déjà soumis");
+      const file = fd.get("file");
       if (!(file instanceof File)) return fail("Fichier manquant");
       const existing = await listFiles(db, inv.id);
       const refusal = fileKindAllowed(kind, file.type, file.size, existing);
@@ -208,6 +228,10 @@ serve(async (req) => {
         invitation_id: inv.id, kind, storage_path: path, original_name: original, mime_type: file.type,
         size_bytes: file.size, sha256: await hashArrayBuffer(buf),
       });
+      if (sheetOpen) {
+        await syncGamePhotos(db, inv);
+        await db.from("activity_logs").insert({ action_type: "author_photo_added_after_signature", recipient_email: inv.recipient_email, details: { invitation_id: inv.id, game_id: inv.game_id, path } } as Db);
+      }
       return json({ files: await listFiles(db, inv.id) });
     }
 
@@ -238,7 +262,7 @@ serve(async (req) => {
     }
 
     // ── Actions publiques ─────────────────────────────────────────
-    if (["get", "save", "delete_file", "submit", "edit", "send_otp", "sign", "delegate"].includes(action)) {
+    if (["get", "save", "delete_file", "submit", "edit", "update_sheet", "send_otp", "sign", "delegate"].includes(action)) {
       const inv = await invitationByToken(db, body.token);
       if (!inv) return fail("Ce lien n'est plus valable. Contactez SuperTilt pour en recevoir un nouveau.", 404);
       let resp = await loadResponse(db, inv.id);
@@ -269,6 +293,9 @@ serve(async (req) => {
         if (inv.submitted_at) return fail("Formulaire déjà soumis");
         const sirenError = authorSirenError(body.form?.siren);
         if (sirenError) return json({ error: sirenError, missing: [sirenError] }, 400);
+        // Un texte trop long est refusé avec son décompte : il n'est jamais coupé en silence.
+        const tooLong = textLimitErrors(body.form);
+        if (tooLong.length) return json({ error: tooLong[0], missing: tooLong }, 400);
         const data = sanitizeForm({ ...body.form, author_email: inv.recipient_email });
         const now = new Date().toISOString();
         await db.from("author_onboarding_responses").update({ data, updated_at: now, version: (resp?.version ?? 0) + 1 }).eq("invitation_id", inv.id);
@@ -302,13 +329,61 @@ serve(async (req) => {
       }
 
       if (action === "delete_file") {
-        if (inv.submitted_at) return fail("Formulaire déjà soumis");
-        const { data: row } = await db.from("author_onboarding_files").select("id, storage_path").eq("id", String(body.file_id || "")).eq("invitation_id", inv.id).maybeSingle();
+        const { data: row } = await db.from("author_onboarding_files").select("id, storage_path, kind").eq("id", String(body.file_id || "")).eq("invitation_id", inv.id).maybeSingle();
+        const afterSubmit = !!inv.submitted_at;
+        if (afterSubmit) {
+          if (!(await signedContract(db, inv.id))) return fail("Formulaire déjà soumis");
+          if (row && row.kind !== "photo") return fail("Après signature, seules les photos peuvent être modifiées");
+          if (row && (await listFiles(db, inv.id)).filter((f: Db) => f.kind === "photo").length <= 1) return fail("Garde au moins une photo : ajoute la nouvelle avant de supprimer celle-ci.");
+        }
         if (row) {
           await db.storage.from(BUCKET).remove([row.storage_path]);
           await db.from("author_onboarding_files").delete().eq("id", row.id);
+          if (afterSubmit) {
+            await syncGamePhotos(db, inv);
+            await db.from("activity_logs").insert({ action_type: "author_photo_removed_after_signature", recipient_email: inv.recipient_email, details: { invitation_id: inv.id, game_id: inv.game_id, path: row.storage_path } } as Db);
+          }
         }
         return json({ files: await listFiles(db, inv.id) });
+      }
+
+      // Fiche produit après signature : champs non contractuels uniquement, le contrat n'est jamais touché.
+      if (action === "update_sheet") {
+        const contract = await signedContract(db, inv.id);
+        if (!contract) return fail("La fiche produit se met à jour ici une fois le contrat signé.");
+        const merged = mergeProductSheet((resp?.data ?? {}) as AuthorForm, body.form);
+        if (merged.errors.length) return json({ error: merged.errors[0], missing: merged.errors }, 400);
+        const since = new Date(resp?.updated_at ?? inv.submitted_at ?? 0).getTime();
+        const { data: photos } = await db.from("author_onboarding_files").select("created_at").eq("invitation_id", inv.id).eq("kind", "photo");
+        const newPhotos = (photos ?? []).filter((x: Db) => new Date(x.created_at).getTime() > since).length;
+        if (!merged.changed.length && !newPhotos) return json({ updated: false, notified: false });
+        const now = new Date().toISOString();
+        const d = merged.data;
+        const { error: saveErr } = await db.from("author_onboarding_responses").update({ data: d, updated_at: now, version: (resp?.version ?? 0) + 1 }).eq("invitation_id", inv.id);
+        if (saveErr) throw saveErr;
+        const { error: gameErr } = await db.from("games").update({
+          description: d.long_description, pitch: d.pitch, video_url: d.video_url, weight_g: d.weight_g,
+          package_dimensions: d.package_dimensions, shipping_fee: d.shipping_fee, shipping_delay: d.shipping_delay,
+        }).eq("id", inv.game_id);
+        if (gameErr) throw gameErr;
+        const photoCount = await syncGamePhotos(db, inv);
+        await db.from("activity_logs").insert({ action_type: "author_product_sheet_updated", recipient_email: inv.recipient_email, details: { invitation_id: inv.id, game_id: inv.game_id, contract_id: contract.id, changed: merged.changed, new_photos: newPhotos, photo_count: photoCount } } as Db);
+        let notified = false;
+        try {
+          const { parseNotifyEmails } = await import("../_shared/rental-shipping.ts");
+          let to = parseNotifyEmails(await getSetting(db, "product_sheet_notify_email"));
+          if (!to.length && inv.invited_by) {
+            const { data: inviter } = await db.from("profiles").select("email").eq("user_id", inv.invited_by).maybeSingle();
+            if (inviter?.email) to = [inviter.email];
+          }
+          if (to.length) {
+            const m = productSheetUpdatedEmail({ gameName: contract.game_name ?? String(d.game_name ?? ""), contractRef: contract.contrat_reference, form: d, changed: merged.changed, newPhotos, photoCount, link: `${await appBase()}/dropshipping/auteurs/${inv.id}` });
+            const res = await sendEmail({ to, subject: m.subject, html: m.html + (await getSigniticSignature()), _emailType: "author_product_sheet_updated" } as Db);
+            notified = !!res.success;
+            if (!res.success) console.error("product sheet update email failed", res);
+          }
+        } catch (e) { console.error("product sheet update email failed", e); }
+        return json({ updated: true, notified, saved_at: now, form: { ...d, author_email: inv.recipient_email } });
       }
 
       // Modification par l'auteur : possible tant que le contrat n'est pas signé.
@@ -376,6 +451,18 @@ serve(async (req) => {
       return json({ reopened: true });
     }
 
+    // Après signature : prolonge le lien de l'auteur pour qu'il mette à jour sa fiche produit (contrat inchangé).
+    if (action === "reopen_sheet") {
+      const { data: inv } = await db.from("author_onboarding_invitations").select("*").eq("id", String(body.invitation_id || "")).maybeSingle();
+      if (!inv) return fail("Invitation introuvable", 404);
+      if (!(await signedContract(db, inv.id))) return fail("La fiche produit se rouvre une fois le contrat signé");
+      const expires = new Date(Math.max(Date.now() + INVITATION_DAYS * 86_400_000, new Date(inv.expires_at).getTime())).toISOString();
+      const { error } = await db.from("author_onboarding_invitations").update({ expires_at: expires, revoked_at: null }).eq("id", inv.id);
+      if (error) throw error;
+      await db.from("activity_logs").insert({ action_type: "author_product_sheet_reopened", recipient_email: inv.recipient_email, details: { invitation_id: inv.id, game_id: inv.game_id, previous_expires_at: inv.expires_at, expires_at: expires, staff_id: staff.id } } as Db);
+      return json({ expires_at: expires });
+    }
+
     if (action === "set_online") {
       const { data: inv } = await db.from("author_onboarding_invitations").select("*").eq("id", String(body.invitation_id || "")).maybeSingle();
       if (!inv) return fail("Invitation introuvable", 404);
@@ -424,6 +511,7 @@ serve(async (req) => {
 });
 
 async function recopyToRecords(db: Db, inv: Db, f: AuthorForm, files: Db[]) {
+  await syncGamePhotos(db, inv);
   const rep = [f.legal_rep_first_name, f.legal_rep_last_name].filter(Boolean).join(" ");
   await db.from("game_authors").update({
     legal_name: f.legal_name, company: f.legal_name, postal_address: authorPostalAddress(f), legal_rep_name: rep,
@@ -486,7 +574,14 @@ async function signContract(db: Db, req: Request, inv: Db, c: Db, o: { signature
     user_agent: String(o.body.userAgent || "").slice(0, 500), otp_verified_at: signedAt.toISOString(), otp_hash: null,
   }).eq("id", c.id).eq("status", "pending").select("id");
   if (!claimed?.length) throw new Error("Ce contrat a déjà été signé");
-  return await finalizeSignedContract(db, inv, c, { signatureData: o.signatureData, signerName: o.signerName, signedAt, ip, userAgent: o.body.userAgent, journeyEvents: o.body.journeyEvents, deviceInfo: o.body.deviceInfo });
+  // La signature est acquise : une finalisation interrompue est tracée et rejouable, jamais renvoyée comme un échec de signature.
+  try {
+    return await finalizeSignedContract(db, inv, c, { signatureData: o.signatureData, signerName: o.signerName, signedAt, ip, userAgent: o.body.userAgent, journeyEvents: o.body.journeyEvents, deviceInfo: o.body.deviceInfo });
+  } catch (e) {
+    console.error("contract finalization failed", e);
+    await db.from("activity_logs").insert({ action_type: "author_contract_finalization_failed", recipient_email: c.recipient_email, details: { contract_id: c.id, invitation_id: inv.id, contrat_reference: c.contrat_reference, error: String(e instanceof Error ? e.message : e).slice(0, 500) } } as Db);
+    return { signed: true, signed_at: signedAt.toISOString(), finalization_pending: true, download_url: await signedUrl(db, c.pdf_url, 3600) };
+  }
 }
 
 // Finalisation après enregistrement de la signature : PDF signé, preuve, copies, action fiche produit.
@@ -525,7 +620,7 @@ async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData
   const signedPdfHash = signedBytes ? await hashArrayBuffer(signedBytes.buffer as ArrayBuffer) : null;
 
   const prior = Array.isArray(c.journey_events) ? c.journey_events : [];
-  const journey = [...prior, ...buildJourneyEvents(o.journeyEvents as Db, signedAt.toISOString(), { ip_address: ip, otp_verified: true, signer_email: c.recipient_email })];
+  const journey = [...prior, ...buildJourneyEvents(normalizeJourneyEvents(o.journeyEvents), signedAt.toISOString(), { ip_address: ip, otp_verified: true, signer_email: c.recipient_email })];
   const delegation = delegated ? {
     delegated_at: c.delegated_at, delegated_by_name: c.delegated_by_name, delegated_by_email: c.delegated_by_email,
     signer_name: c.recipient_name, signer_role: c.signer_role, signer_email: c.recipient_email,
@@ -552,6 +647,10 @@ async function finalizeSignedContract(db: Db, inv: Db, c: Db, o: { signatureData
   }).eq("id", c.id);
   await setStatus(db, inv.author_id, inv.game_id, "signed");
   await db.from("game_authors").update({ royalty_rate: inv.commission_rate }).eq("id", inv.author_id);
+  if (signedPath) {
+    await db.from("daily_actions").update({ is_completed: true, completed_at: new Date().toISOString(), auto_completed: true })
+      .eq("entity_type", "author_contract").eq("entity_id", c.id).eq("is_completed", false);
+  }
 
   // Copie signée aux deux parties (seul envoi automatique hors code et relances).
   try {

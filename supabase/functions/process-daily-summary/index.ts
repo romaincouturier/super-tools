@@ -43,6 +43,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   elearning_integration: "🔌 E-learning — intégration supertilt.fr à corriger",
   supertilt_dropshipping: "SuperTilt — Dropshipping en attente",
   dropshipping_fiche_produit: "🎲 Dropshipping — fiche produit à créer",
+  dropshipping_contrat_non_finalise: "🔴 Dropshipping — contrat signé non finalisé",
   supertilt_dropshipping_relance: "🔴 SuperTilt — Dropshipping relancé sans réponse",
   location_a_preparer: "📦 Locations — colis à préparer (contrat signé)",
   location_attente_signature: "⏳ Locations — en attente de signature (ne pas expédier)",

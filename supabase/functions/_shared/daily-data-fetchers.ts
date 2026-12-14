@@ -1836,6 +1836,20 @@ export async function fetchRentalShipping(supabase: SupabaseClient): Promise<Ren
   });
 }
 
+export interface UnfinalizedAuthorContractItem { id: string; invitationId: string; contratReference: string; gameName: string; signedAt: string }
+
+/** Contrats auteurs signés depuis plus d'une heure sans PDF signé : finalisation interrompue, à relancer. */
+export async function fetchUnfinalizedAuthorContracts(supabase: SupabaseClient, now = Date.now()): Promise<UnfinalizedAuthorContractItem[]> {
+  const { finalizationStuck } = await import("./author-onboarding.ts");
+  const { data, error } = await (supabase as any).from("distribution_contract_signatures")
+    .select("id, invitation_id, contrat_reference, game_name, status, signed_at, signed_pdf_url")
+    .eq("status", "signed").is("signed_pdf_url", null).limit(50);
+  if (error) { console.error("fetchUnfinalizedAuthorContracts error:", error.message); return []; }
+  return ((data ?? []) as any[]).filter((c) => finalizationStuck(c, now)).map((c) => ({
+    id: c.id, invitationId: c.invitation_id, contratReference: c.contrat_reference, gameName: c.game_name || "Jeu", signedAt: c.signed_at,
+  }));
+}
+
 export async function fetchAllDailyData(supabase: SupabaseClient, today: string): Promise<DailyData> {
   // Fetch dynamic column assignments first (needed by review & comment fetchers)
   const assignedColumns = await fetchAssignedColumns(supabase);

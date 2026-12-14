@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useSignaturePad } from "@/hooks/useSignaturePad";
 import { useJourneyTracking } from "@/hooks/useJourneyTracking";
 import { publicOnboarding, delegateOnboarding, OnboardingError, type PublicOnboarding, type OnboardingFile } from "@/services/authorOnboarding";
-import { authorSirenError, normalizeAuthorSiren } from "../../supabase/functions/_shared/author-onboarding";
+import { authorSirenError, normalizeAuthorSiren, fieldMax, weightWarning } from "../../supabase/functions/_shared/author-onboarding";
 
 type Form = Record<string, string | number | boolean | null>;
 type F = { key: string; label: string; long?: boolean; type?: string; hint?: string; optional?: boolean };
@@ -32,7 +32,7 @@ const SELLER: F[] = [
 const GAME: F[] = [
   { key: "game_name", label: "Nom du jeu tel qu'affiché en ligne" },
   { key: "author_email", label: "Email de l'auteur", type: "email" },
-  { key: "pitch", label: "Pitch", long: true },
+  { key: "pitch", label: "Pitch", long: true, hint: "L’accroche de la fiche produit, en quelques phrases. Le détail a sa place dans la description longue." },
   { key: "game_page_url", label: "URL de la page du jeu", type: "url", optional: true, hint: "Lien vers la présentation du jeu ; tu peux aussi joindre un PDF." },
   { key: "video_url", label: "URL de la vidéo de présentation", type: "url", optional: true, hint: "Une vidéo qui présente le jeu est un vrai plus pour sa vente." },
   { key: "long_description", label: "Description longue (mécanique, exemple d'un tour…)", long: true },
@@ -76,13 +76,21 @@ function Help({ label, text }: { label: string; text: string }) {
 function Field({ f, form, set, disabled }: { f: F; form: Form; set: (k: string, v: string) => void; disabled: boolean }) {
   const v = form[f.key] === null || form[f.key] === undefined ? "" : String(form[f.key]);
   const error = f.key === "siren" ? authorSirenError(v) : null;
+  const max = fieldMax(f.key);
+  const warning = f.key === "weight_g" ? weightWarning(form.weight_g, form.package_dimensions) : null;
   return (
     <div className={f.long ? "sm:col-span-2" : ""}>
       <div className="flex items-center gap-1"><Label htmlFor={f.key}>{f.label}{f.optional ? <span className="text-muted-foreground font-normal"> (facultatif)</span> : " *"}</Label><Help label={f.label} text={f.hint ?? HELP[f.key] ?? `Indique ${f.label.toLowerCase()} pour préparer la distribution de ton jeu.`} /></div>
       {f.long
-        ? <Textarea id={f.key} rows={4} value={v} disabled={disabled || f.key === "author_email"} onChange={(e) => set(f.key, e.target.value)} />
-        : <Input id={f.key} type={f.type === "number" ? "text" : f.type ?? "text"} inputMode={f.key === "siren" ? "numeric" : f.type === "number" ? "decimal" : undefined} value={v} disabled={disabled || f.key === "author_email"} aria-invalid={!!error} aria-describedby={error ? `${f.key}-error` : undefined} onChange={(e) => set(f.key, f.key === "siren" ? normalizeAuthorSiren(e.target.value) : e.target.value)} />}
+        ? <Textarea id={f.key} rows={4} value={v} maxLength={max ?? undefined} aria-describedby={max ? `${f.key}-count` : undefined} disabled={disabled || f.key === "author_email"} onChange={(e) => set(f.key, e.target.value)} />
+        : <Input id={f.key} type={f.type === "number" ? "text" : f.type ?? "text"} inputMode={f.key === "siren" ? "numeric" : f.type === "number" ? "decimal" : undefined} value={v} maxLength={f.key === "siren" ? undefined : max ?? undefined} disabled={disabled || f.key === "author_email"} aria-invalid={!!error} aria-describedby={error ? `${f.key}-error` : undefined} onChange={(e) => set(f.key, f.key === "siren" ? normalizeAuthorSiren(e.target.value) : e.target.value)} />}
+      {f.long && max && (
+        <p id={`${f.key}-count`} className={`text-xs mt-1 ${v.length >= max ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+          {v.length} / {max} caractères{v.length >= max ? " : limite atteinte, le texte ne peut pas être plus long." : ""}
+        </p>
+      )}
       {error && <p id={`${f.key}-error`} role="alert" className="text-xs text-destructive mt-1">{error}</p>}
+      {warning && <p role="status" className="text-sm mt-1 border-l-4 border-warning bg-warning/10 px-3 py-2">{warning}</p>}
       {f.hint && <p className="text-xs text-muted-foreground mt-1">{f.hint}</p>}
     </div>
   );
@@ -109,7 +117,10 @@ function Files({ kind, label, files, token, onChange, disabled, multiple, accept
         {mine.map((f) => (
           <li key={f.id} className="flex items-center justify-between text-sm border rounded px-2 py-1">
             <span className="truncate">{f.original_name} <span className="text-muted-foreground">({Math.round(f.size_bytes / 1024)} Ko)</span></span>
-            {!disabled && <Button variant="ghost" size="icon" onClick={async () => onChange((await publicOnboarding.deleteFile(token, f.id)).files)}><Trash2 className="h-4 w-4" /></Button>}
+            {!disabled && <Button variant="ghost" size="icon" aria-label={`Supprimer ${f.original_name ?? "le fichier"}`} onClick={async () => {
+              try { onChange((await publicOnboarding.deleteFile(token, f.id)).files); }
+              catch (e) { toast({ title: "Suppression impossible", description: (e as Error).message, variant: "destructive" }); }
+            }}><Trash2 className="h-4 w-4" /></Button>}
           </li>
         ))}
       </ul>
@@ -155,7 +166,7 @@ function DelegateForm({ token, onDone }: { token: string; onDone: (name: string)
 }
 
 export function SignStep({ token, data, onSigned, onEdit, onDelegated, delegate }: {
-  token: string; data: Pick<PublicOnboarding, "contract" | "contract_pdf_url" | "form">; onSigned: (url: string | null) => void;
+  token: string; data: Pick<PublicOnboarding, "contract" | "contract_pdf_url" | "form">; onSigned: (url: string | null, pending?: boolean) => void;
   onEdit?: () => void; onDelegated?: (name: string) => void; delegate?: { name: string };
 }) {
   const api = delegate ? delegateOnboarding : publicOnboarding;
@@ -183,9 +194,9 @@ export function SignStep({ token, data, onSigned, onEdit, onDelegated, delegate 
     try {
       const r = await api.sign(token, {
         code, signatureData: toDataURL(), signerName: name, consent, userAgent: navigator.userAgent,
-        deviceInfo: getDeviceInfo(), journeyEvents,
+        deviceInfo: getDeviceInfo(), journeyEvents: journeyEvents.current,
       });
-      onSigned(r.download_url);
+      onSigned(r.download_url, r.finalization_pending);
     } catch (e) { toast({ title: "Signature impossible", description: (e as Error).message, variant: "destructive" }); }
     finally { setBusy(false); }
   };
@@ -235,6 +246,47 @@ export function SignStep({ token, data, onSigned, onEdit, onDelegated, delegate 
   );
 }
 
+const SHEET_GAME: F[] = GAME.filter((f) => ["pitch", "video_url", "long_description"].includes(f.key));
+
+/** Après signature : l'auteur met à jour sa fiche produit et ses photos, sans toucher au contrat. */
+function SheetEditor({ token, data, onFiles }: { token: string; data: PublicOnboarding; onFiles: (files: OnboardingFile[]) => void }) {
+  const [form, setForm] = useState<Form>(data.form);
+  const [busy, setBusy] = useState(false);
+  const [issues, setIssues] = useState<string[]>([]);
+  const { toast } = useToast();
+  const set = (k: string, v: string) => setForm((prev) => ({ ...prev, [k]: v }));
+  const save = async () => {
+    setBusy(true); setIssues([]);
+    try {
+      const r = await publicOnboarding.updateSheet(token, form);
+      if (r.form) setForm(r.form);
+      toast(r.updated
+        ? { title: "Fiche produit mise à jour", description: r.notified ? "SuperTilt est prévenu de tes modifications." : "Tes modifications sont enregistrées." }
+        : { title: "Aucune modification à enregistrer" });
+    } catch (e) {
+      if (e instanceof OnboardingError && e.missing) setIssues(e.missing);
+      toast({ title: "Mise à jour impossible", description: (e as Error).message, variant: "destructive" });
+    } finally { setBusy(false); }
+  };
+  const fields = (list: F[]) => list.map((f) => <Field key={f.key} f={f} form={form} set={set} disabled={busy} />);
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-lg">Mettre à jour ma fiche produit</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">Tu peux encore compléter la présentation du jeu, ses photos et sa logistique avec ce lien, jusqu’au {new Date(data.expires_at).toLocaleDateString("fr-FR")}. Le contrat signé et ses conditions (société, prix, commission, location) ne changent pas.</p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {fields(SHEET_GAME)}
+          <Files kind="photo" label="Photos (20 maximum, 10 Mo par fichier)" accept="image/png,image/jpeg,image/webp" multiple files={data.files} token={token} disabled={busy} onChange={onFiles} />
+          {fields(LOGISTICS)}
+          {fields(EXTRA)}
+        </div>
+        {issues.length > 0 && <div className="border border-destructive rounded p-3 text-sm"><p className="font-medium mb-1">À corriger :</p><ul className="list-disc pl-5">{issues.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+        <Button onClick={save} disabled={busy}>{busy ? <Spinner /> : "Enregistrer ma fiche produit"}</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ProposerMonJeu() {
   const { token = "" } = useParams();
   const [data, setData] = useState<PublicOnboarding | null>(null);
@@ -244,6 +296,7 @@ export default function ProposerMonJeu() {
   const [submitting, setSubmitting] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [signedUrl, setSignedUrl] = useState<string | null | undefined>(undefined);
+  const [finalizing, setFinalizing] = useState(false);
   const dirty = useRef(false);
   const formRef = useRef<Form>({});
   const { toast } = useToast();
@@ -313,11 +366,11 @@ export default function ProposerMonJeu() {
           <Card><CardContent className="p-6 space-y-3 text-center">
             <CheckCircle2 className="h-10 w-10 mx-auto text-primary" />
             <p className="font-semibold">Contrat signé, merci !</p>
-            <p className="text-sm text-muted-foreground">Une copie t’a été envoyée par email. Nous préparons la fiche produit.</p>
+            <p className="text-sm text-muted-foreground">{finalizing ? "Ta signature est bien enregistrée. La copie signée t’arrivera par email." : "Une copie t’a été envoyée par email. Nous préparons la fiche produit."}</p>
             {downloadUrl && <Button variant="outline" asChild><a href={downloadUrl} target="_blank" rel="noopener noreferrer">Télécharger le contrat signé</a></Button>}
           </CardContent></Card>
         ) : data.status === "contract" ? (
-          <SignStep token={token} data={data} onSigned={setSignedUrl} onEdit={() => { setData(null); void load(); }} onDelegated={() => { setData(null); void load(); }} />
+          <SignStep token={token} data={data} onSigned={(url, pending) => { setFinalizing(!!pending); setSignedUrl(url); void load(); }} onEdit={() => { setData(null); void load(); }} onDelegated={() => { setData(null); void load(); }} />
         ) : data.status === "delegated" ? (
           <Card><CardContent className="p-6 text-center space-y-2">
             <p className="font-semibold">Signature transmise à {data.delegated_to?.name}{data.delegated_to?.role ? ` (${data.delegated_to.role})` : ""}</p>
@@ -328,6 +381,8 @@ export default function ProposerMonJeu() {
         ) : (
           <p className="text-sm text-muted-foreground">Tes réponses sont enregistrées automatiquement : tu peux revenir plus tard avec le même lien (valable jusqu’au {new Date(data.expires_at).toLocaleDateString("fr-FR")}).</p>
         )}
+
+        {data.sheet_editable && <SheetEditor token={token} data={data} onFiles={(files) => setData({ ...data, files })} />}
 
         {editable && <>
           <div className="border-l-4 border-primary bg-primary/10 px-4 py-3"><p className="text-sm font-medium">Commission SuperTilt convenue ensemble</p><p className="text-3xl font-bold text-primary">{data.commission}</p></div>

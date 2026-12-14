@@ -27,6 +27,16 @@ export const gameContracts = {
     }
     return out;
   },
+  /** Photos du jeu reprises du formulaire auteur, avec un lien temporaire d'affichage. */
+  async photos(gameId: string): Promise<{ path: string; url: string; isCover: boolean }[]> {
+    const { data: game, error } = await (supabase as any).from("games").select("photo_paths, cover_url").eq("id", gameId).single();
+    if (error) throw error;
+    const paths: string[] = game?.photo_paths ?? [];
+    if (!paths.length) return [];
+    const { data: signed, error: signErr } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (signErr) throw signErr;
+    return (signed ?? []).flatMap((s) => s.signedUrl && s.path ? [{ path: s.path, url: s.signedUrl, isCover: s.path === game.cover_url }] : []);
+  },
   async authorInvitationId(gameId: string): Promise<string | null> {
     const { data, error } = await (supabase as any).from("author_onboarding_invitations").select("id").eq("game_id", gameId).order("created_at", { ascending: false }).limit(1);
     if (error) throw error;

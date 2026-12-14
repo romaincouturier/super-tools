@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
-import { useAuthorInvitationDetail } from "@/hooks/useAuthorOnboarding";
+import { useAuthorInvitationDetail, useOnboardingAction } from "@/hooks/useAuthorOnboarding";
+import { weightWarning } from "../../supabase/functions/_shared/author-onboarding";
 import { staffOnboarding } from "@/services/authorOnboarding";
 import { AUTHOR_STATUS_LABELS, FORM_SECTIONS } from "@/lib/authorOnboardingLabels";
 
@@ -20,6 +21,19 @@ export default function AuthorOnboardingDetail() {
   const { isDemoMode } = useDemoMode();
   const { data, isLoading, error } = useAuthorInvitationDetail(id);
   const { toast } = useToast();
+  const reopenSheet = useOnboardingAction(staffOnboarding.reopenSheet);
+  const finalize = useOnboardingAction(staffOnboarding.finalizeSigned);
+  const onReopenSheet = async (invitationId: string) => {
+    try {
+      const r = await reopenSheet.mutateAsync(invitationId);
+      toast({ title: "Fiche produit rouverte", description: `Le lien de l'auteur est valable jusqu'au ${new Date(r.expires_at).toLocaleDateString("fr-FR")}. Le contrat ne change pas.` });
+    } catch (e) { toast({ title: "Réouverture impossible", description: (e as Error).message, variant: "destructive" }); }
+  };
+  const onFinalize = async (contractId: string) => {
+    if (!confirm("Relancer la finalisation ? Le PDF signé et la preuve seront générés, et la copie signée sera envoyée par email au signataire.")) return;
+    try { await finalize.mutateAsync(contractId); toast({ title: "Contrat finalisé", description: "PDF signé, preuve et copie par email sont en place." }); }
+    catch (e) { toast({ title: "Finalisation impossible", description: (e as Error).message, variant: "destructive" }); }
+  };
   const open = async (path: string | null, download?: string) => {
     const url = await staffOnboarding.fileUrl(path, download);
     if (url) window.open(url, "_blank", "noopener"); else toast({ title: "Fichier introuvable", variant: "destructive" });
@@ -37,12 +51,22 @@ export default function AuthorOnboardingDetail() {
           const form = response?.data ?? {};
           const contracts = (inv.distribution_contract_signatures ?? []).sort((a: any, b: any) => b.created_at.localeCompare(a.created_at));
           const status = inv.game_authors?.onboarding_status ?? "invited";
+          const hasSigned = contracts.some((c: any) => c.status === "signed");
+          const linkExpired = new Date(inv.expires_at).getTime() < Date.now();
+          const weightNote = weightWarning(form.weight_g, form.package_dimensions);
           return <>
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-bold">{inv.games?.title}</h1>
               <Badge>{AUTHOR_STATUS_LABELS[status] ?? status}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{isDemoMode ? maskName(inv.game_authors?.name) : inv.game_authors?.name} · {isDemoMode ? maskEmail(inv.recipient_email) : inv.recipient_email} · commission {Math.round(Number(inv.commission_rate) * 10000) / 100} %</p>
+
+            {hasSigned && (
+              <div className="flex items-center justify-between gap-3 flex-wrap border rounded p-3 text-sm">
+                <span>Fiche produit : l'auteur peut la mettre à jour (présentation, photos, logistique) avec son lien, {linkExpired ? "expiré depuis le" : "valable jusqu'au"} {new Date(inv.expires_at).toLocaleDateString("fr-FR")}. Le contrat reste inchangé.</span>
+                <Button size="sm" variant="outline" disabled={reopenSheet.isPending} onClick={() => onReopenSheet(inv.id)}>{reopenSheet.isPending ? <Spinner /> : "Rouvrir la fiche produit"}</Button>
+              </div>
+            )}
 
             <Card><CardHeader><CardTitle className="text-lg">Contrat</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -55,6 +79,12 @@ export default function AuthorOnboardingDetail() {
                       {c.signed_pdf_url && <Button size="sm" variant="outline" onClick={() => open(c.signed_pdf_url)}><FileText className="h-4 w-4 mr-1" />Signé</Button>}
                       {c.proof_file_url && <Button size="sm" variant="outline" onClick={() => open(c.proof_file_url)}><ShieldCheck className="h-4 w-4 mr-1" />Preuve</Button>}
                     </div>
+                    {c.status === "signed" && !c.signed_pdf_url && (
+                      <div className="w-full flex items-center justify-between gap-2 flex-wrap border-l-4 border-destructive bg-destructive/10 px-3 py-2">
+                        <span>Finalisation interrompue : le PDF signé, la preuve et la copie par email manquent.</span>
+                        <Button size="sm" disabled={finalize.isPending} onClick={() => onFinalize(c.id)}>{finalize.isPending ? <Spinner /> : "Relancer la finalisation"}</Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </CardContent>
@@ -81,7 +111,9 @@ export default function AuthorOnboardingDetail() {
                     return [<dt key={`${k}-l`} className="text-muted-foreground">{label}</dt>,
                       <dd key={`${k}-v`} className="whitespace-pre-wrap break-words">{typeof v === "boolean" ? (v ? "Oui" : "Non") : v === null || v === undefined || v === "" ? "—" : String(v)}</dd>];
                   })}
-                </dl></CardContent>
+                </dl>
+                {s.title === "Logistique" && weightNote && <p role="status" className="text-sm mt-3 border-l-4 border-warning bg-warning/10 px-3 py-2">{weightNote}</p>}
+                </CardContent>
               </Card>
             ))}
           </>;

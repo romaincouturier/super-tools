@@ -23,6 +23,8 @@ async function call<T>(body: Record<string, unknown> | FormData): Promise<T> {
 export interface OnboardingFile { id: string; kind: "logo" | "photo" | "pdf"; original_name: string | null; mime_type: string; size_bytes: number }
 export interface PublicOnboarding {
   status: "form" | "submitted" | "contract" | "signed" | "delegated";
+  /** Contrat signé : la fiche produit (hors champs contractuels) et les photos restent modifiables. */
+  sheet_editable?: boolean;
   delegated_to?: { name: string; role: string | null; delegated_at: string } | null;
   game_name?: string;
   commission: string;
@@ -50,7 +52,9 @@ export const publicOnboarding = {
   delegate: (token: string, p: { delegate_name: string; delegate_role: string; delegate_email: string }) =>
     call<{ delegated: boolean; email_sent: boolean; delegated_to: { name: string; role: string } }>({ action: "delegate", token, ...p }),
   sign: (token: string, payload: Record<string, unknown>) =>
-    call<{ signed: boolean; download_url: string | null }>({ action: "sign", token, ...payload }),
+    call<{ signed: boolean; download_url: string | null; finalization_pending?: boolean }>({ action: "sign", token, ...payload }),
+  updateSheet: (token: string, form: Record<string, unknown>) =>
+    call<{ updated: boolean; notified: boolean; saved_at?: string; form?: PublicOnboarding["form"] }>({ action: "update_sheet", token, form }),
 };
 
 export interface DelegateOnboarding {
@@ -66,7 +70,7 @@ export const delegateOnboarding = {
   get: (token: string) => call<DelegateOnboarding>({ action: "delegate_get", token }),
   sendOtp: (token: string) => call<{ sent_to: string }>({ action: "delegate_send_otp", token }),
   sign: (token: string, payload: Record<string, unknown>) =>
-    call<{ signed: boolean; download_url: string | null }>({ action: "delegate_sign", token, ...payload }),
+    call<{ signed: boolean; download_url: string | null; finalization_pending?: boolean }>({ action: "delegate_sign", token, ...payload }),
 };
 
 export const staffOnboarding = {
@@ -78,6 +82,8 @@ export const staffOnboarding = {
   reopen: (invitationId: string) => call({ action: "reopen", invitation_id: invitationId }),
   setOnline: (invitationId: string) => call({ action: "set_online", invitation_id: invitationId }),
   retryContract: (invitationId: string) => call({ action: "retry_contract", invitation_id: invitationId }),
+  reopenSheet: (invitationId: string) => call<{ expires_at: string }>({ action: "reopen_sheet", invitation_id: invitationId }),
+  finalizeSigned: (contractId: string) => call<{ signed: boolean }>({ action: "finalize_signed", contract_id: contractId }),
   distributorSignature: (dataUrl?: string) => call<{ url: string | null }>({ action: "distributor_signature", ...(dataUrl ? { dataUrl } : {}) }),
 
   async list() {

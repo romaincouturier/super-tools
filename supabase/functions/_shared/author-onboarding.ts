@@ -345,3 +345,119 @@ export function productSheetEmail(o: { gameName: string; contractRef: string; fo
   const html = `<p>Bonjour,</p><p>Le contrat <strong>${PS_ESC(o.contractRef)}</strong> vient d'être signé. Il faut créer la fiche produit de <strong>${PS_ESC(o.gameName)}</strong> sur le site SuperTilt.</p><ul>${list}</ul><p>La description longue, les crédits, les témoignages, les photos et tous les fichiers sont sur la fiche du jeu :</p><p><a href="${PS_ESC(o.link)}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:6px;text-decoration:none">Voir la synthèse du jeu</a></p><p style="font-size:12px;color:#666">${PS_ESC(o.link)}</p>`;
   return { subject, html };
 }
+
+// ── Limites de texte : visibles par l'auteur, refusées (jamais coupées) par le serveur ──
+export const FIELD_LABELS: Record<string, string> = {
+  legal_name: "Raison sociale", postal_address: "Adresse postale", postal_code: "Code postal", city: "Ville",
+  legal_rep_first_name: "Prénom du représentant légal", legal_rep_last_name: "Nom du représentant légal", siren: "SIREN", phone: "Téléphone",
+  game_name: "Nom du jeu", pitch: "Pitch", game_page_url: "URL de la page du jeu", video_url: "URL de la vidéo",
+  long_description: "Description longue", credits: "Mentions des auteurs et crédits", weight_g: "Poids", package_dimensions: "Dimensions du colis",
+  shipping_fee: "Frais de port", shipping_delay: "Délai d'expédition", testimonials: "Témoignages de joueurs", other_info: "Autres infos pour la fiche produit",
+};
+
+/** Longueur maximale d'un champ texte, ou null pour un nombre, une case ou un champ inconnu. */
+export function fieldMax(key: string): number | null {
+  const def = FORM_FIELDS[key];
+  return def?.max && !["number", "int", "bool"].includes(def.type) ? def.max : null;
+}
+
+/** Messages pour les textes qui dépassent leur limite (vide = tout tient). */
+export function textLimitErrors(input: unknown): string[] {
+  const src = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const errors: string[] = [];
+  for (const key of Object.keys(FORM_FIELDS)) {
+    const max = fieldMax(key);
+    const raw = src[key];
+    if (!max || raw === undefined || raw === null) continue;
+    const length = String(raw).replace(CONTROL, "").trim().length;
+    if (length > max) errors.push(`${FIELD_LABELS[key] ?? key} : ${length} caractères pour ${max} maximum. Raccourcis ce texte pour qu'il ne soit pas coupé.`);
+  }
+  return errors;
+}
+
+// ── Vraisemblance du poids (avertissement, jamais bloquant) ──
+/** Longueur, largeur et hauteur en centimètres lues dans « 54 × 46 × 21 cm », sinon null. */
+export function parsePackageDimensions(value: unknown): [number, number, number] | null {
+  const text = String(value ?? "");
+  const numbers = (text.replace(/,/g, ".").match(/\d+(?:\.\d+)?/g) ?? []).map(Number).filter((n) => n > 0);
+  if (numbers.length < 3) return null;
+  const scale = /mm/i.test(text) ? 0.1 : 1;
+  return [numbers[0] * scale, numbers[1] * scale, numbers[2] * scale];
+}
+
+const MIN_WEIGHT_G = 100;
+const MIN_G_PER_LITRE = 30;
+const MAX_G_PER_LITRE = 1500;
+
+export function weightWarning(weight: unknown, dimensions: unknown): string | null {
+  if (weight === null || weight === undefined || weight === "") return null;
+  const w = typeof weight === "number" ? weight : Number(String(weight).replace(",", ".").replace(/\s/g, ""));
+  if (!Number.isFinite(w) || w <= 0) return null;
+  const dims = parsePackageDimensions(dimensions);
+  const box = dims ? `${dims.map((n) => String(Math.round(n * 10) / 10).replace(".", ",")).join(" × ")} cm` : "";
+  if (w < MIN_WEIGHT_G) {
+    return `${w} g, est-ce bien en grammes ?${box ? ` C'est très léger pour un colis de ${box}.` : ""} Pour ${w} kg, saisis ${Math.round(w * 1000)}.`;
+  }
+  if (!dims) return null;
+  const litres = (dims[0] * dims[1] * dims[2]) / 1000;
+  if (w < litres * MIN_G_PER_LITRE) return `${w} g pour un colis de ${box}, cela paraît très léger. Vérifie que le poids est bien en grammes (1 kg = 1000 g).`;
+  if (w > litres * MAX_G_PER_LITRE) return `${w} g pour un colis de ${box}, cela paraît très lourd. Vérifie le poids et les dimensions.`;
+  return null;
+}
+
+// ── Photos du formulaire reprises sur la fiche du jeu ──
+/** Photos du jeu dans l'ordre de dépôt ; la couverture reste celle choisie hors formulaire, sinon la première photo. */
+export function gamePhotoFields(photoPaths: string[], currentCover: string | null | undefined): { photo_paths: string[]; cover_url: string | null } {
+  const photo_paths = [...new Set(photoPaths.filter(Boolean))];
+  const keep = !!currentCover && (photo_paths.includes(currentCover) || !currentCover.startsWith("invitations/"));
+  return { photo_paths, cover_url: keep ? currentCover! : photo_paths[0] ?? null };
+}
+
+// ── Parcours de signature envoyé par le navigateur ──
+/** Accepte la liste d'événements ou l'objet `{ current: [...] }` d'une référence React ; tout le reste donne une liste vide. */
+export function normalizeJourneyEvents(raw: unknown): { event: string; timestamp: string; details?: Record<string, unknown> }[] {
+  const list = Array.isArray(raw) ? raw : Array.isArray((raw as { current?: unknown } | null)?.current) ? (raw as { current: unknown[] }).current : [];
+  return list
+    .filter((e): e is { event: string; timestamp: string } => !!e && typeof e === "object" && typeof (e as { event?: unknown }).event === "string")
+    .slice(0, 500);
+}
+
+/** Contrat signé dont le PDF signé manque encore une heure après la signature. */
+export const FINALIZATION_ALERT_MS = 60 * 60_000;
+export function finalizationStuck(c: { status?: string | null; signed_at?: string | null; signed_pdf_url?: string | null }, now: number): boolean {
+  return c.status === "signed" && !c.signed_pdf_url && !!c.signed_at && now - new Date(c.signed_at).getTime() > FINALIZATION_ALERT_MS;
+}
+
+// ── Fiche produit modifiable après signature (aucun champ contractuel) ──
+export const PRODUCT_SHEET_FIELDS = [
+  "pitch", "long_description", "video_url", "testimonials", "other_info", "weight_g", "package_dimensions", "shipping_fee", "shipping_delay",
+] as const;
+const SHEET_KEYS = new Set<string>(PRODUCT_SHEET_FIELDS);
+
+/** Applique uniquement les champs de fiche produit ; société, SIREN, représentant, prix, commission et location restent intacts. */
+export function mergeProductSheet(current: FormData, input: unknown): { data: FormData; changed: string[]; errors: string[] } {
+  const src = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const picked: Record<string, unknown> = {};
+  for (const key of PRODUCT_SHEET_FIELDS) if (key in src) picked[key] = src[key];
+  const errors = textLimitErrors(picked);
+  const clean = sanitizeForm({ ...current, ...picked });
+  const data: FormData = { ...current };
+  const changed: string[] = [];
+  for (const key of Object.keys(picked)) {
+    const next = clean[key] ?? null;
+    if (next !== (current[key] ?? null)) { data[key] = next; changed.push(key); }
+  }
+  if (String(picked.video_url ?? "").trim() && !clean.video_url) errors.push("URL de la vidéo : indique une adresse complète commençant par https://");
+  errors.push(...REQUIRED.filter(([k]) => SHEET_KEYS.has(k) && (data[k] === null || data[k] === undefined || data[k] === "")).map(([, label]) => `${label} : ce champ ne peut pas être vide`));
+  return { data, changed, errors };
+}
+
+/** Email interne : l'auteur a mis à jour sa fiche produit après signature. */
+export function productSheetUpdatedEmail(o: { gameName: string; contractRef: string; form: FormData; changed: string[]; newPhotos: number; photoCount: number; link: string }) {
+  const short = (v: unknown) => { const s = String(v ?? "").trim(); return s.length > 300 ? `${s.slice(0, 300)}…` : s || "(vide)"; };
+  const items = o.changed.map((k) => `<li><strong>${PS_ESC(FIELD_LABELS[k] ?? k)} :</strong> ${PS_ESC(short(o.form[k]))}</li>`);
+  if (o.newPhotos > 0) items.push(`<li><strong>Photos :</strong> ${o.newPhotos} nouvelle(s), ${o.photoCount} au total</li>`);
+  const subject = `Fiche produit mise à jour par l'auteur : ${o.gameName}`;
+  const html = `<p>Bonjour,</p><p>L'auteur de <strong>${PS_ESC(o.gameName)}</strong> (contrat ${PS_ESC(o.contractRef)}) a mis à jour sa fiche produit. Le contrat et ses conditions ne changent pas.</p><ul>${items.join("")}</ul><p>La fiche produit du site est à mettre à jour à partir de la synthèse du jeu :</p><p><a href="${PS_ESC(o.link)}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:6px;text-decoration:none">Voir la synthèse du jeu</a></p><p style="font-size:12px;color:#666">${PS_ESC(o.link)}</p>`;
+  return { subject, html };
+}

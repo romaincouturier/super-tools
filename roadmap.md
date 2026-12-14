@@ -561,3 +561,9 @@
 ## Documents sur les événements (2026-12-11)
 - [x] Section « Documents » sur la fiche événement, avec le gestionnaire déjà utilisé par les missions ; table `event_documents`, stockage privé réservé à l'équipe, sauvegardes mises à jour ; essai réel ajout / téléchargement / suppression.
 - [ ] Limite connue : fichiers au-delà d'environ 20 Mo non pris en charge sur les événements (l'envoi en direct des gros fichiers reste propre aux missions).
+
+## Formulaire auteur « Proposer mon jeu » (2026-12-14)
+- [x] Limites visibles (compteur, texte trop long refusé et non coupé), avertissement de poids, photos reprises sur le jeu (`games.photo_paths`, couverture, rattrapage par migration 0115), `list_games` avec photos, fiche produit modifiable après signature (`update_sheet`, « Rouvrir la fiche produit », email interne), sauvegarde du bucket `author-onboarding`.
+- [x] Finalisation : cause trouvée (parcours de signature envoyé comme référence React, erreur après l'enregistrement du PDF signé), corrigée côté formulaire et serveur ; alerte quotidienne et bouton « Relancer la finalisation ».
+- [ ] Après acceptation du brouillon, sur l'app en ligne : cliquer « Relancer la finalisation » pour DIST-2026-004 et « Rouvrir la fiche produit » pour Edouard Vuillemin (lien expirant le 15/12) ; non faisable depuis le brouillon, qui a ses propres données.
+- [ ] Non essayés : finalisation complète (PDF, emails), génération de l'alerte quotidienne, vignettes des photos sur la fiche du jeu, appel réel de `list_games`.

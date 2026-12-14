@@ -6,9 +6,29 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
 import { Link } from "react-router-dom";
-import { useGameAuthorInvitation, useGameContracts, useUploadGameContract, openGameContract } from "@/hooks/useDropshipping";
+import { useGameAuthorInvitation, useGameContracts, useGamePhotos, useUploadGameContract, openGameContract } from "@/hooks/useDropshipping";
 
 const DATE = (s: string) => new Date(s).toLocaleDateString("fr-FR");
+
+function GamePhotos({ gameId }: { gameId: string }) {
+  const { data: photos, isLoading } = useGamePhotos(gameId);
+  if (isLoading || !photos?.length) return null;
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <Label>Photos du jeu ({photos.length})</Label>
+      <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+        {photos.map((p, i) => (
+          <li key={p.path} className="relative">
+            <a href={p.url} target="_blank" rel="noopener noreferrer">
+              <img src={p.url} alt={`Photo ${i + 1} du jeu`} loading="lazy" className="aspect-square w-full rounded object-cover" />
+            </a>
+            {p.isCover && <span className="absolute left-1 top-1 rounded bg-background/90 px-1 text-xs">Couverture</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function GameContractSection({ gameId }: { gameId: string }) {
   const { data: contracts, isLoading } = useGameContracts(gameId);
@@ -24,7 +44,8 @@ export default function GameContractSection({ gameId }: { gameId: string }) {
     try { await upload(file); toast({ title: "Contrat signé importé" }); }
     catch (err) { toastError(toast, "Import du contrat impossible", { cause: err }); }
   };
-  return (
+  return (<>
+    <GamePhotos gameId={gameId} />
     <div className="space-y-2 rounded-md border p-3">
       <Label>Contrat de distribution signé</Label>
       {isLoading ? <Spinner /> : !contracts?.length ? (
@@ -53,6 +74,6 @@ export default function GameContractSection({ gameId }: { gameId: string }) {
         </label>
       </Button>
     </div>
-  );
+  </>);
 }
 

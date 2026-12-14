@@ -3,6 +3,8 @@ import {
   sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission, buildContractPayload,
   otpSendRefusal, otpCheckRefusal, reminderDue, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, distributorContractImage,
   signerFirstName, signedContractRecipients, productSheetUserId,
+  FORM_FIELDS, fieldMax, textLimitErrors, weightWarning, parsePackageDimensions, gamePhotoFields, normalizeJourneyEvents,
+  finalizationStuck, mergeProductSheet, PRODUCT_SHEET_FIELDS, productSheetUpdatedEmail,
 } from "./author-onboarding";
 
 const complete = () => sanitizeForm({
@@ -196,5 +198,152 @@ describe("productSheetEmail", () => {
     expect(r.html).not.toContain("Poids");
     expect(r.html).toContain("3 photo(s)");
     expect(r.html).toContain('href="https://x/dropshipping/auteurs/1"');
+  });
+});
+
+describe("limites de texte du formulaire auteur", () => {
+  it("annonce la limite de chaque champ long, dont 1000 caractères pour le pitch", () => {
+    expect(fieldMax("pitch")).toBe(1000);
+    for (const key of ["pitch", "long_description", "credits", "testimonials", "other_info"]) expect(fieldMax(key)).toBe(FORM_FIELDS[key].max);
+    expect(fieldMax("weight_g")).toBeNull();
+    expect(fieldMax("inconnu")).toBeNull();
+  });
+  it("accepte un pitch de 1000 caractères exactement", () => {
+    expect(textLimitErrors({ pitch: "a".repeat(1000) })).toEqual([]);
+    expect(sanitizeForm({ pitch: "a".repeat(1000) }).pitch).toHaveLength(1000);
+  });
+  it("refuse un pitch trop long avec son décompte au lieu de le couper", () => {
+    const errors = textLimitErrors({ pitch: "a".repeat(1042) });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("Pitch");
+    expect(errors[0]).toContain("1042 caractères pour 1000 maximum");
+  });
+  it("signale chaque champ long qui dépasse", () => {
+    const errors = textLimitErrors({ long_description: "d".repeat(10001), credits: "c".repeat(2001), testimonials: "t".repeat(5001), other_info: "o".repeat(5001), pitch: "court" });
+    expect(errors).toHaveLength(4);
+  });
+  it("ne compte pas les espaces de début et de fin", () => {
+    expect(textLimitErrors({ pitch: `  ${"a".repeat(1000)}\n\n` })).toEqual([]);
+  });
+});
+
+describe("photos reprises sur la fiche du jeu", () => {
+  const photos = ["invitations/i/photo-1.png", "invitations/i/photo-2.jpg", "invitations/i/photo-3.jpg"];
+  it("rattache toutes les photos et prend la première comme couverture", () => {
+    expect(gamePhotoFields(photos, null)).toEqual({ photo_paths: photos, cover_url: photos[0] });
+  });
+  it("garde une couverture qui fait encore partie des photos", () => {
+    expect(gamePhotoFields(photos, photos[2]).cover_url).toBe(photos[2]);
+  });
+  it("remplace la couverture quand sa photo a été supprimée", () => {
+    expect(gamePhotoFields(photos.slice(1), photos[0]).cover_url).toBe(photos[1]);
+  });
+  it("ne remplace jamais une couverture choisie hors formulaire", () => {
+    expect(gamePhotoFields(photos, "https://supertilt.fr/couverture.jpg").cover_url).toBe("https://supertilt.fr/couverture.jpg");
+  });
+  it("sans photo, le jeu n'a ni photo ni couverture", () => {
+    expect(gamePhotoFields([], null)).toEqual({ photo_paths: [], cover_url: null });
+    expect(gamePhotoFields([], photos[0]).cover_url).toBeNull();
+  });
+  it("ignore les doublons", () => {
+    expect(gamePhotoFields([photos[0], photos[0], photos[1]], null).photo_paths).toEqual(photos.slice(0, 2));
+  });
+});
+
+describe("vraisemblance du poids", () => {
+  it("lit les dimensions quel que soit le séparateur", () => {
+    expect(parsePackageDimensions("54X46X21")).toEqual([54, 46, 21]);
+    expect(parsePackageDimensions("50 × 40 × 20 cm")).toEqual([50, 40, 20]);
+    expect(parsePackageDimensions("30,5 x 22 x 8")).toEqual([30.5, 22, 8]);
+    expect(parsePackageDimensions("300 x 200 x 80 mm")).toEqual([30, 20, 8]);
+    expect(parsePackageDimensions("grand carton")).toBeNull();
+  });
+  it("avertit pour 13 g dans un colis de 54 × 46 × 21 cm", () => {
+    const warning = weightWarning(13, "54X46X21");
+    expect(warning).toContain("13 g, est-ce bien en grammes ?");
+    expect(warning).toContain("54 × 46 × 21 cm");
+    expect(warning).toContain("13000");
+  });
+  it("avertit sous 100 g même sans dimensions", () => {
+    expect(weightWarning(99, null)).toContain("99 g, est-ce bien en grammes ?");
+    expect(weightWarning("13", "")).toContain("13 g");
+    expect(weightWarning(100, null)).toBeNull();
+  });
+  it("avertit quand le poids est trop léger pour les dimensions", () => {
+    expect(weightWarning(500, "54 x 46 x 21")).toContain("très léger");
+  });
+  it("avertit quand le poids est trop lourd pour les dimensions", () => {
+    expect(weightWarning(20000, "10 x 10 x 5")).toContain("très lourd");
+  });
+  it("laisse passer un poids cohérent ou absent", () => {
+    expect(weightWarning(13000, "54X46X21")).toBeNull();
+    expect(weightWarning(4000, "50x40x20")).toBeNull();
+    expect(weightWarning(800, "30 x 30 x 8")).toBeNull();
+    expect(weightWarning(null, "54X46X21")).toBeNull();
+    expect(weightWarning("", "54X46X21")).toBeNull();
+  });
+  it("ne bloque jamais la soumission", () => {
+    expect(missingForSubmit({ ...complete(), weight_g: 13, package_dimensions: "54X46X21" }, files)).toEqual([]);
+  });
+});
+
+describe("finalisation du contrat signé", () => {
+  const event = { event: "page_loaded", timestamp: "2026-12-12T11:21:00Z" };
+  it("accepte la liste d'événements comme la référence React envoyée par erreur", () => {
+    expect(normalizeJourneyEvents([event])).toEqual([event]);
+    expect(normalizeJourneyEvents({ current: [event] })).toEqual([event]);
+  });
+  it("ne plante jamais sur un parcours absent ou invalide", () => {
+    for (const raw of [undefined, null, {}, "x", 3, { current: "x" }]) expect(normalizeJourneyEvents(raw)).toEqual([]);
+    expect(normalizeJourneyEvents([event, null, "x", { timestamp: "t" }])).toEqual([event]);
+  });
+  it("alerte après une heure sans PDF signé, pas avant", () => {
+    const signedAt = "2026-12-12T11:28:05Z";
+    const at = (minutes: number) => new Date(signedAt).getTime() + minutes * 60_000;
+    expect(finalizationStuck({ status: "signed", signed_at: signedAt, signed_pdf_url: null }, at(59))).toBe(false);
+    expect(finalizationStuck({ status: "signed", signed_at: signedAt, signed_pdf_url: null }, at(61))).toBe(true);
+    expect(finalizationStuck({ status: "signed", signed_at: signedAt, signed_pdf_url: "contracts/x-signe.pdf" }, at(600))).toBe(false);
+    expect(finalizationStuck({ status: "pending", signed_at: null, signed_pdf_url: null }, at(600))).toBe(false);
+  });
+});
+
+describe("fiche produit modifiable après signature", () => {
+  const signed = () => ({ ...complete(), location_enabled: true, location_price_ht: 300, pitch: "Les dema" });
+  it("met à jour les champs de fiche produit", () => {
+    const r = mergeProductSheet(signed(), { pitch: "Les demandes clients au cœur du jeu.", weight_g: "13000", testimonials: "Top !" });
+    expect(r.errors).toEqual([]);
+    expect(r.changed.sort()).toEqual(["pitch", "testimonials", "weight_g"]);
+    expect(r.data.pitch).toBe("Les demandes clients au cœur du jeu.");
+    expect(r.data.weight_g).toBe(13000);
+  });
+  it("ne touche jamais aux champs contractuels, même s'ils sont envoyés", () => {
+    const before = signed();
+    const r = mergeProductSheet(before, {
+      pitch: "Nouveau", legal_name: "Autre SAS", siren: "123456782", legal_rep_first_name: "X", legal_rep_last_name: "Y",
+      price_ht: 1, location_enabled: false, location_price_ht: 1, sale_enabled: false, game_name: "Autre jeu", author_email: "pirate@x.fr",
+    });
+    expect(r.changed).toEqual(["pitch"]);
+    for (const key of Object.keys(before)) if (key !== "pitch") expect(r.data[key]).toEqual(before[key]);
+    for (const key of ["legal_name", "siren", "legal_rep_first_name", "legal_rep_last_name", "price_ht", "location_enabled", "location_price_ht", "game_name"]) {
+      expect((PRODUCT_SHEET_FIELDS as readonly string[]).includes(key)).toBe(false);
+    }
+  });
+  it("ne signale aucun changement quand rien ne change", () => {
+    const before = signed();
+    expect(mergeProductSheet(before, { pitch: before.pitch, weight_g: before.weight_g }).changed).toEqual([]);
+  });
+  it("refuse un texte trop long, un champ obligatoire vidé ou une vidéo invalide", () => {
+    expect(mergeProductSheet(signed(), { pitch: "a".repeat(1001) }).errors[0]).toContain("1001 caractères pour 1000 maximum");
+    expect(mergeProductSheet(signed(), { pitch: "" }).errors[0]).toContain("Pitch");
+    expect(mergeProductSheet(signed(), { video_url: "pas une adresse" }).errors[0]).toContain("URL de la vidéo");
+    expect(mergeProductSheet(signed(), { video_url: "" }).errors).toEqual([]);
+  });
+  it("résume les changements pour SuperTilt sans laisser passer de HTML", () => {
+    const r = mergeProductSheet(signed(), { pitch: "<b>Nouveau</b> pitch" });
+    const mail = productSheetUpdatedEmail({ gameName: "Objectif Lean", contractRef: "DIST-2026-004", form: r.data, changed: r.changed, newPhotos: 2, photoCount: 8, link: "https://x/dropshipping/auteurs/1" });
+    expect(mail.subject).toBe("Fiche produit mise à jour par l'auteur : Objectif Lean");
+    expect(mail.html).toContain("&lt;b&gt;Nouveau&lt;/b&gt; pitch");
+    expect(mail.html).toContain("2 nouvelle(s), 8 au total");
+    expect(mail.html).toContain("DIST-2026-004");
   });
 });

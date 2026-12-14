@@ -172,6 +172,14 @@ serve(async (req) => {
       for (const o of data || []) orderItems.set(o.id as string, o);
     }
 
+    // Contrats auteurs non finalisés : résolus dès que le PDF signé existe
+    const authorContractIds = pendingActions.filter((a) => a.entity_type === "author_contract").map((a) => a.entity_id);
+    const authorContracts = new Map<string, any>();
+    if (authorContractIds.length > 0) {
+      const { data } = await supabase.from("distribution_contract_signatures" as any).select("id, status, signed_pdf_url").in("id", authorContractIds);
+      for (const c of (data || []) as any[]) authorContracts.set(c.id as string, c);
+    }
+
     // Project board actions: resolved once the card is completed or deleted
     const projectActionIds = pendingActions
       .filter((a) => a.entity_type === "supertilt_action")
@@ -397,6 +405,11 @@ serve(async (req) => {
           if (!ev || ev.cfp_submitted_at || ev.status === "cancelled") resolved = true;
           break;
         }
+      }
+
+      if (action.entity_type === "author_contract") {
+        const c = authorContracts.get(action.entity_id);
+        if (!c || c.status !== "signed" || c.signed_pdf_url) resolved = true;
       }
 
       if (action.entity_type === "supertilt_order_item") {
