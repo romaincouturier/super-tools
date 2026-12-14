@@ -250,7 +250,9 @@ export async function removeTrainingParticipant(db: Db, input: RemoveParticipant
   const name = `${p.first_name || ""} ${p.last_name || ""}`.trim() || null;
   const label = `${training.training_name} (${training.start_date ?? "sans date"})`;
 
-  const { count: total } = await db.from("training_participants").select("id", { count: "exact", head: true }).eq("training_id", training.id);
+  // Décompte hors personnes repositionnées vers une autre session.
+  const { count: total } = await db.from("training_participants").select("id", { count: "exact", head: true }).eq("training_id", training.id).is("repositioned_to_training_id", null);
+  const removed = p.repositioned_to_training_id ? 0 : 1;
   const { data: pending } = await db.from("scheduled_emails").select("email_type, scheduled_for")
     .eq("participant_id", p.id).eq("status", "pending").order("scheduled_for");
   const coachingSummaries = await countRows(db, "coaching_summaries", p.id);
@@ -285,7 +287,7 @@ export async function removeTrainingParticipant(db: Db, input: RemoveParticipant
       message: "Aperçu seulement, rien n'a été modifié. Relance avec confirm=true après validation explicite de l'utilisateur.",
       training: label,
       participant: { id: p.id, name, email: p.email, company: p.company },
-      headcount: { before: total ?? null, after: total != null ? total - 1 : null },
+      headcount: { before: total ?? null, after: total != null ? total - removed : null },
       effects,
       elearning_access,
       blockers,
@@ -316,7 +318,7 @@ export async function removeTrainingParticipant(db: Db, input: RemoveParticipant
     removed: true,
     training: label,
     participant: { name, email: p.email },
-    headcount_after: total != null ? total - 1 : null,
+    headcount_after: total != null ? total - removed : null,
     scheduled_emails_cancelled: effects.scheduled_emails_cancelled.length,
     elearning_access,
     reason,

@@ -1,3 +1,4 @@
+import { capacityLimit, isSessionFull } from "../_shared/training-capacity.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderCatalogEmail, escapeEmailValue as escE } from "../_shared/editable-email.ts";
 import { corsHeaders, handleCorsPreflightIfNeeded, createErrorResponse, createJsonResponse } from "../_shared/cors.ts";
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
     // Fetch training details
     const { data: training, error: tErr } = await supabase
       .from("trainings")
-      .select("training_name, start_date, end_date, location, max_participants, client_name, is_cancelled")
+      .select("training_name, start_date, end_date, location, max_participants, client_name, is_cancelled, session_type, format_formation, session_format")
       .eq("id", trainingId)
       .single();
 
@@ -66,11 +67,21 @@ Deno.serve(async (req) => {
       return createJsonResponse({ skipped: true, reason: "training_is_cancelled" });
     }
 
-    // Count participants
+    // Une formation en ligne ou permanente n'a pas de capacité : jamais d'alerte « session complète ».
+    if (capacityLimit(training) === null) {
+      return createJsonResponse({ skipped: true, reason: "no_capacity_limit" });
+    }
+
+    // Count participants (hors personnes repositionnées vers une autre session)
     const { count } = await supabase
       .from("training_participants")
       .select("id", { count: "exact", head: true })
-      .eq("training_id", trainingId);
+      .eq("training_id", trainingId)
+      .is("repositioned_to_training_id", null);
+
+    if (!isSessionFull(training, count ?? 0)) {
+      return createJsonResponse({ skipped: true, reason: "session_not_full" });
+    }
 
     const bccList = await getBccList();
     let signature = "";

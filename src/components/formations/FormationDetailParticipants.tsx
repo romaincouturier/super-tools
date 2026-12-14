@@ -1,3 +1,4 @@
+import { countActiveParticipants } from "../../../supabase/functions/_shared/training-capacity";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { toastError } from "@/lib/toastError";
@@ -101,6 +102,8 @@ const FormationDetailParticipants = ({
   const hasLmsCourse = !!training.supports_lms_course_id;
   const hasSupport = hasSupportsUrl || hasSupportRecord || hasLmsCourse;
   const canSend = isLastDayOrAfter && hasSupport && participants.length > 0;
+  // Les personnes repositionnées vers une autre session restent listées mais ne comptent plus.
+  const activeCount = countActiveParticipants(participants);
 
   return (
     <Card>
@@ -118,7 +121,7 @@ const FormationDetailParticipants = ({
               )}
             </CardTitle>
             <CardDescription className="flex items-center gap-1.5">
-              {participants.length} participant{participants.length !== 1 ? "s" : ""} inscrit{participants.length !== 1 ? "s" : ""}
+              {activeCount} participant{activeCount !== 1 ? "s" : ""} inscrit{activeCount !== 1 ? "s" : ""}
               {participants.length > 0 && (
                 <button type="button" className="p-0.5 rounded hover:bg-muted transition-colors" title="Copier tous les emails" onClick={() => {
                   const seen = new Set<string>();

@@ -1,3 +1,4 @@
+import { capacityLimit, isSessionFull } from "../../../supabase/functions/_shared/training-capacity";
 import { useEffect, useState } from "react";
 import { ArrowRightLeft, Loader2, Calendar, MapPin, Users } from "lucide-react";
 import {
@@ -107,8 +108,7 @@ const RepositionParticipantDialog = ({ participant, trainingId, onRepositioned, 
         ) : (
           <div className="space-y-2 py-2">
             {targets.map((t) => {
-              const full =
-                t.max_participants != null && t.participant_count >= t.max_participants;
+              const full = isSessionFull(t, t.participant_count);
               return (
                 <div
                   key={t.id}
@@ -130,7 +130,7 @@ const RepositionParticipantDialog = ({ participant, trainingId, onRepositioned, 
                       <span className="inline-flex items-center gap-1">
                         <Users className="h-3 w-3" />
                         {t.participant_count}
-                        {t.max_participants ? ` / ${t.max_participants}` : ""}
+                        {capacityLimit(t) ? ` / ${capacityLimit(t)}` : ""}
                       </span>
                     </div>
                   </div>

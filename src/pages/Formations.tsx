@@ -12,6 +12,7 @@ import { parseISO, isPast, isFuture, isToday, differenceInDays } from "date-fns"
 import { formatDateRange } from "@/lib/dateFormatters";
 import { formatParticipantCount } from "@/lib/trainingFormatters";
 import { trainingMatchesSearch, type SearchableTraining } from "@/lib/trainingSearch";
+import { isActiveParticipant } from "../../supabase/functions/_shared/training-capacity";
 import { DEFAULT_TRAINING_SORTS, sortTrainings, type TrainingSortField as SortField, type TrainingTab, type TrainingSort } from "@/lib/trainingSorting";
 import TrainingTimeline from "@/components/formations/TrainingTimeline";
 import ModuleLayout from "@/components/ModuleLayout";
@@ -155,7 +156,7 @@ const Formations = () => {
       fetchAllRows((from, to) =>
         supabase
           .from("training_participants")
-          .select("training_id, first_name, last_name, email, sponsor_first_name, sponsor_last_name, sponsor_email, invoice_file_url, payment_mode, source_financement_bpf, type_stagiaire_bpf, sold_price_ht")
+          .select("training_id, first_name, last_name, email, sponsor_first_name, sponsor_last_name, sponsor_email, invoice_file_url, payment_mode, source_financement_bpf, type_stagiaire_bpf, sold_price_ht, repositioned_to_training_id")
           .order("id")
           .range(from, to),
       ),
@@ -176,16 +177,22 @@ const Formations = () => {
       // Count participants per training & build search index
       const countMap = new Map<string, number>();
       const pMap = new Map<string, ParticipantSearchData[]>();
+      // Une personne repositionnée vers une autre session ne compte plus ici.
+      const activeMap = new Map<string, typeof participantsResult.data>();
       (participantsResult.data || []).forEach((p) => {
-        countMap.set(p.training_id, (countMap.get(p.training_id) || 0) + 1);
         const arr = pMap.get(p.training_id) || [];
         arr.push(p as ParticipantSearchData);
         pMap.set(p.training_id, arr);
+        if (!isActiveParticipant(p)) return;
+        countMap.set(p.training_id, (countMap.get(p.training_id) || 0) + 1);
+        const active = activeMap.get(p.training_id) || [];
+        active.push(p);
+        activeMap.set(p.training_id, active);
       });
       setParticipantsByTraining(pMap);
 
       const trainingsWithCount = (trainingsResult.data || []).map((t) => {
-        const participants = pMap.get(t.id) || [];
+        const participants = activeMap.get(t.id) || [];
         const isIntra = t.session_type === "intra";
         const unbilledCount = isIntra
           ? (t.sold_price_ht != null && t.sold_price_ht > 0 && !t.invoice_file_url ? 1 : 0)
@@ -715,7 +722,7 @@ const Formations = () => {
                             </Badge>
                           )}
                           <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                            {formatParticipantCount(training.participant_count, training.session_type, training.max_participants)} inscrit{training.participant_count === 1 ? "" : "s"}
+                            {formatParticipantCount(training.participant_count, training)} inscrit{training.participant_count === 1 ? "" : "s"}
                           </Badge>
                           {training.location && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -834,7 +841,7 @@ const Formations = () => {
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap tabular-nums">
-                            {formatParticipantCount(training.participant_count, training.session_type, training.max_participants)}
+                            {formatParticipantCount(training.participant_count, training)}
                           </TableCell>
                           <TableCell>{isDemoMode ? maskText(asText(training.location)) || "—" : asText(training.location) || "—"}</TableCell>
                         </TableRow>

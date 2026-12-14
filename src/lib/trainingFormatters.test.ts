@@ -90,16 +90,24 @@ describe("getFormatLabel", () => {
 });
 
 describe("formatParticipantCount", () => {
-  it("affiche les inscrits et la capacité maximale pour une inter", () => {
-    expect(formatParticipantCount(2, "inter", 12)).toBe("2 / 12");
-  });
+  const inter = { session_type: "inter", format_formation: "inter-entreprises", session_format: "presentiel", start_date: "2026-12-01", max_participants: 12 };
 
-  it.each(["intra", "inter", "e_learning"])("affiche aussi zéro inscrit pour %s", (sessionType) => {
-    expect(formatParticipantCount(0, sessionType, 12)).toBe(sessionType === "inter" ? "0 / 12" : "0");
+  it("affiche les inscrits et la capacité maximale pour une inter datée", () => {
+    expect(formatParticipantCount(2, inter)).toBe("2 / 12");
+    expect(formatParticipantCount(0, inter)).toBe("0 / 12");
   });
 
   it("n'affiche pas de capacité maximale hors inter", () => {
-    expect(formatParticipantCount(7, "intra", 12)).toBe("7");
+    expect(formatParticipantCount(7, { ...inter, session_type: "intra" })).toBe("7");
+  });
+
+  it("n'affiche que le nombre d'inscrits pour une formation en ligne, même au-delà du maximum", () => {
+    expect(formatParticipantCount(26, { ...inter, format_formation: "e_learning", max_participants: 20 })).toBe("26");
+    expect(formatParticipantCount(26, { ...inter, session_format: "distanciel_asynchrone", max_participants: 20 })).toBe("26");
+  });
+
+  it("n'affiche que le nombre d'inscrits pour une formation permanente", () => {
+    expect(formatParticipantCount(215, { ...inter, start_date: null, max_participants: 20 })).toBe("215");
   });
 });
 

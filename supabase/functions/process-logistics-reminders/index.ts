@@ -10,6 +10,7 @@ import { formatDateFr, formatDateWithDayFr } from "../_shared/date-utils.ts";
 import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
 import { fetchExpiringArchives } from "../_shared/company-archives.ts";
 import { tenderHealthLabel } from "../_shared/tender-health.ts";
+import { formatEuroHt, invoiceLineLabel } from "../_shared/post-training-actions.ts";
 import {
   fetchAllDailyData,
   userCanSee,
@@ -309,7 +310,13 @@ serve(async (req) => {
       add("🧾", "Factures à émettre", COLORS.red,
         data.pastTrainingsNoInvoice
           .filter(a => userCanSee(recipient, a.assignedTo))
-          .map(t => `<li>${linkHtml(`${appUrl}/formations/${t.trainingId}`, t.trainingName)} — terminée le ${formatDateFr(t.endDate)} (il y a ${t.daysAgo}j)</li>`)
+          .map(t => {
+            const head = `${linkHtml(`${appUrl}/formations/${t.trainingId}`, escapeHtml(t.trainingName))} — terminée le ${formatDateFr(t.endDate)} (il y a ${t.daysAgo}j)`;
+            if (t.lines.length === 0) return `<li>${head}</li>`;
+            const detail = t.lines.map(l => `<li>${escapeHtml(invoiceLineLabel(l))}</li>`).join("");
+            const count = t.lines.length > 1 ? `${t.lines.length} factures, ` : "";
+            return `<li style="margin-bottom: 8px;">${head} — <strong>${count}total ${escapeHtml(formatEuroHt(t.totalHt))}</strong><ul style="margin: 4px 0 0 0; padding-left: 18px;">${detail}</ul></li>`;
+          })
           .concat(
             (data.missionInvoiceFlags || [])
               .filter(m => userCanSee(recipient, m.assignedTo))

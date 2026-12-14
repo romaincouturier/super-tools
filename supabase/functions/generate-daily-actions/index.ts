@@ -21,6 +21,7 @@ import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
 import { fetchExpiringArchives } from "../_shared/company-archives.ts";
 import { cfpAlertLink, cfpCountdownLabel, cfpEventLabel } from "../_shared/cfp-alerts.ts";
 import { tenderHealthLabel } from "../_shared/tender-health.ts";
+import { formatEuroHt, invoiceLineLabel } from "../_shared/post-training-actions.ts";
 
 /**
  * Generate Daily Actions
@@ -31,7 +32,7 @@ import { tenderHealthLabel } from "../_shared/tender-health.ts";
  * Data fetching is shared with process-logistics-reminders via _shared/daily-data-fetchers.ts.
  */
 
-const VERSION = "generate-daily-actions@2.0.0";
+const VERSION = "generate-daily-actions@2.1.0";
 
 interface ActionRow {
   user_id: string;
@@ -307,16 +308,60 @@ serve(async (req) => {
       });
     }
 
-    // 10. Formations sans facture
+    // 10. Formations terminées : factures à émettre (une ligne par inscrit·e sur facture, ou la facture de l'intra)
     for (const t of data.pastTrainingsNoInvoice) {
       const formattedDate = new Date(t.endDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+      const ended = `Terminée le ${formattedDate} (il y a ${t.daysAgo}j)`;
+      if (t.lines.length === 0) {
+        actions.push({
+          category: "formations_facture",
+          title: t.trainingName,
+          description: ended,
+          link: `${appUrl}/formations/${t.trainingId}`,
+          entityType: "training", entityId: t.trainingId,
+          assignedTo: t.assignedTo, scope: "perUser",
+        });
+        continue;
+      }
+      for (const line of t.lines) {
+        actions.push({
+          category: "formations_facture",
+          title: line.kind === "intra"
+            ? `Facture intra à émettre — ${t.trainingName} (${formatEuroHt(line.amountHt)})`
+            : invoiceLineLabel(line),
+          description: line.kind === "intra"
+            ? [line.company, ended].filter(Boolean).join(" — ")
+            : `${t.trainingName} — ${ended}`,
+          link: `${appUrl}/formations/${t.trainingId}`,
+          entityType: line.kind === "intra" ? "training" : "training_participant",
+          entityId: line.participantId || t.trainingId,
+          assignedTo: t.assignedTo, scope: "perUser",
+        });
+      }
+    }
+
+    // 10a. Formations terminées : supports dont aucun envoi n'est tracé
+    for (const t of data.postTrainingChecks.supportsToSend) {
+      const formattedDate = new Date(t.endDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
       actions.push({
-        category: "formations_facture",
-        title: t.trainingName,
-        description: `Terminée le ${formattedDate} (il y a ${t.daysAgo}j)`,
+        category: "formations_supports",
+        title: `Supports à envoyer — ${t.trainingName}`,
+        description: `Terminée le ${formattedDate} : aucun envoi de supports tracé${t.hasSupport ? "" : " (aucun support rattaché à la formation)"}`,
         link: `${appUrl}/formations/${t.trainingId}`,
         entityType: "training", entityId: t.trainingId,
         assignedTo: t.assignedTo, scope: "perUser",
+      });
+    }
+
+    // 10a bis. Formations terminées : prix incohérents et identités manquantes
+    for (const p of data.postTrainingChecks.participantIssues) {
+      actions.push({
+        category: "formations_inscriptions_a_verifier",
+        title: `${p.name} — ${p.issues.join(", ")}`,
+        description: `${p.trainingName} — terminée le ${new Date(p.endDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`,
+        link: `${appUrl}/formations/${p.trainingId}`,
+        entityType: "training_participant", entityId: p.participantId,
+        assignedTo: p.assignedTo, scope: "perUser",
       });
     }
 

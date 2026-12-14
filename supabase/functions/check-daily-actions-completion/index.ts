@@ -9,8 +9,10 @@ import { getSupabaseClient } from "../_shared/supabase-client.ts";
 import { loadProjectAssignees, projectAssignmentTargets } from "../_shared/project-assignee.ts";
 import { fetchTrainingFormulaIssues } from "../_shared/training-formula-alerts.ts";
 import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
+import { fetchPostTrainingChecks } from "../_shared/post-training-actions.ts";
 import { fetchTenderSourceHealth } from "../_shared/tender-health.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
+import { isConventionTask } from "../_shared/logistics-convention.ts";
 
 /**
  * Check Daily Actions Completion (auto-detection)
@@ -114,6 +116,32 @@ serve(async (req) => {
     const reviews = new Map((reviewsResult.data || []).map((r: any) => [r.id, r]));
     // Cards that still have pending comments (card_comments entity type)
     const cardsWithPendingComments = new Set((cardCommentsResult.data || []).map((c: any) => c.card_id));
+
+    // Tâches convention de la liste logistique : sans objet dès que la
+    // formation est exclue du BPF et de l'audit.
+    const hiddenConventionItemIds = new Set<string>();
+    const logisticsItemIds = pendingActions
+      .filter((a) => a.entity_type === "logistics_item")
+      .map((a) => a.entity_id);
+    if (logisticsItemIds.length > 0) {
+      const { data: logisticsItems } = await supabase
+        .from("logistics_checklist_items")
+        .select("id, entity_id, label")
+        .eq("entity_type", "training")
+        .in("id", logisticsItemIds);
+      const conventionItems = (logisticsItems || []).filter((it: any) => isConventionTask(it.label));
+      if (conventionItems.length > 0) {
+        const { data: excludedTrainings } = await supabase
+          .from("trainings")
+          .select("id")
+          .eq("excluded_from_bpf_and_audit", true)
+          .in("id", [...new Set(conventionItems.map((it: any) => it.entity_id))]);
+        const excludedIds = new Set((excludedTrainings || []).map((t: any) => t.id));
+        for (const it of conventionItems as any[]) {
+          if (excludedIds.has(it.entity_id)) hiddenConventionItemIds.add(it.id);
+        }
+      }
+    }
 
     // CFP actions: resolve once the CFP has been submitted on the event.
     const cfpEventIds = pendingActions
@@ -227,6 +255,27 @@ serve(async (req) => {
       for (const t of data || []) tenders.set(t.id as string, { status: t.status as string });
     }
 
+
+    // Factures par inscrit·e
+    const invoiceParticipantIds = pendingActions
+      .filter((a) => a.category === "formations_facture" && a.entity_type === "training_participant")
+      .map((a) => a.entity_id);
+    const invoiceParticipants = new Map<string, any>();
+    for (let i = 0; i < invoiceParticipantIds.length; i += 100) {
+      const { data, error } = await supabase
+        .from("training_participants")
+        .select("id, invoice_file_url, payment_mode, repositioned_to_training_id")
+        .in("id", invoiceParticipantIds.slice(i, i + 100));
+      if (error) throw error;
+      for (const p of data || []) invoiceParticipants.set(p.id as string, p);
+    }
+
+    // Supports à envoyer, prix et identités à vérifier : mêmes règles que la génération
+    const postTraining = pendingActions.some((a) => a.category === "formations_supports" || a.category === "formations_inscriptions_a_verifier")
+      ? await fetchPostTrainingChecks(supabase, today)
+      : { supportsToSend: [], participantIssues: [] };
+    const supportsPending = new Set(postTraining.supportsToSend.map((t) => t.trainingId));
+    const participantsToCheck = new Set(postTraining.participantIssues.map((p) => p.participantId));
 
     for (const action of pendingActions) {
       let resolved = false;
@@ -352,7 +401,24 @@ serve(async (req) => {
           break;
         }
 
+        case "formations_supports": {
+          resolved = !supportsPending.has(action.entity_id);
+          break;
+        }
+
+        case "formations_inscriptions_a_verifier": {
+          resolved = !participantsToCheck.has(action.entity_id);
+          break;
+        }
+
         case "formations_facture": {
+          if (action.entity_type === "training_participant") {
+            // Ligne par inscrit·e : close dès que la facture est déposée, que le paiement
+            // n'est plus sur facture, ou que la personne est repositionnée ou supprimée.
+            const p = invoiceParticipants.get(action.entity_id);
+            resolved = !p || !!p.invoice_file_url || p.payment_mode !== "invoice" || !!p.repositioned_to_training_id;
+            break;
+          }
           const t = trainingsMap.get(action.entity_id);
           if (t && (t.is_free || t.invoice_file_url)) resolved = true;
           // Also check if all participants paid online
@@ -406,6 +472,10 @@ serve(async (req) => {
           if (!ev || ev.cfp_submitted_at || ev.status === "cancelled") resolved = true;
           break;
         }
+      }
+
+      if (action.entity_type === "logistics_item" && hiddenConventionItemIds.has(action.entity_id)) {
+        resolved = true;
       }
 
       if (action.entity_type === "author_contract") {

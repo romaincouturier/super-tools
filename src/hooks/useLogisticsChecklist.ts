@@ -108,8 +108,8 @@ export function useDeleteChecklistTemplateItem() {
 export function useImportTemplate(entityType: LogisticsEntityType, entityId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ templateId, startDate }: { templateId: string; startDate: string | null }) =>
-      logistics.importTemplate({ templateId, entityType, entityId, startDate }),
+    mutationFn: ({ templateId, startDate, skipConventionTasks }: { templateId: string; startDate: string | null; skipConventionTasks?: boolean }) =>
+      logistics.importTemplate({ templateId, entityType, entityId, startDate, skipConventionTasks }),
     onSuccess: () => qc.invalidateQueries({ queryKey: [QK, entityType, entityId] }),
   });
 }

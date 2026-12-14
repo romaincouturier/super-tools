@@ -22,6 +22,7 @@ import {
   useImportTemplate,
 } from "@/hooks/useLogisticsChecklist";
 import { bootstrapChecklist } from "@/services/logistics";
+import { withoutConventionTasks } from "../../../supabase/functions/_shared/logistics-convention";
 import type { LogisticsEntityType, LogisticsChecklistItem } from "@/types/logistics";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -38,6 +39,8 @@ interface LogisticsChecklistProps {
   isRemote?: boolean;
   /** start_date of the entity — used to calculate due_date when importing a template */
   startDate?: string | null;
+  /** Formation exclue du BPF et de l'audit : les tâches convention ne sont ni affichées ni créées. */
+  hideConventionTasks?: boolean;
 }
 
 /**
@@ -52,10 +55,11 @@ interface LogisticsChecklistProps {
  *   - due_date          → deadline displayed inline
  *   - notify_days_before → email reminder N days before due_date
  */
-export function LogisticsChecklist({ entityType, entityId, hideWhenEmpty = false, format: fmt, sessionType, isRemote, startDate }: LogisticsChecklistProps) {
+export function LogisticsChecklist({ entityType, entityId, hideWhenEmpty = false, format: fmt, sessionType, isRemote, startDate, hideConventionTasks = false }: LogisticsChecklistProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: items = [], isLoading } = useLogisticsChecklist(entityType, entityId);
+  const { data: allItems = [], isLoading } = useLogisticsChecklist(entityType, entityId);
+  const items = withoutConventionTasks(allItems, hideConventionTasks);
   const createItem = useCreateLogisticsItem();
   const updateItem = useUpdateLogisticsItem();
   const deleteItem = useDeleteLogisticsItem(entityType, entityId);
@@ -76,6 +80,7 @@ export function LogisticsChecklist({ entityType, entityId, hideWhenEmpty = false
         format: fmt,
         sessionType,
         startDate,
+        skipConventionTasks: hideConventionTasks,
       });
       queryClient.invalidateQueries({ queryKey: ["logistics-checklist", entityType, entityId] });
     } catch (err) {
@@ -88,7 +93,7 @@ export function LogisticsChecklist({ entityType, entityId, hideWhenEmpty = false
   const handleImport = async (templateId: string) => {
     setImportOpen(false);
     try {
-      await importTemplate.mutateAsync({ templateId, startDate: startDate ?? null });
+      await importTemplate.mutateAsync({ templateId, startDate: startDate ?? null, skipConventionTasks: hideConventionTasks });
       toast({ title: "Modèle importé" });
     } catch (err) {
       toastError(toast, err instanceof Error ? err : "Impossible d'importer le modèle.");
@@ -103,7 +108,7 @@ export function LogisticsChecklist({ entityType, entityId, hideWhenEmpty = false
         entity_type: entityType,
         entity_id: entityId,
         label,
-        position: items.length,
+        position: allItems.length,
       });
       setNewLabel("");
     } catch (err) {

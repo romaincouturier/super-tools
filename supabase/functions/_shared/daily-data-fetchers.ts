@@ -8,9 +8,26 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { cfpAlertWindow, cfpDaysUntil, isCfpToSubmit } from "./cfp-alerts.ts";
 import { daysUntil } from "./tender-tools.ts";
+import { AWARD_NATURES_FILTER } from "./tender-natures.ts";
 import { fetchTenderSourceHealth, type TenderSourceHealth } from "./tender-health.ts";
 import { loadProjectAssignees, projectAssignmentTargets } from "./project-assignee.ts";
 import { isConventionRequired } from "./convention-requirement.ts";
+import { isActiveParticipant } from "./training-capacity.ts";
+import { isConventionTask } from "./logistics-convention.ts";
+import {
+  buildInvoiceLines,
+  fetchPostTrainingChecks,
+  invoiceTotalHt,
+  isInterBilling,
+  isPastTraining,
+  POST_TRAINING_PARTICIPANT_COLUMNS,
+  readAllRows,
+  trainingEndDate,
+  type InvoiceLine,
+  type PostTrainingChecks,
+  type PostTrainingParticipant,
+  type PostTrainingRow,
+} from "./post-training-actions.ts";
 
 // ─── Types ───────────────────────────────────────────────────────────
 export interface Recipient {
@@ -185,6 +202,9 @@ export interface TrainingInvoiceItem {
   endDate: string;
   assignedTo: string | null;
   daysAgo: number;
+  /** Détail des factures à émettre ; vide quand seule la règle historique (formation sans facture) s'applique. */
+  lines: InvoiceLine[];
+  totalHt: number;
 }
 
 export interface ReservationItem {
@@ -916,64 +936,67 @@ export async function fetchCfpReminders(supabase: SupabaseClient, today: string)
 }
 
 export async function fetchPastTrainingsNoInvoice(supabase: SupabaseClient, today: string): Promise<TrainingInvoiceItem[]> {
-  const { data: pastTrainings } = await supabase
-    .from("trainings")
-    .select("id, training_name, start_date, end_date, invoice_file_url, assigned_to, format_formation, session_type, is_cancelled, is_free")
-    .lt("start_date", today)
-    .is("invoice_file_url", null)
-    .eq("no_invoice_required", false)
-    .or("is_cancelled.is.null,is_cancelled.eq.false");
+  try {
+    return await readPastTrainingsNoInvoice(supabase, today);
+  } catch (e) {
+    console.error("fetchPastTrainingsNoInvoice error:", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
 
-  if (!pastTrainings) return [];
+async function readPastTrainingsNoInvoice(supabase: SupabaseClient, today: string): Promise<TrainingInvoiceItem[]> {
+  const pastTrainings = await readAllRows<PostTrainingRow>((from, to) =>
+    supabase
+      .from("trainings")
+      .select("id, training_name, client_name, start_date, end_date, invoice_file_url, sold_price_ht, assigned_to, format_formation, session_type, is_cancelled, is_free")
+      .lt("start_date", today)
+      .eq("no_invoice_required", false)
+      .or("is_cancelled.is.null,is_cancelled.eq.false")
+      .order("id")
+      .range(from, to));
 
-  const billableTrainings = pastTrainings.filter((t: any) => !t.is_free);
+  const billableTrainings = pastTrainings.filter((t) => !t.is_free && isPastTraining(t, today));
+  if (billableTrainings.length === 0) return [];
 
-  const pastTrainingIds = billableTrainings
-    .filter((t: any) => {
-      const endDate = t.end_date || t.start_date;
-      return new Date(endDate) < new Date(today);
-    })
-    .map((t: any) => t.id);
-
-  const participantsByTraining = new Map<string, any[]>();
-  if (pastTrainingIds.length > 0) {
-    const { data: pts } = await supabase
-      .from("training_participants")
-      .select("training_id, payment_mode, invoice_file_url")
-      .in("training_id", pastTrainingIds);
-    if (pts) {
-      for (const p of pts) {
-        const list = participantsByTraining.get(p.training_id) || [];
-        list.push(p);
-        participantsByTraining.set(p.training_id, list);
-      }
-    }
+  // Toutes les inscriptions, par pages : au-delà de 1 000 lignes une lecture
+  // unique est tronquée et des factures à émettre disparaissent du récap.
+  const billableIds = new Set(billableTrainings.map((t) => t.id));
+  const participantsByTraining = new Map<string, PostTrainingParticipant[]>();
+  const allParticipants = await readAllRows<PostTrainingParticipant>((from, to) =>
+    supabase.from("training_participants").select(POST_TRAINING_PARTICIPANT_COLUMNS).order("id").range(from, to));
+  for (const p of allParticipants) {
+    // Une personne repositionnée est facturée sur sa session d'arrivée.
+    if (!billableIds.has(p.training_id) || !isActiveParticipant(p)) continue;
+    const list = participantsByTraining.get(p.training_id) || [];
+    list.push(p);
+    participantsByTraining.set(p.training_id, list);
   }
 
   const results: TrainingInvoiceItem[] = [];
   for (const t of billableTrainings) {
-    const endDate = t.end_date || t.start_date;
-    if (new Date(endDate) >= new Date(today)) continue;
-
+    const endDate = trainingEndDate(t) as string;
     const participants = participantsByTraining.get(t.id) || [];
-    if (participants.length > 0) {
-      const allPaidOnline = participants.every((p: any) => p.payment_mode === "online");
-      if (allPaidOnline) continue;
+    const allPaidOnline = participants.length > 0 && participants.every((p) => p.payment_mode === "online");
+    const lines = allPaidOnline ? [] : buildInvoiceLines(t, participants);
 
-      const isInterOrElearning = ["inter-entreprises", "e_learning"].includes(t.format_formation) || t.session_type === "inter";
-      if (isInterOrElearning) {
-        const invoiceParticipants = participants.filter((p: any) => p.payment_mode !== "online");
-        const allInvoiced = invoiceParticipants.length > 0 && invoiceParticipants.every((p: any) => p.invoice_file_url);
-        if (allInvoiced) continue;
+    if (lines.length === 0) {
+      // Règle historique : formation terminée sans facture, hors paiements en
+      // ligne et hors inter dont chaque inscription sur facture est facturée.
+      if (t.invoice_file_url || t.session_type === "intra" || allPaidOnline) continue;
+      if (participants.length > 0 && isInterBilling(t)) {
+        const invoiceParticipants = participants.filter((p) => p.payment_mode !== "online");
+        if (invoiceParticipants.length > 0 && invoiceParticipants.every((p) => p.invoice_file_url)) continue;
       }
     }
 
     results.push({
       trainingId: t.id,
-      trainingName: t.training_name,
+      trainingName: t.training_name || "Formation",
       endDate,
       assignedTo: t.assigned_to,
       daysAgo: Math.ceil((Date.now() - new Date(endDate).getTime()) / (1000 * 60 * 60 * 24)),
+      lines,
+      totalHt: invoiceTotalHt(lines),
     });
   }
   return results;
@@ -993,6 +1016,8 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
   async function fetchPendingChecklists(
     entityType: "mission" | "training" | "event",
     entityIds: string[],
+    // Formations exclues du BPF et de l'audit : pas de tâche convention.
+    noConventionIds: Set<string> = new Set(),
   ): Promise<Map<string, string[]>> {
     const map = new Map<string, string[]>();
     if (!entityIds.length) return map;
@@ -1004,6 +1029,10 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
       .order("position", { ascending: true });
     const todayMs = new Date(today).getTime();
     for (const it of (data || []) as any[]) {
+      if (noConventionIds.has(it.entity_id) && isConventionTask(it.label)) {
+        if (!map.has(it.entity_id)) map.set(it.entity_id, []);
+        continue;
+      }
       if (it.is_done) {
         // ensure entity is registered (so we can tell "has checklist" later)
         if (!map.has(it.entity_id)) map.set(it.entity_id, []);
@@ -1083,7 +1112,7 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
   // Trainings
   const { data: trainings } = await supabase
     .from("trainings")
-    .select("id, training_name, location, start_date, train_booked, hotel_booked, restaurant_booked, room_rental_booked, equipment_ready, format_formation, session_type, assigned_to, is_cancelled, is_free")
+    .select("id, training_name, location, start_date, train_booked, hotel_booked, restaurant_booked, room_rental_booked, equipment_ready, format_formation, session_type, assigned_to, is_cancelled, is_free, excluded_from_bpf_and_audit")
     .not("start_date", "is", null)
     .gte("start_date", today)
     .lte("start_date", sixtyDaysStr)
@@ -1092,6 +1121,7 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
   const trainingChecklists = await fetchPendingChecklists(
     "training",
     (trainings || []).map((t: any) => t.id),
+    new Set((trainings || []).filter((t: any) => t.excluded_from_bpf_and_audit === true).map((t: any) => t.id)),
   );
 
   if (trainings) {
@@ -1301,6 +1331,7 @@ export async function fetchLogisticsReminders(supabase: SupabaseClient, today: s
   const eventIds = Array.from(new Set(due.filter((d) => d.row.entity_type === "event").map((d) => d.row.entity_id)));
 
   const titleMap = new Map<string, { title: string; assignedTo: string | null; startDate: string | null; endDate: string | null }>();
+  const noConventionTrainingIds = new Set<string>();
 
   if (missionIds.length) {
     const { data } = await supabase
@@ -1312,8 +1343,9 @@ export async function fetchLogisticsReminders(supabase: SupabaseClient, today: s
   if (trainingIds.length) {
     const { data } = await supabase
       .from("trainings")
-      .select("id, training_name, assigned_to, start_date, end_date")
+      .select("id, training_name, assigned_to, start_date, end_date, excluded_from_bpf_and_audit")
       .in("id", trainingIds);
+    (data || []).forEach((t: any) => { if (t.excluded_from_bpf_and_audit === true) noConventionTrainingIds.add(t.id); });
     (data || []).forEach((t: any) => titleMap.set(`training:${t.id}`, { title: t.training_name, assignedTo: t.assigned_to, startDate: t.start_date ?? null, endDate: t.end_date ?? null }));
   }
   if (eventIds.length) {
@@ -1324,7 +1356,9 @@ export async function fetchLogisticsReminders(supabase: SupabaseClient, today: s
     (data || []).forEach((e: any) => titleMap.set(`event:${e.id}`, { title: e.title, assignedTo: e.assigned_to, startDate: e.event_date ?? null, endDate: null }));
   }
 
-  return due.map(({ row, daysUntil }) => {
+  return due
+    .filter(({ row }) => !(row.entity_type === "training" && noConventionTrainingIds.has(row.entity_id) && isConventionTask(row.label)))
+    .map(({ row, daysUntil }) => {
     const key = `${row.entity_type}:${row.entity_id}`;
     const entity = titleMap.get(key);
     return {
@@ -1597,7 +1631,7 @@ export async function fetchTendersToDecide(
     // Même règle que l'écran de revue : un avis d'attribution ne se décide pas,
     // il est ingéré pour connaître le titulaire sortant. Sans ce filtre, le mail
     // du matin propose « Go / No Go » sur des marchés déjà attribués.
-    .neq("nature", "ATTRIBUTION")
+    .not("nature", "in", AWARD_NATURES_FILTER)
     .order("datelimitereponse", { ascending: true, nullsFirst: false })
     .limit(50);
 
@@ -1701,6 +1735,7 @@ export interface DailyData {
   locationSignatureAlerts: LocationSignatureAlertItem[];
   rentalShipping: RentalShippingItem[];
   missionsNoNextAction: MissionNoNextActionItem[];
+  postTrainingChecks: PostTrainingChecks;
 }
 
 export interface MissionNoNextActionItem {
@@ -1891,6 +1926,7 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
     rentalShipping,
     missionsNoNextAction,
     missionInvoiceFlags,
+    postTrainingChecks,
   ] = await Promise.all([
     fetchRecipients(supabase),
     fetchMissionActions(supabase, today),
@@ -1927,6 +1963,10 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
     fetchRentalShipping(supabase),
     fetchMissionsNoNextAction(supabase),
     fetchMissionInvoiceFlags(supabase),
+    fetchPostTrainingChecks(supabase, today).catch((e) => {
+      console.error("fetchPostTrainingChecks error:", e instanceof Error ? e.message : e);
+      return { supportsToSend: [], participantIssues: [] } as PostTrainingChecks;
+    }),
   ]);
 
 
@@ -1945,6 +1985,7 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
     rentalShipping,
     missionsNoNextAction,
     missionInvoiceFlags,
+    postTrainingChecks,
   };
 
 }

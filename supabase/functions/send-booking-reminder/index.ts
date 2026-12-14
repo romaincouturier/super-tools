@@ -4,6 +4,7 @@ import { getSenderFrom, getSenderEmail, getSenderName, getBccList } from "../_sh
 import { getSigniticSignature } from "../_shared/signitic.ts";
 import { processTemplate } from "../_shared/templates.ts";
 import { sendEmail } from "../_shared/resend.ts";
+import { isConventionTask } from "../_shared/logistics-convention.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatDateFr as formatDate } from "../_shared/date-utils.ts";
@@ -133,6 +134,8 @@ async function fetchPendingChecklists(
   supabase: any,
   entityType: "mission" | "training",
   entityIds: string[],
+  // Formations exclues du BPF et de l'audit : pas de tâche convention.
+  noConventionIds: Set<string> = new Set(),
 ): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
   if (entityIds.length === 0) return map;
@@ -153,6 +156,7 @@ async function fetchPendingChecklists(
   for (const it of (items || []) as any[]) {
     if (!map.has(it.entity_id)) map.set(it.entity_id, []);
     if (it.is_done) continue;
+    if (noConventionIds.has(it.entity_id) && isConventionTask(it.label)) continue;
     // Un item avec échéance et délai d'alerte n'est rappelé qu'une fois sa
     // fenêtre ouverte, comme dans _shared/daily-data-fetchers.ts.
     if (it.due_date && it.notify_days_before !== null && it.notify_days_before !== undefined) {
@@ -206,7 +210,7 @@ serve(async (req) => {
       .select(`
         id, training_name, start_date, end_date, location, client_name,
         hotel_booked, train_booked, restaurant_booked, format_formation, session_format,
-        trainer_id,
+        trainer_id, excluded_from_bpf_and_audit,
         trainers!trainings_trainer_id_fkey ( id, first_name, last_name, email )
       `)
       .eq("session_format", "presentiel")
@@ -224,6 +228,7 @@ serve(async (req) => {
       supabase,
       "training",
       (trainings || []).map((t: any) => t.id),
+      new Set((trainings || []).filter((t: any) => t.excluded_from_bpf_and_audit === true).map((t: any) => t.id)),
     );
 
     for (const training of (trainings || [])) {

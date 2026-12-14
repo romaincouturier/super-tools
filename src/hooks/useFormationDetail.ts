@@ -1,3 +1,4 @@
+import { countActiveParticipants, isSessionFull } from "../../supabase/functions/_shared/training-capacity";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -83,6 +84,7 @@ export interface Participant {
   sponsor_last_name?: string | null;
   sponsor_email?: string | null;
   invoice_file_url?: string | null;
+  repositioned_to_training_id?: string | null;
   payment_mode?: string;
   sold_price_ht?: number | null;
   formula?: string | null;
@@ -480,15 +482,14 @@ export function useFormationDetail() {
 
     const newList = participantsData || [];
     const prevCount = prevParticipantCountRef.current;
-    const newCount = newList.length;
+    // Les personnes repositionnées ne comptent plus ; une formation en ligne ou permanente n'a pas de capacité.
+    const newCount = countActiveParticipants(newList);
     prevParticipantCountRef.current = newCount;
 
     if (
       training &&
-      training.max_participants &&
-      training.max_participants > 0 &&
-      newCount >= training.max_participants &&
-      prevCount < training.max_participants &&
+      isSessionFull(training, newCount) &&
+      !isSessionFull(training, prevCount) &&
       prevCount > 0
     ) {
       celebrateFullSession();

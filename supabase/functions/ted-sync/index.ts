@@ -22,6 +22,7 @@ import {
   matchTender,
   parseSettingList,
 } from "../_shared/tender-tools.ts";
+import { isAwardNature } from "../_shared/tender-natures.ts";
 
 /**
  * Ingestion du TED (marchés publics européens) dans `tender_opportunities`.
@@ -42,7 +43,7 @@ import {
  * docs/marches-publics.md.
  */
 
-const VERSION = "ted-sync@2.0.0";
+const VERSION = "ted-sync@2.1.0";
 /** Recouvrement : un avis peut être indexé avec un jour de retard. */
 const OVERLAP_DAYS = 2;
 /** Garde-fou : au-delà, c'est que le filtre est trop large, on préfère le savoir. */
@@ -203,6 +204,7 @@ serve(async (req) => {
     let kept = 0;
     let excluded = 0;
     let unmatched = 0;
+    let awards = 0;
     let failed = 0;
     const parseErrors: string[] = [];
 
@@ -218,6 +220,13 @@ serve(async (req) => {
       if (!tender.source_ref) {
         failed++;
         parseErrors.push("avis sans numéro de publication");
+        continue;
+      }
+
+      // Un avis d'attribution (contract award notice, can-*) n'est pas un appel
+      // d'offres ouvert : il n'entre pas dans la file Go / No Go.
+      if (isAwardNature(tender.nature)) {
+        awards++;
         continue;
       }
 
@@ -294,6 +303,7 @@ serve(async (req) => {
       kept,
       excluded,
       unmatched,
+      awards_skipped: awards,
       failed,
       duplicates_linked: linked ?? 0,
       truncated: walk.truncated,

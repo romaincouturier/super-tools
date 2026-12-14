@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { LogisticsChecklistItem, LogisticsEntityType, LogisticsTemplateItem, LogisticsTemplates, ChecklistTemplate, ChecklistTemplateItem } from "@/types/logistics";
 import { resolveTemplateKey } from "@/lib/logisticsTemplateKey";
+import { withoutConventionTasks } from "../../supabase/functions/_shared/logistics-convention";
 
 export { resolveTemplateKey };
 
@@ -209,14 +210,17 @@ export async function importTemplate(args: {
   entityType: LogisticsEntityType;
   entityId: string;
   startDate: string | null;
+  /** Formation exclue du BPF et de l'audit : les tâches convention du modèle ne sont pas créées. */
+  skipConventionTasks?: boolean;
 }): Promise<void> {
-  const { data: tmplItems, error } = await sb
+  const { data: allTmplItems, error } = await sb
     .from(TEMPLATE_ITEMS_TABLE)
     .select("*")
     .eq("template_id", args.templateId)
     .order("position", { ascending: true });
   if (error) throw error;
-  if (!tmplItems?.length) return;
+  const tmplItems = withoutConventionTasks((allTmplItems ?? []) as ChecklistTemplateItem[], args.skipConventionTasks);
+  if (!tmplItems.length) return;
 
   const existingItems = await fetchItems(args.entityType, args.entityId);
   const nextPosition = existingItems.length;
@@ -259,6 +263,8 @@ export async function bootstrapChecklist(args: {
   sessionType?: string | null;
   startDate?: string | null;
   defaultNotifyDaysBefore?: number;
+  /** Formation exclue du BPF et de l'audit : les tâches convention du modèle ne sont pas créées. */
+  skipConventionTasks?: boolean;
 }): Promise<void> {
   // Avoid double-seeding (e.g. if create-mission flow runs twice)
   const existing = await fetchItems(args.entityType, args.entityId);
@@ -266,7 +272,7 @@ export async function bootstrapChecklist(args: {
 
   const templates = await fetchTemplates();
   const key = resolveTemplateKey(args);
-  const items = templates[key] || [];
+  const items = withoutConventionTasks(templates[key] || [], args.skipConventionTasks);
   if (!items.length) return;
 
   // Default so every seeded item surfaces in the daily digest.

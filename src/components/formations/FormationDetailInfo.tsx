@@ -290,7 +290,7 @@ const FormationDetailInfo = ({
 
       <Separator />
       <div className="border rounded-lg p-3 bg-muted/30">
-        <LogisticsChecklist entityType="training" entityId={training.id} format={training.format_formation} sessionType={training.session_type} startDate={training.start_date} />
+        <LogisticsChecklist entityType="training" entityId={training.id} format={training.format_formation} sessionType={training.session_type} startDate={training.start_date} hideConventionTasks={training.excluded_from_bpf_and_audit === true} />
       </div>
 
       {/* Links */}

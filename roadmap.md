@@ -579,3 +579,11 @@
 - [x] Essai réel dans le brouillon (questionnaires d'essai, fiche participant à l'écran), retiré ensuite.
 - [ ] Après acceptation du brouillon : le rattrapage (questionnaires complétés depuis le 01/06/2026) s'exécute sur l'app ; relever le nombre de décisions créées (journal `prerequisite_decision_catch_up`) et relancer l'audit blanc.
 - [ ] Non essayés : génération réelle du récap quotidien et écran de l'audit blanc avec des données réelles.
+
+## Actions après formation, capacité, avis d'attribution TED (2026-12-14)
+- [x] Factures à émettre par inscrit·e (ou par intra) dans les actions quotidiennes et le récap, « Supports à envoyer », prix et identités à vérifier, clôture automatique.
+- [x] Nombre d'inscrits sans « x / y » ni alerte pour les formations en ligne et permanentes ; personnes repositionnées non comptées.
+- [x] Avis d'attribution TED exclus à l'import et du récap du matin.
+- [x] Essai réel dans le brouillon sur des données d'exemple (actions générées, écran des formations).
+- [ ] Après acceptation du brouillon : vérifier sur les vraies formations (formation en ligne du 08/12, intra Cimade) et le volume d'actions « Supports à envoyer » ; mail du récap non généré dans le brouillon.
+- [ ] À confirmer par Romain : contrôles supports / prix / identité limités aux formations terminées depuis le 01/06/2026.

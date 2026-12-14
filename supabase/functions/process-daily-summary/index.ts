@@ -36,6 +36,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   cfp_soumettre: "CFP à soumettre",
   cfp_surveiller: "CFP à surveiller",
   formations_facture: "Formations (facture)",
+  formations_supports: "Formations (supports à envoyer)",
+  formations_inscriptions_a_verifier: "Formations (prix et identités à vérifier)",
   supertilt_a_valider: "SuperTilt — commandes à valider",
   supertilt_recues: "SuperTilt — commandes reçues",
   supertilt_formation_a_router: "Formations à router",

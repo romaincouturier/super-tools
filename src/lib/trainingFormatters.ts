@@ -1,3 +1,4 @@
+import { capacityLimit, type CapacityTraining } from "../../supabase/functions/_shared/training-capacity";
 /**
  * Pure formatting functions for training data display.
  *
@@ -46,15 +47,17 @@ export function getFormatLabel(formatValue: string | null | undefined): string |
   return FORMAT_LABELS[formatValue] ?? null;
 }
 
+/**
+ * Nombre d'inscrit·es à afficher. La capacité (« x / y ») n'apparaît que pour
+ * une session inter datée : une formation en ligne ou permanente n'en a pas.
+ */
 export function formatParticipantCount(
   participantCount: number | null | undefined,
-  sessionType: string | null | undefined,
-  maxParticipants: number | null | undefined,
+  training: CapacityTraining,
 ): string {
   const count = participantCount ?? 0;
-  return sessionType === "inter" && maxParticipants
-    ? `${count} / ${maxParticipants}`
-    : String(count);
+  const limit = training.session_type === "inter" ? capacityLimit(training) : null;
+  return limit ? `${count} / ${limit}` : String(count);
 }
 
 /** Build a sponsor display name from first/last name parts. */
