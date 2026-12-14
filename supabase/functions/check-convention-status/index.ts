@@ -7,6 +7,7 @@ import { getAppUrls } from "../_shared/app-urls.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatDateFr } from "../_shared/date-utils.ts";
+import { skipIfNonWorkingDay } from "../_shared/working-days.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -38,6 +39,9 @@ serve(async (req: Request): Promise<Response> => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    // Alerte interne recalculée chaque jour : rien n'est perdu en sautant le week-end.
+    const skip = await skipIfNonWorkingDay(supabase, "check-convention-status", corsHeaders);
+    if (skip) return skip;
     const ALERT_EMAIL = await getSenderEmail();
     const urls = await getAppUrls();
     const APP_URL = urls.app_url;

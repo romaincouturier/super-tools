@@ -141,6 +141,10 @@ export function escapeAuditHtml(value: string) {
 }
 
 export function shouldSendAuditSummary(changed: boolean, lastSentAt: string | null | undefined, now = new Date()) {
+  // Pas de bilan le samedi ni le dimanche (heure de Paris) : le passage reste
+  // enregistré, et le lundi compare au dernier bilan réellement envoyé.
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', weekday: 'short' }).format(now);
+  if (weekday === 'Sat' || weekday === 'Sun') return false;
   if (changed || !lastSentAt) return true;
   const day = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
   return day(new Date(lastSentAt)) !== day(now);

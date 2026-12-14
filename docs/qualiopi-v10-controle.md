@@ -97,7 +97,11 @@ Renfort du 26 novembre : indicateur 12 (définitions, signalement, accompagnemen
 
 ### Mise en service de la tâche de nuit
 
-`run-qualiopi-audit` repasse les contrôles automatiques chaque nuit et inscrit chaque constat en défaut dans les actions quotidiennes des administrateurs. Elle n'est pas planifiée par une migration : la règle [036] l'interdit, `vault.decrypted_secrets` étant vide sur ce projet.
+`run-qualiopi-audit` repasse les contrôles automatiques chaque nuit et inscrit chaque constat en défaut dans les actions quotidiennes des administrateurs.
+
+**Cadence (depuis le 14 décembre 2026).** Le passage reste quotidien, samedi et dimanche compris (`40 6 * * *` UTC) : chaque passage est conservé dans `audit_runs`, et l'historique des contrôles ne doit pas avoir de trou (indicateur 32). Le mail de bilan « Audit blanc : … », lui, ne part que du lundi au vendredi, heure de Paris. La règle est dans `shouldSendAuditSummary` (`_shared/qualiopi-summary.ts`), pas dans la planification : un appel manuel le week-end n'envoie rien non plus. Le lundi, le bilan est comparé au dernier bilan réellement envoyé (le vendredi en général), donc un écart apparu pendant le week-end figure dans le mail du lundi. Les actions quotidiennes du week-end ne changent pas.
+
+La même règle de jours ouvrés s'applique à l'alerte interne « Conventions de formation manquantes » (`check-convention-status`), recalculée chaque jour. Elle n'est pas planifiée par une migration : la règle [036] l'interdit, `vault.decrypted_secrets` étant vide sur ce projet.
 
 **Mise en service, et pourquoi ce secret-là.** Le job a d'abord été posé, le 9 novembre 2026,
 avec un en-tête `Authorization: Bearer` portant le secret géré par Lovable : il passait alors

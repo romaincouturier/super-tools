@@ -21,11 +21,15 @@ import { mergeEvidenceAnswers } from '../_shared/audit-evidence.ts';
  * contrôles sur les données, figer les faits du jour, et inscrire chaque
  * constat en défaut dans les actions quotidiennes.
  *
+ * Le passage a lieu tous les jours, week-end compris, pour garder l'historique
+ * des contrôles ; le mail de bilan, lui, ne part pas le samedi ni le dimanche
+ * (heure de Paris, voir shouldSendAuditSummary).
+ *
  * La réconciliation conserve une action active par écart, sans dépendre de
  * sa date initiale, et ferme les écarts corrigés ainsi que les doublons.
  */
 
-const VERSION = "run-qualiopi-audit@2026-11-26.1";
+const VERSION = "run-qualiopi-audit@2026-12-14.1";
 serve(async (req) => {
   const corsResponse = handleCorsPreflightIfNeeded(req);
   if (corsResponse) return corsResponse;

@@ -44,11 +44,21 @@ describe('Bilan audit', () => {
     expect(same.changeNote).toContain('Aucun changement');
   });
   it('ne renvoie pas un bilan identique le même jour à Paris', () => {
-    expect(shouldSendAuditSummary(false, '2026-11-15T18:00:00Z', new Date('2026-11-15T21:20:00Z'))).toBe(false);
+    expect(shouldSendAuditSummary(false, '2026-11-17T18:00:00Z', new Date('2026-11-17T21:20:00Z'))).toBe(false);
   });
   it('autorise le rappel court au changement de jour à Paris et les bilans modifiés', () => {
-    expect(shouldSendAuditSummary(false, '2026-11-15T18:00:00Z', new Date('2026-11-15T23:01:00Z'))).toBe(true);
-    expect(shouldSendAuditSummary(true, '2026-11-15T18:00:00Z', new Date('2026-11-15T21:20:00Z'))).toBe(true);
+    expect(shouldSendAuditSummary(false, '2026-11-17T18:00:00Z', new Date('2026-11-17T23:01:00Z'))).toBe(true);
+    expect(shouldSendAuditSummary(true, '2026-11-17T18:00:00Z', new Date('2026-11-17T21:20:00Z'))).toBe(true);
+  });
+  it("n'envoie aucun bilan le samedi ni le dimanche à Paris, même modifié ou jamais envoyé", () => {
+    expect(shouldSendAuditSummary(true, '2026-12-11T06:40:00Z', new Date('2026-12-12T06:40:00Z'))).toBe(false);
+    expect(shouldSendAuditSummary(true, null, new Date('2026-12-13T06:40:00Z'))).toBe(false);
+    expect(shouldSendAuditSummary(false, '2026-12-11T06:40:00Z', new Date('2026-12-13T22:30:00Z'))).toBe(false);
+  });
+  it('reprend le lundi et couvre encore le vendredi, selon le jour de Paris et non UTC', () => {
+    expect(shouldSendAuditSummary(false, '2026-12-11T06:40:00Z', new Date('2026-12-14T06:40:00Z'))).toBe(true);
+    expect(shouldSendAuditSummary(true, '2026-12-10T06:40:00Z', new Date('2026-12-11T06:40:00Z'))).toBe(true);
+    expect(shouldSendAuditSummary(true, '2026-12-11T06:40:00Z', new Date('2026-12-13T23:30:00Z'))).toBe(true);
   });
   it('détecte le CV enregistré dans la fiche formateur sans document séparé', () => {
     expect(buildFacts({ ...raw, trainers: [{ id: 'r', competences: [], formations_suivies: [], cv_url: 'https://example.org/cv' }] }).trainersWithDocuments).toBe(1);
