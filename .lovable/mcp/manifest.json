@@ -1002,7 +1002,7 @@
       {
         "name": "list_games",
         "title": "List game catalog",
-        "description": "Lists games with id, title, default catalog price HT, stock, per-unit shipping fee HT and weight. Includes sale/rental price options so create_game_quote can use the right game_id and price_option_id.",
+        "description": "Lists games with id, title, default catalog price HT, stock, per-unit shipping fee HT and weight. Includes sale/rental price options so create_game_quote can use the right game_id and price_option_id. Also returns pitch, photo_count and has_cover: the photos an author uploaded in the onboarding form are attached to the game. Pass include_photos=true to get temporary links (1 hour) to the cover and every photo; photo_count=0 is the only case meaning the game has no photo.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1019,6 +1019,11 @@
             "include_inactive": {
               "type": "boolean",
               "default": false
+            },
+            "include_photos": {
+              "type": "boolean",
+              "default": false,
+              "description": "Return temporary signed links (1 hour) to the cover and photos of each game"
             },
             "limit": {
               "type": "integer",
