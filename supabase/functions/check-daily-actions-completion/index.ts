@@ -10,6 +10,7 @@ import { loadProjectAssignees, projectAssignmentTargets } from "../_shared/proje
 import { fetchTrainingFormulaIssues } from "../_shared/training-formula-alerts.ts";
 import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
 import { fetchTenderSourceHealth } from "../_shared/tender-health.ts";
+import { isConventionRequired } from "../_shared/convention-requirement.ts";
 
 /**
  * Check Daily Actions Completion (auto-detection)
@@ -93,7 +94,7 @@ serve(async (req) => {
         ? supabase.from("crm_cards").select("id, sales_status, column_id").in("id", crmCardIds)
         : { data: [] },
       trainingIds.length > 0
-        ? supabase.from("trainings").select("id, convention_file_url, signed_convention_urls, invoice_file_url, train_booked, hotel_booked, restaurant_booked, room_rental_booked, equipment_ready, is_free").in("id", trainingIds)
+        ? supabase.from("trainings").select("id, convention_file_url, signed_convention_urls, invoice_file_url, train_booked, hotel_booked, restaurant_booked, room_rental_booked, equipment_ready, is_free, excluded_from_bpf_and_audit").in("id", trainingIds)
         : { data: [] },
       reviewIds.length > 0
         ? supabase.from("content_reviews").select("id, status").in("id", reviewIds)
@@ -324,7 +325,7 @@ serve(async (req) => {
         case "formations_conventions": {
           const t = trainingsMap.get(action.entity_id);
           if (t) {
-            if (t.is_free) { resolved = true; break; }
+            if (!isConventionRequired(t)) { resolved = true; break; }
             const desc = action.description || "";
             if (desc.includes("non générée")) {
               // Check if convention is now generated

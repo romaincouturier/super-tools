@@ -18,7 +18,7 @@ interface ParticipantSearchDrawerProps {
 export default function ParticipantSearchDrawer({ open, onOpenChange }: ParticipantSearchDrawerProps) {
   const { isDemoMode } = useDemoMode();
   const [query, setQuery] = useState("");
-  const { search, loading, history } = useParticipantHistory();
+  const { search, loading, history, error } = useParticipantHistory();
 
   const handleSearch = () => {
     if (query.trim()) search(query);
@@ -153,6 +153,10 @@ export default function ParticipantSearchDrawer({ open, onOpenChange }: Particip
                 </>
               )}
             </>
+          ) : !loading && error ? (
+            <div role="alert" className="text-center py-8 text-destructive">
+              <p>{error}</p>
+            </div>
           ) : !loading && query.trim() ? (
             <div className="text-center py-8 text-muted-foreground">
               <GraduationCap className="h-12 w-12 mx-auto mb-3 opacity-30" />

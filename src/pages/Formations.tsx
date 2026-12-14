@@ -11,6 +11,7 @@ import { useDashboardStats } from "@/hooks/useDashboardStats";
 import { parseISO, isPast, isFuture, isToday, differenceInDays } from "date-fns";
 import { formatDateRange } from "@/lib/dateFormatters";
 import { formatParticipantCount } from "@/lib/trainingFormatters";
+import { trainingMatchesSearch, type SearchableTraining } from "@/lib/trainingSearch";
 import { DEFAULT_TRAINING_SORTS, sortTrainings, type TrainingSortField as SortField, type TrainingTab, type TrainingSort } from "@/lib/trainingSorting";
 import TrainingTimeline from "@/components/formations/TrainingTimeline";
 import ModuleLayout from "@/components/ModuleLayout";
@@ -241,8 +242,6 @@ const Formations = () => {
 
   // Filter helper: does a training match search + dropdown filters?
   const matchesFilters = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
     return (t: Training) => {
       // Session type filter
       if (filterSessionType !== "all" && t.session_type !== filterSessionType) return false;
@@ -251,37 +250,7 @@ const Formations = () => {
       if (filterSessionFormat !== "all" && t.session_format !== filterSessionFormat) return false;
 
       // Text search
-      if (!q) return true;
-      if (asText(t.training_name).toLowerCase().includes(q)) return true;
-      if (asText(t.client_name).toLowerCase().includes(q)) return true;
-
-      // Match on training-level sponsor
-      const tSponsor = [
-        (t as unknown as { sponsor_first_name?: string }).sponsor_first_name,
-        (t as unknown as { sponsor_last_name?: string }).sponsor_last_name,
-        (t as unknown as { sponsor_email?: string }).sponsor_email,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (tSponsor.includes(q)) return true;
-
-      // Match on participants & their sponsors
-      const participants = participantsByTraining.get(t.id) || [];
-      return participants.some((p) => {
-        const haystack = [
-          p.first_name,
-          p.last_name,
-          p.email,
-          p.sponsor_first_name,
-          p.sponsor_last_name,
-          p.sponsor_email,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(q);
-      });
+      return trainingMatchesSearch(t as SearchableTraining, participantsByTraining.get(t.id) || [], searchQuery);
     };
   }, [searchQuery, filterSessionType, filterSessionFormat, participantsByTraining]);
 

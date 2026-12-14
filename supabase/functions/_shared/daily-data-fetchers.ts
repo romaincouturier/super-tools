@@ -10,6 +10,7 @@ import { cfpAlertWindow, cfpDaysUntil, isCfpToSubmit } from "./cfp-alerts.ts";
 import { daysUntil } from "./tender-tools.ts";
 import { fetchTenderSourceHealth, type TenderSourceHealth } from "./tender-health.ts";
 import { loadProjectAssignees, projectAssignmentTargets } from "./project-assignee.ts";
+import { isConventionRequired } from "./convention-requirement.ts";
 
 // ─── Types ───────────────────────────────────────────────────────────
 export interface Recipient {
@@ -579,11 +580,11 @@ export async function fetchCrmAlerts(supabase: SupabaseClient, today: string): P
 export async function fetchTrainingConventions(supabase: SupabaseClient, today: string): Promise<TrainingConventionItem[]> {
   const { data: allTrainings } = await supabase
     .from("trainings")
-    .select("id, training_name, start_date, format_formation, session_type, convention_file_url, signed_convention_urls, sponsor_email, assigned_to, is_cancelled, is_free")
+    .select("id, training_name, start_date, format_formation, session_type, convention_file_url, signed_convention_urls, sponsor_email, assigned_to, is_cancelled, is_free, excluded_from_bpf_and_audit")
     .gt("start_date", today)
     .or("is_cancelled.is.null,is_cancelled.eq.false");
 
-  const trainings = (allTrainings || []).filter((t: any) => !t.is_free);
+  const trainings = (allTrainings || []).filter((t: any) => isConventionRequired(t));
   const trainingIds = trainings.map((t: any) => t.id);
 
   const { data: allParticipants } = trainingIds.length > 0

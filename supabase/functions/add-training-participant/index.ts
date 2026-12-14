@@ -23,6 +23,7 @@ import { fetchWorkingDays, subtractWorkingDays, addWorkingDays } from "../_share
 import { verifyAuth } from "../_shared/supabase-client.ts";
 import { ensureLearnerAccount, resolveTrainingAccess, sendLearnerAccessEmail } from "../_shared/learner-account.ts";
 import { normalizeTypeStagiaireBpf } from "./bpf.ts";
+import { isConventionRequired } from "../_shared/convention-requirement.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -207,7 +208,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const isDraft = (body as { draft?: boolean }).draft === true;
     const { data: training } = await admin
       .from("trainings")
-      .select("is_free")
+      .select("is_free, excluded_from_bpf_and_audit")
       .eq("id", trainingId)
       .maybeSingle();
     const isFreeTraining = training?.is_free === true;
@@ -605,7 +606,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let conventionEmailSent = false;
     let conventionRecipientEmail: string | null = null;
     let conventionParticipantsCount: number | null = null;
-    if (!isFreeTraining && isInterEntreprise && !alreadyExisted) {
+    if (isConventionRequired(training) && isInterEntreprise && !alreadyExisted) {
       try {
         const { data: convData, error: convErr } = await admin.functions.invoke(
           "generate-convention-formation",

@@ -8,6 +8,7 @@ import { getAppUrls } from "../_shared/app-urls.ts";
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatDateFr } from "../_shared/date-utils.ts";
 import { skipIfNonWorkingDay } from "../_shared/working-days.ts";
+import { isConventionRequired } from "../_shared/convention-requirement.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -51,7 +52,7 @@ serve(async (req: Request): Promise<Response> => {
 
     const { data: trainings, error: trainingsError } = await supabase
       .from("trainings")
-      .select("id, training_name, start_date, format_formation, convention_file_url, client_name, sponsor_email, is_free")
+      .select("id, training_name, start_date, format_formation, convention_file_url, client_name, sponsor_email, is_free, excluded_from_bpf_and_audit")
       .gte("start_date", today)
       .order("start_date", { ascending: true });
 
@@ -60,7 +61,7 @@ serve(async (req: Request): Promise<Response> => {
       throw new Error("Impossible de récupérer les formations");
     }
 
-    const billableTrainings = (trainings || []).filter((training) => !training.is_free);
+    const billableTrainings = (trainings || []).filter((training) => isConventionRequired(training));
 
     if (billableTrainings.length === 0) {
       console.log("No upcoming trainings found");

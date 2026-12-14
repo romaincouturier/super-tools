@@ -7,6 +7,7 @@
  * besoins, convention, accès e-learning, rattrapage d'émargement, log).
  * Sans confirm=true, l'outil renvoie seulement l'aperçu, sans rien écrire.
  */
+import { isConventionRequired } from "./convention-requirement.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -71,7 +72,7 @@ export async function buildParticipantRequest(db: Db, input: AddParticipantInput
   if (!EMAIL_RE.test(email)) throw new Error(`email invalide : ${email}`);
 
   const { data: t, error } = await db.from("trainings")
-    .select("id, training_name, start_date, end_date, format_formation, session_type, is_free, catalog_id, client_name, is_cancelled")
+    .select("id, training_name, start_date, end_date, format_formation, session_type, is_free, excluded_from_bpf_and_audit, catalog_id, client_name, is_cancelled")
     .eq("id", input.training_id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!t) throw new Error("Formation introuvable");
@@ -169,10 +170,10 @@ export async function buildParticipantRequest(db: Db, input: AddParticipantInput
   else if (d <= 0) effects.push("formation commencée ou passée : pas de convocation automatique, sauf formation en cours (mail d'accueil + rattrapage d'émargement)");
   else if (d < 2) effects.push("démarrage < 2 jours : convocation à envoyer manuellement");
   else effects.push("convocation envoyée immédiatement, recueil des besoins et récapitulatif formateur programmés");
-  if (isInter && !isFree && paymentMode === "invoice") effects.push("convention générée et envoyée au commanditaire s'il a un email");
+  if (isInter && isConventionRequired(t) && paymentMode === "invoice") effects.push("convention générée et envoyée au commanditaire s'il a un email");
 
   const warnings: string[] = [];
-  if (isInter && !isFree && !sponsorEmail && t.format_formation !== "e_learning" && paymentMode === "invoice") {
+  if (isInter && isConventionRequired(t) && !sponsorEmail && t.format_formation !== "e_learning" && paymentMode === "invoice") {
     warnings.push("aucun email de commanditaire : la convention ne pourra pas être envoyée");
   }
   if (formulas.length > 1 && !formula) warnings.push(`aucune formule choisie parmi : ${formulas.map((f) => f.name).join(", ")}`);

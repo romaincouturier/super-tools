@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { accentTolerantPattern, nameMatchesWords, searchWords } from "@/lib/trainingSearch";
 
 export interface ParticipantTraining {
   training_id: string;
@@ -37,9 +38,11 @@ export interface ParticipantHistory {
 export function useParticipantHistory() {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<ParticipantHistory | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const search = useCallback(async (query: string) => {
     const trimmed = query.trim().toLowerCase();
+    setError(null);
     if (!trimmed) {
       setHistory(null);
       return;
@@ -49,25 +52,31 @@ export function useParticipantHistory() {
     try {
       // Search participants by email or name
       const isEmail = trimmed.includes("@");
+      const words = searchWords(trimmed);
       let participantQuery = supabase
         .from("training_participants")
-        .select("*, trainings(id, training_name, start_date, end_date)")
+        .select("*, trainings!training_participants_training_id_fkey(id, training_name, start_date, end_date)")
         .order("added_at", { ascending: false });
 
       if (isEmail) {
         participantQuery = participantQuery.ilike("email", `%${trimmed}%`);
       } else {
-        // Search by name (first or last)
-        participantQuery = participantQuery.or(
-          `first_name.ilike.%${trimmed}%,last_name.ilike.%${trimmed}%`
-        );
+        // Chaque mot dans le prénom ou le nom ; motif large, affiné ci-dessous sans accents
+        for (const word of words) {
+          const pattern = accentTolerantPattern(word);
+          participantQuery = participantQuery.or(`first_name.ilike.${pattern},last_name.ilike.${pattern}`);
+        }
       }
 
-      const { data: participants } = await participantQuery;
+      const { data: candidates, error: searchError } = await participantQuery;
+      if (searchError) throw searchError;
 
-      if (!participants || participants.length === 0) {
+      const participants = isEmail
+        ? candidates || []
+        : (candidates || []).filter((p) => nameMatchesWords(p.first_name, p.last_name, words));
+
+      if (participants.length === 0) {
         setHistory(null);
-        setLoading(false);
         return;
       }
 
@@ -77,11 +86,12 @@ export function useParticipantHistory() {
       const company = participants[0].company;
 
       // Get all participations for this email
-      const { data: allParticipations } = await supabase
+      const { data: allParticipations, error: participationsError } = await supabase
         .from("training_participants")
         .select("*, trainings!training_participants_training_id_fkey(id, training_name, start_date, end_date)")
         .eq("email", email)
         .order("added_at", { ascending: false });
+      if (participationsError) throw participationsError;
 
       const trainings: ParticipantTraining[] = (allParticipations || []).map((p) => ({
         training_id: (p.trainings as { id: string; training_name: string; start_date: string | null; end_date: string | null } | null)?.id || p.training_id,
@@ -104,11 +114,12 @@ export function useParticipantHistory() {
       let evaluations: ParticipantEvaluation[] = [];
 
       if (trainingIds.length > 0) {
-        const { data: evalData } = await supabase
+        const { data: evalData, error: evalError } = await supabase
           .from("training_evaluations")
           .select("*, trainings(training_name)")
           .eq("email", email)
           .in("training_id", trainingIds);
+        if (evalError) throw evalError;
 
         evaluations = (evalData || []).map((e) => ({
           training_id: e.training_id,
@@ -124,10 +135,11 @@ export function useParticipantHistory() {
     } catch (error) {
       console.error("Error searching participant:", error);
       setHistory(null);
+      setError("La recherche a échoué. Réessaie dans un instant.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  return { search, loading, history };
+  return { search, loading, history, error };
 }
