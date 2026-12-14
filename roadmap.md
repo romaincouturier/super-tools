@@ -1,5 +1,9 @@
 # Roadmap
 
+## Image annotée LMS (2026-12-14)
+- [x] Bulle au-dessus de tous les points, autres points atténués, position et hauteur limitées à l’image ; aucune donnée ni autre bloc modifié.
+- [x] Vérifications navigateur sur le lecteur isolé à 1280/390/320 px : chevauchement du point 3, bords, texte long défilable, fermeture et redimensionnement ; 6 tests et 104 contrôles réussis. Aucun cours existant ouvert pendant ce contrôle.
+
 ## Conventions des formations permanentes (2026-12-11)
 - [x] Autoriser les conventions e-learning sans dates avec la mention « Accès permanent », sans modifier les sessions ni les autres formats ; 42 tests ciblés et 104 contrôles réussis, fonction déployée.
 - [x] Contrôle des droits ajouté avant la génération (staff formations ou appel interne vérifié) : appel anonyme réellement refusé en 403 ; sessions relues, dates toujours vides, aucun email envoyé.
