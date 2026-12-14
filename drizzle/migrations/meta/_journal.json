@@ -813,6 +813,13 @@
       "when": 1797237490553,
       "tag": "0115_game_photo_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797240201978,
+      "tag": "0116_auto_prerequisite_decision",
+      "breakpoints": true
     }
   ]
 }

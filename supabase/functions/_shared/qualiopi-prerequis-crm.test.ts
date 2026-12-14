@@ -39,8 +39,46 @@ describe('Indicateur 8 : prérequis et décisions', () => {
     expect(automaticAnswers(buildFacts(decidedData))['8.suite']).toBe('oui');
   });
 
-  it('ne demande aucune décision quand tous les prérequis sont validés', () => {
-    expect(check(8, '8.decision', { ...raw, submittedSurveys: [{ training_id: 't', participant_id: 'p', prerequis_validation: 'valides' }] }).status).toBe('ok');
+  it('attend la décision automatique quand tous les prérequis sont déclarés remplis', () => {
+    const surveys = [{ training_id: 't', participant_id: 'p', prerequis_validation: 'valides' }];
+    const missing = { ...raw, submittedSurveys: surveys };
+    expect(check(8, '8.decision', missing).status).toBe('ko');
+    expect(automaticAnswers(buildFacts(missing))['8.validation']).toBeUndefined();
+
+    const auto = { ...missing, positioningDecisions: [{ id: 'p', training_id: 't', prerequisite_decision: 'admis', prerequisite_decision_date: '2026-12-14', prerequisite_decision_by: 'automatique (questionnaire)', prerequisite_decision_reason: 'Prérequis déclarés remplis dans le questionnaire de positionnement', prerequisite_decision_questionnaire_id: 'q' }] };
+    const result = check(8, '8.decision', auto);
+    expect(result.status).toBe('ok');
+    expect(result.detail).toContain('1/1');
+    expect(result.detail).toContain('dont 1 automatique(s)');
+    const answers = automaticAnswers(buildFacts(auto));
+    expect(answers['8.suite']).toBe('oui');
+    expect(answers['8.validation']).toBe('oui');
+  });
+
+  it('ne répond pas à 8.validation tant qu’une décision manque ou n’a ni motif ni questionnaire', () => {
+    const surveys = [
+      { training_id: 't', participant_id: 'p', prerequis_validation: 'valides' },
+      { training_id: 't', participant_id: 'p2', prerequis_validation: 'non_valides' },
+    ];
+    const auto = { id: 'p', training_id: 't', prerequisite_decision: 'admis', prerequisite_decision_date: '2026-12-14', prerequisite_decision_by: 'automatique (questionnaire)', prerequisite_decision_reason: 'Motif', prerequisite_decision_questionnaire_id: 'q' };
+    const partial = { ...raw, submittedSurveys: surveys, positioningDecisions: [auto] };
+    expect(check(8, '8.decision', partial).detail).toContain('1/2');
+    expect(automaticAnswers(buildFacts(partial))['8.validation']).toBeUndefined();
+
+    const bare = { ...partial, positioningDecisions: [auto, { id: 'p2', training_id: 't', prerequisite_decision: 'refuse', prerequisite_decision_date: '2026-12-14', prerequisite_decision_by: 'Romain Couturier' }] };
+    expect(check(8, '8.decision', bare).status).toBe('ok');
+    expect(automaticAnswers(buildFacts(bare))['8.validation']).toBeUndefined();
+
+    const documented = { ...partial, positioningDecisions: [auto, { id: 'p2', training_id: 't', prerequisite_decision: 'refuse', prerequisite_decision_date: '2026-12-14', prerequisite_decision_by: 'Romain Couturier', prerequisite_decision_reason: 'Niveau insuffisant' }] };
+    expect(automaticAnswers(buildFacts(documented))['8.validation']).toBe('oui');
+  });
+
+  it('ne compte ni les formations sans prérequis ni deux fois la même personne', () => {
+    const surveys = [{ training_id: 't', participant_id: 'p', prerequis_validation: 'non_valides' }, { training_id: 't', participant_id: 'p', prerequis_validation: 'non_valides' }];
+    expect(buildFacts({ ...raw, submittedSurveys: surveys }).prerequisiteDecisionsNeeded).toBe(1);
+    const free = { ...raw, sampleTrainings: [{ ...training, no_prerequisites: true }], submittedSurveys: surveys };
+    expect(buildFacts(free).prerequisiteDecisionsNeeded).toBe(0);
+    expect(check(8, '8.decision', free).status).toBe('ok');
   });
 });
 

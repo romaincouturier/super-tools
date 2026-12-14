@@ -90,7 +90,7 @@ export default function ParticipantPositioningBlock({ participantId, participant
     if (!decision) { toast.warning("Choisissez une décision."); return; }
     if (!reason.trim()) { toast.warning("Le motif est obligatoire."); return; }
     try {
-      await save.mutateAsync({ decision, reason, date, by });
+      await save.mutateAsync({ decision, reason, date, by, questionnaireId: survey?.id ?? null });
       setEditing(false);
       toast.success("Décision enregistrée");
     } catch (e) {
@@ -146,6 +146,11 @@ export default function ParticipantPositioningBlock({ participantId, participant
               </p>
               <p style={isDemoMode ? demoBlur(true) : undefined}>Motif : {data.decisionReason}</p>
               <p className="text-muted-foreground">Décidé par {data.decisionBy} le {formatDay(data.decisionDate)}</p>
+              {data.decisionQuestionnaireId && (
+                <p className="text-muted-foreground">
+                  Preuve : réponses à chaque prérequis du questionnaire{survey?.id === data.decisionQuestionnaireId && survey.date_soumission ? ` complété le ${formatDay(survey.date_soumission)}` : ""}, affichées ci-dessus.
+                </p>
+              )}
               <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>Modifier la décision</Button>
             </div>
           ) : null}
@@ -154,7 +159,7 @@ export default function ParticipantPositioningBlock({ participantId, participant
               {!data.decision && (
                 <p className="flex items-start gap-2 text-sm text-amber-900">
                   <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                  Les prérequis ne sont pas tous validés : une décision tracée est attendue.
+                  Prérequis non rempli : décision à prendre (admis, repositionné ou refusé), avec un motif.
                 </p>
               )}
               <div className="space-y-1.5">

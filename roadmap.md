@@ -567,3 +567,11 @@
 - [x] Finalisation : cause trouvée (parcours de signature envoyé comme référence React, erreur après l'enregistrement du PDF signé), corrigée côté formulaire et serveur ; alerte quotidienne et bouton « Relancer la finalisation ».
 - [ ] Après acceptation du brouillon, sur l'app en ligne : cliquer « Relancer la finalisation » pour DIST-2026-004 et « Rouvrir la fiche produit » pour Edouard Vuillemin (lien expirant le 15/12) ; non faisable depuis le brouillon, qui a ses propres données.
 - [ ] Non essayés : finalisation complète (PDF, emails), génération de l'alerte quotidienne, vignettes des photos sur la fiche du jeu, appel réel de `list_games`.
+
+## Prérequis : décision tracée automatiquement (2026-12-14)
+- [x] Décision « Admis » automatique à la fin du questionnaire quand tous les prérequis sont déclarés remplis (questionnaire lié comme preuve, journalisé) ; formations sans prérequis non concernées.
+- [x] Alerte « Prérequis non rempli : décision à prendre » dans le récap quotidien, lien vers la fiche participant ; choix « Refusé » ajouté, « Réorienté » renommé « Repositionné ».
+- [x] Audit blanc : 8.decision attend une décision par questionnaire complété, 8.validation répondue automatiquement quand tout est tracé avec preuve.
+- [x] Essai réel dans le brouillon (questionnaires d'essai, fiche participant à l'écran), retiré ensuite.
+- [ ] Après acceptation du brouillon : le rattrapage (questionnaires complétés depuis le 01/06/2026) s'exécute sur l'app ; relever le nombre de décisions créées (journal `prerequisite_decision_catch_up`) et relancer l'audit blanc.
+- [ ] Non essayés : génération réelle du récap quotidien et écran de l'audit blanc avec des données réelles.

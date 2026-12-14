@@ -18,6 +18,7 @@
  */
 
 import { APPLICABLE_INDICATORS, type AuditIndicator, type Gradation } from "./qualiopi-referential.ts";
+import { AUTO_PREREQUISITE_DECISION_BY } from "./prerequisite-status.ts";
 
 export type CheckStatus = "ok" | "ko" | "unknown";
 
@@ -80,6 +81,9 @@ export interface AuditFacts {
   sampleWithoutPrerequisites?: number;
   prerequisiteDecisionsNeeded?: number;
   prerequisiteDecisionsRecorded?: number;
+  /** Décisions tracées avec leur preuve (motif ou questionnaire lié) et part enregistrée automatiquement. */
+  prerequisiteDecisionsDocumented?: number;
+  prerequisiteDecisionsAutomatic?: number;
   /** Indicateur 9 */
   reglementInterieurPublished: boolean;
   /** Indicateur 12 */
@@ -305,11 +309,13 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
       },
       {
         id: "8.decision",
-        label: "Décision tracée quand les prérequis ne sont pas tous validés",
+        label: "Décision de prérequis tracée pour chaque questionnaire complété",
         run: (f) => {
           if (f.prerequisiteDecisionsNeeded === undefined) return { status: "unknown", detail: "Relevé antérieur à ce contrôle : relancer l'audit" };
           if (f.prerequisiteDecisionsNeeded === 0) return ok("Aucun participant concerné sur l'échantillon");
-          return ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "décisions tracées");
+          const outcome = ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "décisions tracées");
+          if ((f.prerequisiteDecisionsAutomatic ?? 0) > 0) outcome.detail += `, dont ${f.prerequisiteDecisionsAutomatic} automatique(s) (prérequis déclarés remplis dans le questionnaire)`;
+          return outcome;
         },
       },
     ],
@@ -322,7 +328,7 @@ const PLANS: Record<number, Omit<IndicatorPlan, "indicator">> = {
       {
         id: "8.validation",
         label: "Pour les prérequis applicables, la vérification et les décisions sont-elles documentées ?",
-        hint: "Le niveau déclaré prouve le positionnement, pas la validation de chaque prérequis. Joindre la vérification sur les dossiers concernés.",
+        hint: "Preuve : la réponse à chaque prérequis dans le questionnaire de positionnement et la décision tracée sur la fiche participant (automatique quand tout est déclaré rempli, prise par le formateur sinon).",
       },
     ],
   },
@@ -905,6 +911,7 @@ export function automaticAnswers(facts: AuditFacts): Record<string, AnswerValue>
   if ((facts.improvementsWithOrigin ?? 0) > 0) answers['32.origine'] = 'oui';
   if (facts.sampleSize > 0 && facts.sampleWithSponsorNeedEvidence === facts.sampleSize) answers['4.entreprise'] = 'oui';
   if ((facts.prerequisiteDecisionsNeeded ?? 0) > 0 && facts.prerequisiteDecisionsRecorded === facts.prerequisiteDecisionsNeeded) answers['8.suite'] = 'oui';
+  if ((facts.prerequisiteDecisionsNeeded ?? 0) > 0 && facts.prerequisiteDecisionsDocumented === facts.prerequisiteDecisionsNeeded) answers['8.validation'] = 'oui';
   return answers;
 }
 
@@ -970,7 +977,7 @@ export interface RawAuditData {
   submittedEvaluations: Array<{ training_id: string; objectifs_evaluation?: unknown }>;
   submittedSurveys: Array<{ training_id: string; participant_id?: string | null; prerequis_validation: string | null; niveau_actuel?: number | null; competences_actuelles?: string | null }>;
   /** Décisions de positionnement des participants de l'échantillon. */
-  positioningDecisions?: Array<{ id: string; training_id: string; prerequisite_decision: string | null; prerequisite_decision_date?: string | null; prerequisite_decision_by?: string | null }>;
+  positioningDecisions?: Array<{ id: string; training_id: string; prerequisite_decision: string | null; prerequisite_decision_date?: string | null; prerequisite_decision_by?: string | null; prerequisite_decision_reason?: string | null; prerequisite_decision_questionnaire_id?: string | null }>;
   /** Cartes CRM rattachées aux sessions de l'échantillon. */
   crmCards?: Array<{ id: string; brief_questions?: unknown; description_html?: string | null; raw_input?: string | null }>;
   crmCardEmails?: Array<{ card_id: string }>;
@@ -1092,9 +1099,25 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
   for (const id of withoutPrerequisites) withPositioning.add(id);
   const decided = new Set((raw.positioningDecisions ?? [])
     .filter((p) => filled(p.prerequisite_decision) && filled(p.prerequisite_decision_date) && filled(p.prerequisite_decision_by)).map((p) => p.id));
-  const decisionsNeeded = raw.submittedSurveys.filter((s) =>
-    !withoutPrerequisites.has(s.training_id) && ['partiellement', 'non_valides', 'a_confirmer'].includes(s.prerequis_validation ?? ''));
+  // Chaque questionnaire complété d'une session à prérequis attend une décision : automatique quand tout est
+  // déclaré rempli (déclencheur de la base), prise par le formateur sinon.
+  const seenParticipants = new Set<string>();
+  const decisionsNeeded = raw.submittedSurveys.filter((s) => {
+    if (withoutPrerequisites.has(s.training_id) || s.prerequis_validation === 'sans_prerequis') return false;
+    if (!s.participant_id) return true;
+    const key = `${s.training_id}|${s.participant_id}`;
+    if (seenParticipants.has(key)) return false;
+    seenParticipants.add(key);
+    return true;
+  });
   const decisionsMissing = decisionsNeeded.filter((s) => !s.participant_id || !decided.has(s.participant_id));
+  const decisionRows = new Map((raw.positioningDecisions ?? []).map((p) => [p.id, p]));
+  const decisionsRecorded = decisionsNeeded.filter((s) => s.participant_id && decided.has(s.participant_id));
+  const decisionsDocumented = decisionsRecorded.filter((s) => {
+    const row = decisionRows.get(s.participant_id!);
+    return filled(row?.prerequisite_decision_reason) || filled(row?.prerequisite_decision_questionnaire_id);
+  });
+  const decisionsAutomatic = decisionsRecorded.filter((s) => decisionRows.get(s.participant_id!)?.prerequisite_decision_by === AUTO_PREREQUISITE_DECISION_BY);
 
   // Indicateur 4 : preuve du besoin analysé avec l'entreprise ou le financeur.
   const stripHtml = (v: unknown) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/-{2,}/g, ' ') : '');
@@ -1190,7 +1213,7 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
       ['4.commanditaire', raw.crmCards === undefined || withSponsorNeedEvidence.has(t.id), t.crm_card_id ? 'Carte CRM rattachée sans brief, mail archivé ni devis signé.'
         : companyParticipantsMissing.has(t.id) ? `${companyParticipantsMissing.get(t.id)} participant(s) d'entreprise sans carte CRM ni devis signé rattaché.`
         : 'Aucune carte CRM ni devis signé rattaché à la formation.'],
-      ['8.decision', !decisionsMissing.some((s) => s.training_id === t.id), `${decisionsMissing.filter((s) => s.training_id === t.id).length} participant(s) aux prérequis non validés sans décision tracée.`],
+      ['8.decision', !decisionsMissing.some((s) => s.training_id === t.id), `${decisionsMissing.filter((s) => s.training_id === t.id).length} participant(s) au questionnaire complété sans décision de prérequis tracée.`],
       ['5.objectifs', (t.objectives ?? []).length > 0, 'Objectifs de formation manquants.'],
       ['5.evaluables', withObjectiveRatings.has(t.id) || withEvaluationSend.has(t.id), 'Aucune notation des objectifs ni évaluation envoyée tracée.'],
       ['6.programme', !!(t.program_file_url || t.supports_lms_course_id), 'Aucun programme ou parcours rattaché.'],
@@ -1261,7 +1284,9 @@ export function buildFacts(raw: RawAuditData): AuditFacts {
     sampleWithoutPrerequisites: raw.sampleIds.filter((id) => withoutPrerequisites.has(id)).length,
     ...(raw.positioningDecisions === undefined ? {} : {
       prerequisiteDecisionsNeeded: decisionsNeeded.length,
-      prerequisiteDecisionsRecorded: decisionsNeeded.length - decisionsMissing.length,
+      prerequisiteDecisionsRecorded: decisionsRecorded.length,
+      prerequisiteDecisionsDocumented: decisionsDocumented.length,
+      prerequisiteDecisionsAutomatic: decisionsAutomatic.length,
     }),
     reglementInterieurPublished: filled(raw.reglementUrl),
     vhdProcedureActive: raw.activeVhdProcedures > 0,

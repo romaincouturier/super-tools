@@ -15,6 +15,7 @@ import {
 } from "../_shared/daily-data-fetchers.ts";
 import { getSupabaseClient } from "../_shared/supabase-client.ts";
 import { buildFollowUpActions } from "../_shared/feedback-follow-ups.ts";
+import { fetchPendingPrerequisiteDecisions, buildPrerequisiteDecisionActions } from "../_shared/prerequisite-decision-alerts.ts";
 import { fetchTrainingFormulaIssues, trainingFormulaAlertRecipients } from "../_shared/training-formula-alerts.ts";
 import { fetchMissingTrainingAccess } from "../_shared/training-access.ts";
 import { fetchExpiringArchives } from "../_shared/company-archives.ts";
@@ -654,6 +655,9 @@ serve(async (req) => {
         .is("follow_up_done_at", null),
     ]);
     actions.push(...buildFollowUpActions(coldNeeds || [], feedbackFollowUps || [], appUrl));
+
+    // 17sexies bis. Prérequis non rempli dans un questionnaire complété : décision à prendre par le formateur
+    actions.push(...buildPrerequisiteDecisionActions(await fetchPendingPrerequisiteDecisions(supabase), appUrl));
 
     // 17septies. Risques qualité : revue arrivée à échéance, risque élevé sans amélioration liée
     const { data: qualityRisks } = await supabase

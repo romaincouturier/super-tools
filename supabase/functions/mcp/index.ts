@@ -1365,11 +1365,13 @@ var PLANS = {
       },
       {
         id: "8.decision",
-        label: "D\xE9cision trac\xE9e quand les pr\xE9requis ne sont pas tous valid\xE9s",
+        label: "D\xE9cision de pr\xE9requis trac\xE9e pour chaque questionnaire compl\xE9t\xE9",
         run: (f) => {
           if (f.prerequisiteDecisionsNeeded === void 0) return { status: "unknown", detail: "Relev\xE9 ant\xE9rieur \xE0 ce contr\xF4le : relancer l'audit" };
           if (f.prerequisiteDecisionsNeeded === 0) return ok("Aucun participant concern\xE9 sur l'\xE9chantillon");
-          return ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "d\xE9cisions trac\xE9es");
+          const outcome = ratio(f.prerequisiteDecisionsRecorded ?? 0, f.prerequisiteDecisionsNeeded, "d\xE9cisions trac\xE9es");
+          if ((f.prerequisiteDecisionsAutomatic ?? 0) > 0) outcome.detail += `, dont ${f.prerequisiteDecisionsAutomatic} automatique(s) (pr\xE9requis d\xE9clar\xE9s remplis dans le questionnaire)`;
+          return outcome;
         }
       }
     ],
@@ -1382,7 +1384,7 @@ var PLANS = {
       {
         id: "8.validation",
         label: "Pour les pr\xE9requis applicables, la v\xE9rification et les d\xE9cisions sont-elles document\xE9es ?",
-        hint: "Le niveau d\xE9clar\xE9 prouve le positionnement, pas la validation de chaque pr\xE9requis. Joindre la v\xE9rification sur les dossiers concern\xE9s."
+        hint: "Preuve : la r\xE9ponse \xE0 chaque pr\xE9requis dans le questionnaire de positionnement et la d\xE9cision trac\xE9e sur la fiche participant (automatique quand tout est d\xE9clar\xE9 rempli, prise par le formateur sinon)."
       }
     ]
   },

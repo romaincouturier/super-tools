@@ -1,5 +1,6 @@
 import { HelpCircle, Search, X } from "lucide-react";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,17 @@ const ParticipantList = ({
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [search, setSearch] = useState("");
   const { isDemoMode } = useDemoMode();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedParticipantId = searchParams.get("participant");
+
+  // Lien du récap quotidien : ?participant=<id> ouvre directement la fiche de la personne.
+  useEffect(() => {
+    if (!linkedParticipantId) return;
+    const target = participants.find((p) => p.id === linkedParticipantId);
+    if (!target) return;
+    setTraceabilityParticipant(target);
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("participant"); return next; }, { replace: true });
+  }, [linkedParticipantId, participants, setSearchParams]);
 
   const isInterEntreprise = isInterEntrepriseProp ?? (formatFormation === "inter-entreprises" || formatFormation === "e_learning");
   const isIndividualConvention = isInterEntreprise;

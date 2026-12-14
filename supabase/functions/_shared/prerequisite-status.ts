@@ -4,7 +4,11 @@
  */
 export type PrerequisiteAnswer = "oui" | "partiellement" | "non";
 export type PrerequisiteStatus = "valides" | "partiellement" | "non_valides" | "sans_prerequis" | "a_confirmer";
-export type PrerequisiteDecision = "admis" | "admis_avec_adaptation" | "reoriente" | "reporte";
+export type PrerequisiteDecision = "admis" | "admis_avec_adaptation" | "reoriente" | "refuse" | "reporte";
+
+/** Décision enregistrée par la base quand le questionnaire déclare tous les prérequis remplis (migration 0116). */
+export const AUTO_PREREQUISITE_DECISION_REASON = "Prérequis déclarés remplis dans le questionnaire de positionnement";
+export const AUTO_PREREQUISITE_DECISION_BY = "automatique (questionnaire)";
 
 export const PREREQUISITE_STATUS_LABELS: Record<PrerequisiteStatus, string> = {
   valides: "Prérequis validés",
@@ -17,7 +21,8 @@ export const PREREQUISITE_STATUS_LABELS: Record<PrerequisiteStatus, string> = {
 export const PREREQUISITE_DECISION_LABELS: Record<PrerequisiteDecision, string> = {
   admis: "Admis",
   admis_avec_adaptation: "Admis avec adaptation",
-  reoriente: "Réorienté",
+  reoriente: "Repositionné",
+  refuse: "Refusé",
   reporte: "Reporté",
 };
 

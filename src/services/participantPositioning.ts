@@ -31,6 +31,8 @@ export interface ParticipantPositioning {
   decisionReason: string | null;
   decisionDate: string | null;
   decisionBy: string | null;
+  /** Questionnaire dont les réponses servent de preuve à la décision. */
+  decisionQuestionnaireId: string | null;
   currentStaffName: string;
 }
 
@@ -39,6 +41,7 @@ export interface PrerequisiteDecisionInput {
   reason: string;
   date: string;
   by: string;
+  questionnaireId?: string | null;
 }
 
 const SURVEY_COLUMNS =
@@ -50,7 +53,7 @@ export async function fetchParticipantPositioning(participantId: string, trainin
   const [trainingRes, participantRes, surveysRes, userRes] = await Promise.all([
     db.from("trainings").select("prerequisites, no_prerequisites").eq("id", trainingId).maybeSingle(),
     db.from("training_participants")
-      .select("prerequisite_decision, prerequisite_decision_reason, prerequisite_decision_date, prerequisite_decision_by")
+      .select("prerequisite_decision, prerequisite_decision_reason, prerequisite_decision_date, prerequisite_decision_by, prerequisite_decision_questionnaire_id")
       .eq("id", participantId).maybeSingle(),
     db.from("questionnaire_besoins").select(SURVEY_COLUMNS)
       .eq("participant_id", participantId).eq("training_id", trainingId)
@@ -78,6 +81,7 @@ export async function fetchParticipantPositioning(participantId: string, trainin
     decisionReason: participantRes.data?.prerequisite_decision_reason ?? null,
     decisionDate: participantRes.data?.prerequisite_decision_date ?? null,
     decisionBy: participantRes.data?.prerequisite_decision_by ?? null,
+    decisionQuestionnaireId: participantRes.data?.prerequisite_decision_questionnaire_id ?? null,
     currentStaffName,
   };
 }
@@ -98,6 +102,7 @@ export async function savePrerequisiteDecision(
     prerequisite_decision_reason: reason,
     prerequisite_decision_date: input.date,
     prerequisite_decision_by: by,
+    prerequisite_decision_questionnaire_id: input.questionnaireId ?? null,
   }).eq("id", participantId);
   if (error) throw error;
   const { data } = await supabase.auth.getUser();
@@ -105,6 +110,6 @@ export async function savePrerequisiteDecision(
     actionType: "prerequisite_decision_recorded",
     recipientEmail: participantEmail,
     userId: data.user?.id,
-    details: { participant_id: participantId, training_id: trainingId, decision: input.decision, reason, date: input.date, decided_by: by },
+    details: { participant_id: participantId, training_id: trainingId, decision: input.decision, reason, date: input.date, decided_by: by, automatic: false, questionnaire_id: input.questionnaireId ?? null },
   });
 }

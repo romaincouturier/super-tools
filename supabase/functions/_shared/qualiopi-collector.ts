@@ -75,7 +75,7 @@ export async function collectAuditFacts(db: any, now = new Date()) {
     quoteIds.length ? `id.in.(${quoteIds.join(',')})` : '',
   ].filter(Boolean).join(',');
   const [positioningDecisions, crmCards, crmCardEmails, signedQuotes] = await Promise.all([
-    scoped('training_participants', 'id, training_id, prerequisite_decision, prerequisite_decision_date, prerequisite_decision_by', q => q.not('prerequisite_decision', 'is', null)),
+    scoped('training_participants', 'id, training_id, prerequisite_decision, prerequisite_decision_date, prerequisite_decision_by, prerequisite_decision_reason, prerequisite_decision_questionnaire_id', q => q.not('prerequisite_decision', 'is', null)),
     cardIds.length ? all(() => db.from('crm_cards').select('id, brief_questions, description_html, raw_input').in('id', cardIds), 'cartes CRM rattachées') : Promise.resolve([]),
     cardIds.length ? all(() => db.from('crm_card_emails').select('id, card_id').in('card_id', cardIds), 'mails archivés') : Promise.resolve([]),
     quoteFilters ? all(() => db.from('devis_signatures').select('id, training_id, crm_card_id').eq('status', 'signed').or(quoteFilters), 'devis signés') : Promise.resolve([]),
