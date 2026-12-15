@@ -7,6 +7,8 @@ export const AUTHOR_STATUS_LABELS: Record<string, string> = {
   online: "Fiche en ligne",
 };
 
+import { FIELD_LABELS, SHEET_DETAIL_FIELDS } from "../../supabase/functions/_shared/author-onboarding";
+
 export const FORM_SECTIONS: { title: string; fields: [string, string][] }[] = [
   { title: "Vendeur", fields: [
     ["legal_name", "Raison sociale"], ["postal_address", "Adresse postale"], ["postal_code", "Code postal"], ["city", "Ville"], ["legal_rep_first_name", "Prénom du représentant légal"],
@@ -16,6 +18,7 @@ export const FORM_SECTIONS: { title: string; fields: [string, string][] }[] = [
     ["game_name", "Nom du jeu"], ["author_email", "Email de l'auteur"], ["pitch", "Pitch"], ["price_ht", "Prix de vente HT (€)"],
     ["game_page_url", "URL de la page du jeu"], ["video_url", "URL de la vidéo"], ["long_description", "Description longue"], ["credits", "Mentions des auteurs et crédits"],
   ] },
+  { title: "Fiche produit", fields: SHEET_DETAIL_FIELDS.map((k): [string, string] => [k, FIELD_LABELS[k]]) },
   { title: "Logistique", fields: [
     ["weight_g", "Poids (g)"], ["package_dimensions", "Dimensions du colis"], ["shipping_fee", "Frais de port pour un jeu (€)"], ["shipping_delay", "Délai d'expédition"],
   ] },

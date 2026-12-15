@@ -28,8 +28,8 @@ export const AUTHOR_STATUS_LABELS: Record<AuthorStatus, string> = {
   online: "Fiche en ligne",
 };
 
-type FieldType = "text" | "longtext" | "email" | "url" | "number" | "int" | "bool";
-export const FORM_FIELDS: Record<string, { type: FieldType; max?: number }> = {
+type FieldType = "text" | "longtext" | "email" | "url" | "number" | "int" | "bool" | "choice";
+export const FORM_FIELDS: Record<string, { type: FieldType; max?: number; min?: number; options?: readonly string[] }> = {
   legal_name: { type: "text", max: 200 },
   postal_address: { type: "longtext", max: 500 },
   postal_code: { type: "text", max: 20 },
@@ -49,7 +49,9 @@ export const FORM_FIELDS: Record<string, { type: FieldType; max?: number }> = {
   weight_g: { type: "int" },
   package_dimensions: { type: "text", max: 100 },
   shipping_fee: { type: "number" },
+  // Texte libre historique : conservé tel quel, plus jamais saisi. Le délai se saisit en jours ouvrés.
   shipping_delay: { type: "text", max: 100 },
+  shipping_delay_days: { type: "int", min: 1 },
   location_enabled: { type: "bool" },
   sale_enabled: { type: "bool" },
   location_duration_days: { type: "int" },
@@ -58,6 +60,27 @@ export const FORM_FIELDS: Record<string, { type: FieldType; max?: number }> = {
   location_replacement_price: { type: "number" },
   testimonials: { type: "longtext", max: 5000 },
   other_info: { type: "longtext", max: 5000 },
+  // Fiche produit
+  players_min: { type: "int", min: 1 },
+  players_max: { type: "int", min: 1 },
+  duration_formats: { type: "text", max: 200 },
+  audience_contexts: { type: "longtext", max: 2000 },
+  objectives: { type: "longtext", max: 2000 },
+  box_contents: { type: "longtext", max: 3000 },
+  facilitation_guide: { type: "choice", options: ["yes", "no"] },
+  languages: { type: "text", max: 200 },
+  facilitators_count: { type: "int" },
+  usage_rights: { type: "choice", options: ["internal", "internal_clients", "other"] },
+  usage_rights_other: { type: "longtext", max: 1000 },
+  facilitation_prerequisites: { type: "longtext", max: 2000 },
+  variants: { type: "longtext", max: 2000 },
+  accessibility: { type: "longtext", max: 2000 },
+  publisher: { type: "text", max: 200 },
+  publication_year: { type: "text", max: 50 },
+  isbn: { type: "text", max: 50 },
+  material_format: { type: "text", max: 300 },
+  space_equipment: { type: "longtext", max: 2000 },
+  spare_parts: { type: "longtext", max: 2000 },
 };
 
 export type FormData = Record<string, string | number | boolean | null>;
@@ -89,9 +112,10 @@ export function sanitizeForm(input: unknown): FormData {
     if (key === "sale_enabled" && raw === undefined) { out[key] = true; continue; }
     if (raw === undefined || raw === null || raw === "") { out[key] = def.type === "bool" ? false : null; continue; }
     if (def.type === "bool") { out[key] = raw === true || raw === "true"; continue; }
+    if (def.type === "choice") { out[key] = def.options?.includes(String(raw)) ? String(raw) : null; continue; }
     if (def.type === "number" || def.type === "int") {
       const n = typeof raw === "number" ? raw : Number(String(raw).replace(",", ".").replace(/\s/g, ""));
-      out[key] = Number.isFinite(n) && n >= 0 && n < 1e7 ? (def.type === "int" ? Math.round(n) : Math.round(n * 100) / 100) : null;
+      out[key] = Number.isFinite(n) && n >= (def.min ?? 0) && n < 1e7 ? (def.type === "int" ? Math.round(n) : Math.round(n * 100) / 100) : null;
       continue;
     }
     let s = String(raw).replace(CONTROL, "").trim().slice(0, def.max ?? 500);
@@ -101,6 +125,7 @@ export function sanitizeForm(input: unknown): FormData {
     out[key] = (key === "siren" ? normalizeAuthorSiren(s) : s) || null;
   }
   if (out.location_enabled) out.location_duration_days = 30;
+  if (out.shipping_delay_days === null) out.shipping_delay_days = legacyDelayDays(out.shipping_delay);
   return out;
 }
 
@@ -139,8 +164,70 @@ const REQUIRED: [string, string][] = [
   ["weight_g", "Poids"],
   ["package_dimensions", "Dimensions du colis"],
   ["shipping_fee", "Frais de port"],
-  ["shipping_delay", "Délai d'expédition"],
 ];
+
+// ── Délai d'expédition : nombre de jours ouvrés ; l'ancien texte libre reste lisible et n'est jamais réécrit ──
+/** Jours ouvrés lus dans un ancien texte sans ambiguïté (« 6 », « 3 jours ouvrés »), sinon null. */
+export function legacyDelayDays(text: unknown): number | null {
+  const m = /^(\d{1,3})(?:\s*(?:j|jours?)\s*ouvr[ée]s?)?\.?$/i.exec(String(text ?? "").trim());
+  const n = m ? Number(m[1]) : 0;
+  return n >= 1 ? n : null;
+}
+export function shippingDelayDays(form: FormData): number | null {
+  const raw = form.shipping_delay_days;
+  const n = typeof raw === "number" ? raw : /^\d+$/.test(String(raw ?? "").trim()) ? Number(raw) : NaN;
+  return Number.isInteger(n) && n >= 1 ? n : legacyDelayDays(form.shipping_delay);
+}
+/** « 6 jours ouvrés », sinon l'ancien texte tel qu'il a été saisi. */
+export function shippingDelayLabel(form: FormData): string {
+  const days = shippingDelayDays(form);
+  if (days) return days > 1 ? `${days} jours ouvrés` : "1 jour ouvré";
+  return String(form.shipping_delay ?? "").trim();
+}
+
+// ── Fiche produit : champs dédiés, bloquants uniquement pour une nouvelle soumission ──
+export const CHOICE_LABELS: Record<string, Record<string, string>> = {
+  facilitation_guide: { yes: "Oui", no: "Non" },
+  usage_rights: { internal: "Usage interne uniquement", internal_clients: "Usage interne et chez ses propres clients", other: "Autre, à préciser" },
+};
+const REQUIRED_SHEET: [string, string][] = [
+  ["players_min", "Nombre de joueurs minimum"],
+  ["players_max", "Nombre de joueurs maximum"],
+  ["duration_formats", "Durée et formats"],
+  ["audience_contexts", "Public et contextes d'usage"],
+  ["objectives", "Objectifs du jeu"],
+  ["box_contents", "Contenu exact de la boîte"],
+  ["facilitation_guide", "Guide d'animation fourni (oui ou non)"],
+  ["languages", "Langues disponibles"],
+  ["facilitators_count", "Nombre d'animateur·rices nécessaires"],
+  ["usage_rights", "Droits d'utilisation"],
+];
+const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+
+/** Champs obligatoires de la fiche produit encore vides (les anciennes réponses n'en ont aucun). */
+export function productSheetMissing(form: FormData): string[] {
+  return REQUIRED_SHEET.filter(([k]) => blank(form[k])).map(([, label]) => label);
+}
+/** Incohérences de la fiche produit : toujours refusées, y compris après signature. */
+export function productSheetErrors(form: FormData): string[] {
+  const errors: string[] = [];
+  const min = Number(form.players_min), max = Number(form.players_max);
+  if (!blank(form.players_min) && !blank(form.players_max) && min > max) {
+    errors.push(`Nombre de joueurs : le maximum (${max}) doit être supérieur ou égal au minimum (${min}).`);
+  }
+  if (form.usage_rights === "other" && blank(form.usage_rights_other)) errors.push("Droits d'utilisation : précise le cas « Autre ».");
+  return errors;
+}
+
+/** Valeur lisible d'un champ : choix en clair, délai en jours ouvrés, oui / non. Vide = non renseigné. */
+export function formValueLabel(key: string, form: FormData): string {
+  if (key === "shipping_delay" || key === "shipping_delay_days") return shippingDelayLabel(form);
+  const v = form[key];
+  if (typeof v === "boolean") return v ? "Oui" : "Non";
+  if (blank(v)) return "";
+  if (key === "usage_rights" && v === "other") return `Autre : ${String(form.usage_rights_other ?? "").trim() || "à préciser"}`;
+  return CHOICE_LABELS[key]?.[String(v)] ?? String(v);
+}
 const REQUIRED_LOCATION: [string, string][] = [
   ["location_price_ht", "Tarif de location HT"],
   ["location_late_fee_month", "Pénalité de retard par mois"],
@@ -151,6 +238,8 @@ const REQUIRED_LOCATION: [string, string][] = [
 export function missingForSubmit(form: FormData, files: { kind: string }[]): string[] {
   const absent = (k: string) => form[k] === null || form[k] === undefined || form[k] === "";
   const missing = REQUIRED.filter(([k]) => absent(k)).map(([, l]) => l);
+  if (shippingDelayDays(form) === null) missing.push("Délai d'expédition (nombre de jours ouvrés)");
+  missing.push(...productSheetMissing(form), ...productSheetErrors(form));
   const sirenError = authorSirenError(form.siren);
   if (sirenError) missing.push(sirenError);
   if (form.sale_enabled !== false && absent("price_ht")) missing.push("Prix de vente HT");
@@ -320,6 +409,7 @@ export function signedContractRecipients(input: { signerEmail: unknown; ownerEma
 }
 
 const PS_ESC = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
+const PS_SHORT = (v: unknown) => { const s = String(v ?? "").trim(); return s.length > 300 ? `${s.slice(0, 300)}…` : s; };
 const PS_EUR = (v: unknown) => (typeof v === "number" ? `${v.toLocaleString("fr-FR")} € HT` : "");
 
 /** Email interne « fiche produit à créer » : synthèse du formulaire auteur + lien vers la fiche complète (photos, fichiers). */
@@ -335,10 +425,12 @@ export function productSheetEmail(o: { gameName: string; contractRef: string; fo
     ["Poids", f.weight_g ? `${f.weight_g} g` : ""],
     ["Dimensions du colis", String(f.package_dimensions ?? "")],
     ["Frais de port", PS_EUR(f.shipping_fee)],
-    ["Délai d'expédition", String(f.shipping_delay ?? "")],
+    ["Délai d'expédition", shippingDelayLabel(f)],
     ["Page du jeu", String(f.game_page_url ?? "")],
     ["Vidéo", String(f.video_url ?? "")],
     ["Photos et fichiers", `${o.photoCount} photo(s), ${o.fileCount} fichier(s) au total`],
+    ...SHEET_EMAIL_FIELDS.map((k): [string, string] => [FIELD_LABELS[k] ?? k, PS_SHORT(formValueLabel(k, f))]),
+    ["Fiche produit à compléter", productSheetMissing(f).join(", ")],
   ];
   const list = rows.filter(([, v]) => v.trim()).map(([k, v]) => `<li><strong>${PS_ESC(k)} :</strong> ${PS_ESC(v)}</li>`).join("");
   const subject = `Nouveau jeu signé : fiche produit à créer pour ${o.gameName}`;
@@ -352,8 +444,22 @@ export const FIELD_LABELS: Record<string, string> = {
   legal_rep_first_name: "Prénom du représentant légal", legal_rep_last_name: "Nom du représentant légal", siren: "SIREN", phone: "Téléphone",
   game_name: "Nom du jeu", pitch: "Pitch", game_page_url: "URL de la page du jeu", video_url: "URL de la vidéo",
   long_description: "Description longue", credits: "Mentions des auteurs et crédits", weight_g: "Poids", package_dimensions: "Dimensions du colis",
-  shipping_fee: "Frais de port", shipping_delay: "Délai d'expédition", testimonials: "Témoignages de joueurs", other_info: "Autres infos pour la fiche produit",
+  shipping_fee: "Frais de port", shipping_delay: "Délai d'expédition", shipping_delay_days: "Délai d'expédition", testimonials: "Témoignages de joueurs", other_info: "Autres infos pour la fiche produit",
+  players_min: "Nombre de joueurs minimum", players_max: "Nombre de joueurs maximum", duration_formats: "Durée et formats",
+  audience_contexts: "Public et contextes d'usage", objectives: "Objectifs du jeu", box_contents: "Contenu exact de la boîte",
+  facilitation_guide: "Guide d'animation fourni", languages: "Langues disponibles", facilitators_count: "Nombre d'animateur·rices nécessaires",
+  usage_rights: "Droits d'utilisation", usage_rights_other: "Droits d'utilisation (précision)", facilitation_prerequisites: "Prérequis pour animer",
+  variants: "Variantes du jeu", accessibility: "Accessibilité", publisher: "Éditeur", publication_year: "Année d'édition", isbn: "ISBN",
+  material_format: "Format des cartes ou du matériel", space_equipment: "Place et matériel à prévoir", spare_parts: "Pièces de rechange",
 };
+
+/** Champs de la section « Fiche produit », dans l'ordre du formulaire (la précision des droits est lue avec les droits). */
+export const SHEET_DETAIL_FIELDS = [
+  "players_min", "players_max", "duration_formats", "audience_contexts", "objectives", "box_contents", "facilitation_guide", "languages",
+  "facilitators_count", "usage_rights", "facilitation_prerequisites", "variants", "accessibility", "publisher", "publication_year", "isbn",
+  "material_format", "space_equipment", "spare_parts",
+] as const;
+const SHEET_EMAIL_FIELDS: readonly string[] = SHEET_DETAIL_FIELDS;
 
 /** Longueur maximale d'un champ texte, ou null pour un nombre, une case ou un champ inconnu. */
 export function fieldMax(key: string): number | null {
@@ -430,12 +536,13 @@ export function finalizationStuck(c: { status?: string | null; signed_at?: strin
 
 // ── Fiche produit modifiable après signature (aucun champ contractuel) ──
 export const PRODUCT_SHEET_FIELDS = [
-  "pitch", "long_description", "video_url", "testimonials", "other_info", "weight_g", "package_dimensions", "shipping_fee", "shipping_delay",
+  "pitch", "long_description", "video_url", "testimonials", "other_info", "weight_g", "package_dimensions", "shipping_fee", "shipping_delay_days",
+  ...SHEET_DETAIL_FIELDS, "usage_rights_other",
 ] as const;
 const SHEET_KEYS = new Set<string>(PRODUCT_SHEET_FIELDS);
 
 /** Applique uniquement les champs de fiche produit ; société, SIREN, représentant, prix, commission et location restent intacts. */
-export function mergeProductSheet(current: FormData, input: unknown): { data: FormData; changed: string[]; errors: string[] } {
+export function mergeProductSheet(current: FormData, input: unknown): { data: FormData; changed: string[]; errors: string[]; incomplete: string[] } {
   const src = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const picked: Record<string, unknown> = {};
   for (const key of PRODUCT_SHEET_FIELDS) if (key in src) picked[key] = src[key];
@@ -449,13 +556,18 @@ export function mergeProductSheet(current: FormData, input: unknown): { data: Fo
   }
   if (String(picked.video_url ?? "").trim() && !clean.video_url) errors.push("URL de la vidéo : indique une adresse complète commençant par https://");
   errors.push(...REQUIRED.filter(([k]) => SHEET_KEYS.has(k) && (data[k] === null || data[k] === undefined || data[k] === "")).map(([, label]) => `${label} : ce champ ne peut pas être vide`));
-  return { data, changed, errors };
+  if (!shippingDelayLabel(data)) errors.push("Délai d'expédition : ce champ ne peut pas être vide");
+  errors.push(...productSheetErrors(data));
+  // Les nouveaux champs de fiche produit restent « à compléter » : une ancienne réponse doit pouvoir corriger son pitch.
+  return { data, changed, errors, incomplete: productSheetMissing(data) };
 }
 
 /** Email interne : l'auteur a mis à jour sa fiche produit après signature. */
 export function productSheetUpdatedEmail(o: { gameName: string; contractRef: string; form: FormData; changed: string[]; newPhotos: number; photoCount: number; link: string }) {
   const short = (v: unknown) => { const s = String(v ?? "").trim(); return s.length > 300 ? `${s.slice(0, 300)}…` : s || "(vide)"; };
-  const items = o.changed.map((k) => `<li><strong>${PS_ESC(FIELD_LABELS[k] ?? k)} :</strong> ${PS_ESC(short(o.form[k]))}</li>`);
+  const items = o.changed.map((k) => `<li><strong>${PS_ESC(FIELD_LABELS[k] ?? k)} :</strong> ${PS_ESC(short(formValueLabel(k, o.form)))}</li>`);
+  const incomplete = productSheetMissing(o.form);
+  if (incomplete.length) items.push(`<li><strong>Fiche produit à compléter :</strong> ${PS_ESC(incomplete.join(", "))}</li>`);
   if (o.newPhotos > 0) items.push(`<li><strong>Photos :</strong> ${o.newPhotos} nouvelle(s), ${o.photoCount} au total</li>`);
   const subject = `Fiche produit mise à jour par l'auteur : ${o.gameName}`;
   const html = `<p>Bonjour,</p><p>L'auteur de <strong>${PS_ESC(o.gameName)}</strong> (contrat ${PS_ESC(o.contractRef)}) a mis à jour sa fiche produit. Le contrat et ses conditions ne changent pas.</p><ul>${items.join("")}</ul><p>La fiche produit du site est à mettre à jour à partir de la synthèse du jeu :</p><p><a href="${PS_ESC(o.link)}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:6px;text-decoration:none">Voir la synthèse du jeu</a></p><p style="font-size:12px;color:#666">${PS_ESC(o.link)}</p>`;

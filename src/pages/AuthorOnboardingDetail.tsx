@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthorInvitationDetail, useOnboardingAction } from "@/hooks/useAuthorOnboarding";
-import { weightWarning } from "../../supabase/functions/_shared/author-onboarding";
+import { weightWarning, formValueLabel, productSheetMissing } from "../../supabase/functions/_shared/author-onboarding";
 import { staffOnboarding } from "@/services/authorOnboarding";
 import { AUTHOR_STATUS_LABELS, FORM_SECTIONS } from "@/lib/authorOnboardingLabels";
 
@@ -106,12 +106,12 @@ export default function AuthorOnboardingDetail() {
               <Card key={s.title}><CardHeader><CardTitle className="text-lg">{s.title}</CardTitle></CardHeader>
                 <CardContent><dl className="grid sm:grid-cols-[220px_1fr] gap-x-4 gap-y-2 text-sm">
                   {s.fields.map(([k, label]) => {
-                    const v = form[k];
                     if (s.title === "Location" && k !== "location_enabled" && !form.location_enabled) return null;
                     return [<dt key={`${k}-l`} className="text-muted-foreground">{label}</dt>,
-                      <dd key={`${k}-v`} className="whitespace-pre-wrap break-words">{typeof v === "boolean" ? (v ? "Oui" : "Non") : v === null || v === undefined || v === "" ? "—" : String(v)}</dd>];
+                      <dd key={`${k}-v`} className="whitespace-pre-wrap break-words">{formValueLabel(k, form) || "—"}</dd>];
                   })}
                 </dl>
+                {s.title === "Fiche produit" && productSheetMissing(form).length > 0 && <p role="status" className="text-sm mt-3 border-l-4 border-warning bg-warning/10 px-3 py-2">À compléter par l'auteur : {productSheetMissing(form).join(", ")}.</p>}
                 {s.title === "Logistique" && weightNote && <p role="status" className="text-sm mt-3 border-l-4 border-warning bg-warning/10 px-3 py-2">{weightNote}</p>}
                 </CardContent>
               </Card>

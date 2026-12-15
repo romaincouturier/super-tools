@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,10 +15,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useSignaturePad } from "@/hooks/useSignaturePad";
 import { useJourneyTracking } from "@/hooks/useJourneyTracking";
 import { publicOnboarding, delegateOnboarding, OnboardingError, type PublicOnboarding, type OnboardingFile } from "@/services/authorOnboarding";
-import { authorSirenError, normalizeAuthorSiren, fieldMax, weightWarning } from "../../supabase/functions/_shared/author-onboarding";
+import { authorSirenError, normalizeAuthorSiren, fieldMax, weightWarning, CHOICE_LABELS, legacyDelayDays, productSheetErrors, productSheetMissing } from "../../supabase/functions/_shared/author-onboarding";
 
 type Form = Record<string, string | number | boolean | null>;
-type F = { key: string; label: string; long?: boolean; type?: string; hint?: string; optional?: boolean };
+type F = { key: string; label: string; long?: boolean; type?: string; hint?: string; optional?: boolean; help?: string };
 
 const SELLER: F[] = [
   { key: "legal_name", label: "Raison sociale", hint: "Apparaît dans le contrat" },
@@ -42,7 +43,30 @@ const LOGISTICS: F[] = [
   { key: "weight_g", label: "Poids (grammes)", type: "number" },
   { key: "package_dimensions", label: "Dimensions du colis", hint: "Ex. 50 × 40 × 20 cm" },
   { key: "shipping_fee", label: "Frais de port pour un jeu (€)", type: "number" },
-  { key: "shipping_delay", label: "Délai d'expédition", hint: "Ex. 3 jours ouvrés" },
+  { key: "shipping_delay_days", label: "Délai d'expédition (jours ouvrés)", type: "int", hint: "Nombre de jours ouvrés entre la commande et l'expédition. Ex. 3", help: "Indique un nombre entier de jours ouvrés (du lundi au vendredi, hors jours fériés)." },
+];
+const PRODUCT: F[] = [
+  { key: "players_min", label: "Nombre de joueurs minimum", type: "int", hint: "1 ou plus", help: "Le plus petit nombre de joueurs avec lequel le jeu fonctionne." },
+  { key: "players_max", label: "Nombre de joueurs maximum", type: "int", hint: "Supérieur ou égal au minimum", help: "Le plus grand nombre de joueurs pour une boîte." },
+  { key: "duration_formats", label: "Durée et formats", hint: "Ex. 15 minutes, ou demi-journée / journée complète", help: "Durée d'une partie et formats possibles." },
+  { key: "languages", label: "Langues disponibles", hint: "Ex. français, anglais", help: "Langues dans lesquelles le jeu et son matériel existent." },
+  { key: "audience_contexts", label: "Public et contextes d'usage", long: true, hint: "Ex. managers et équipes projet ; formation, séminaire, début de réunion", help: "À qui s'adresse le jeu et dans quelles situations l'utiliser." },
+  { key: "objectives", label: "Objectifs du jeu", long: true, hint: "Ce que les participant·es apprennent ou vivent.", help: "Ce que les participant·es apprennent ou vivent pendant le jeu." },
+  { key: "box_contents", label: "Contenu exact de la boîte", long: true, hint: "Liste chaque élément avec sa quantité. Ex. 36 cartes, 20 cubes, 1 guide d'animation", help: "Tout ce que le client reçoit, élément par élément, avec les quantités." },
+  { key: "facilitation_guide", label: "Guide d'animation fourni", type: "choice", help: "Indique si un guide d'animation est livré avec le jeu." },
+  { key: "facilitators_count", label: "Nombre d'animateur·rices nécessaires", type: "int", hint: "0 si le jeu se joue sans animateur", help: "Nombre de personnes nécessaires pour animer une partie." },
+  { key: "usage_rights", label: "Droits d'utilisation", type: "choice", help: "Ce que l'acheteur a le droit de faire avec le jeu." },
+];
+const PRODUCT_OPTIONAL: F[] = [
+  { key: "facilitation_prerequisites", label: "Prérequis pour animer", long: true, optional: true, hint: "Ex. formation préalable, connaissance d'une méthode" },
+  { key: "variants", label: "Variantes du jeu", long: true, optional: true, hint: "Autres façons de jouer, versions courtes ou longues" },
+  { key: "accessibility", label: "Accessibilité", long: true, optional: true, hint: "Taille des textes, contrastes, police…" },
+  { key: "publisher", label: "Éditeur", optional: true, hint: "Nom de l'éditeur du jeu" },
+  { key: "publication_year", label: "Année d'édition", optional: true, hint: "Ex. 2024" },
+  { key: "isbn", label: "ISBN", optional: true, hint: "Si le jeu en a un" },
+  { key: "material_format", label: "Format des cartes ou du matériel", optional: true, hint: "Ex. cartes 63 × 88 mm, plateau A3" },
+  { key: "space_equipment", label: "Place et matériel à prévoir", long: true, optional: true, hint: "Ex. une table par équipe, un mur libre, des feutres" },
+  { key: "spare_parts", label: "Pièces de rechange", long: true, optional: true, hint: "Ce qui peut être remplacé et comment l'obtenir" },
 ];
 const LOCATION: F[] = [
   { key: "location_price_ht", label: "Tarif de location HT (€)", type: "number" },
@@ -50,8 +74,8 @@ const LOCATION: F[] = [
   { key: "location_replacement_price", label: "Prix de remplacement (€)", type: "number", hint: "Montant dû si le jeu est perdu ou ne peut plus être utilisé." },
 ];
 const EXTRA: F[] = [
-  { key: "testimonials", label: "Témoignages de joueurs", long: true, optional: true, hint: "Ajoute des retours que tu es autorisé à publier pour donner envie de jouer." },
-  { key: "other_info", label: "Autres infos pour la fiche produit", long: true, optional: true, hint: "Précisions utiles : public, nombre de joueurs, durée, matériel, conseils." },
+  { key: "testimonials", label: "Témoignages de joueurs", long: true, optional: true, hint: "Ajoute des retours que tu es autorisé à publier pour donner envie de jouer. Pour chaque témoignage, indique le prénom, la fonction de la personne et son accord de publication." },
+  { key: "other_info", label: "Autres infos pour la fiche produit", long: true, optional: true, hint: "Tout ce qui n'a pas trouvé sa place dans les autres champs." },
 ];
 
 const HELP: Record<string, string> = {
@@ -74,22 +98,49 @@ function Help({ label, text }: { label: string; text: string }) {
 }
 
 function Field({ f, form, set, disabled }: { f: F; form: Form; set: (k: string, v: string) => void; disabled: boolean }) {
-  const v = form[f.key] === null || form[f.key] === undefined ? "" : String(form[f.key]);
-  const error = f.key === "siren" ? authorSirenError(v) : null;
+  const stored = form[f.key] === null || form[f.key] === undefined ? "" : String(form[f.key]);
+  const isDelay = f.key === "shipping_delay_days";
+  const legacyDelay = isDelay ? String(form.shipping_delay ?? "").trim() : "";
+  // Une ancienne réponse en texte libre reste lisible : « 6 » préremplit 6 jours ouvrés, un autre texte est rappelé sous le champ.
+  const v = isDelay && (form[f.key] === undefined || form[f.key] === null) ? String(legacyDelayDays(legacyDelay) ?? "") : stored;
+  const help = f.help ?? f.hint ?? HELP[f.key] ?? `Indique ${f.label.toLowerCase()} pour préparer la distribution de ton jeu.`;
+  if (f.type === "choice") {
+    const other = fieldMax("usage_rights_other") ?? 1000;
+    const detail = String(form.usage_rights_other ?? "");
+    return (
+      <div className="sm:col-span-2">
+        <div className="flex items-center gap-1"><Label id={`${f.key}-label`}>{f.label} *</Label><Help label={f.label} text={help} /></div>
+        <RadioGroup aria-labelledby={`${f.key}-label`} value={v} disabled={disabled} onValueChange={(next) => set(f.key, next)} className="mt-1">
+          {Object.entries(CHOICE_LABELS[f.key]).map(([value, label]) => (
+            <div key={value} className="flex items-center gap-2"><RadioGroupItem value={value} id={`${f.key}-${value}`} /><Label htmlFor={`${f.key}-${value}`} className="font-normal">{label}</Label></div>
+          ))}
+        </RadioGroup>
+        {f.key === "usage_rights" && v === "other" && <div className="mt-2">
+          <Label htmlFor="usage_rights_other">Précise les droits d'utilisation *</Label>
+          <Textarea id="usage_rights_other" rows={2} value={detail} maxLength={other} disabled={disabled} aria-describedby="usage_rights_other-count" onChange={(e) => set("usage_rights_other", e.target.value)} />
+          <p id="usage_rights_other-count" className={`text-xs mt-1 ${detail.length >= other ? "text-destructive font-medium" : "text-muted-foreground"}`}>{detail.length} / {other} caractères{detail.length >= other ? " : limite atteinte, le texte ne peut pas être plus long." : ""}</p>
+          {!detail.trim() && <p role="alert" className="text-xs text-destructive mt-1">Précise le cas « Autre ».</p>}
+        </div>}
+      </div>
+    );
+  }
+  const error = f.key === "siren" ? authorSirenError(v) : f.key === "players_max" ? productSheetErrors(form).find((m) => m.startsWith("Nombre de joueurs")) ?? null : null;
   const max = fieldMax(f.key);
   const warning = f.key === "weight_g" ? weightWarning(form.weight_g, form.package_dimensions) : null;
   return (
     <div className={f.long ? "sm:col-span-2" : ""}>
-      <div className="flex items-center gap-1"><Label htmlFor={f.key}>{f.label}{f.optional ? <span className="text-muted-foreground font-normal"> (facultatif)</span> : " *"}</Label><Help label={f.label} text={f.hint ?? HELP[f.key] ?? `Indique ${f.label.toLowerCase()} pour préparer la distribution de ton jeu.`} /></div>
+      <div className="flex items-center gap-1"><Label htmlFor={f.key}>{f.label}{f.optional ? <span className="text-muted-foreground font-normal"> (facultatif)</span> : " *"}</Label><Help label={f.label} text={help} /></div>
       {f.long
         ? <Textarea id={f.key} rows={4} value={v} maxLength={max ?? undefined} aria-describedby={max ? `${f.key}-count` : undefined} disabled={disabled || f.key === "author_email"} onChange={(e) => set(f.key, e.target.value)} />
-        : <Input id={f.key} type={f.type === "number" ? "text" : f.type ?? "text"} inputMode={f.key === "siren" ? "numeric" : f.type === "number" ? "decimal" : undefined} value={v} maxLength={f.key === "siren" ? undefined : max ?? undefined} disabled={disabled || f.key === "author_email"} aria-invalid={!!error} aria-describedby={error ? `${f.key}-error` : undefined} onChange={(e) => set(f.key, f.key === "siren" ? normalizeAuthorSiren(e.target.value) : e.target.value)} />}
+        : <Input id={f.key} type={f.type === "number" || f.type === "int" ? "text" : f.type ?? "text"} inputMode={f.key === "siren" || f.type === "int" ? "numeric" : f.type === "number" ? "decimal" : undefined} value={v} maxLength={f.key === "siren" ? undefined : max ?? undefined} disabled={disabled || f.key === "author_email"} aria-invalid={!!error} aria-describedby={error ? `${f.key}-error` : undefined} onChange={(e) => set(f.key, f.key === "siren" ? normalizeAuthorSiren(e.target.value) : f.type === "int" ? e.target.value.replace(/\D/g, "").slice(0, 4) : e.target.value)} />}
       {f.long && max && (
         <p id={`${f.key}-count`} className={`text-xs mt-1 ${v.length >= max ? "text-destructive font-medium" : "text-muted-foreground"}`}>
           {v.length} / {max} caractères{v.length >= max ? " : limite atteinte, le texte ne peut pas être plus long." : ""}
         </p>
       )}
       {error && <p id={`${f.key}-error`} role="alert" className="text-xs text-destructive mt-1">{error}</p>}
+      {isDelay && v && <p className="text-sm mt-1">Affiché : {v === "1" ? "1 jour ouvré" : `${v} jours ouvrés`}</p>}
+      {isDelay && !v && legacyDelay && <p role="status" className="text-sm mt-1 border-l-4 border-warning bg-warning/10 px-3 py-2">Ta réponse précédente : « {legacyDelay} ». Elle est conservée ; indique-la ici en nombre de jours ouvrés.</p>}
       {warning && <p role="status" className="text-sm mt-1 border-l-4 border-warning bg-warning/10 px-3 py-2">{warning}</p>}
       {f.hint && <p className="text-xs text-muted-foreground mt-1">{f.hint}</p>}
     </div>
@@ -269,17 +320,21 @@ function SheetEditor({ token, data, onFiles }: { token: string; data: PublicOnbo
     } finally { setBusy(false); }
   };
   const fields = (list: F[]) => list.map((f) => <Field key={f.key} f={f} form={form} set={set} disabled={busy} />);
+  const incomplete = productSheetMissing(form);
   return (
     <Card>
       <CardHeader><CardTitle className="text-lg">Mettre à jour ma fiche produit</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">Tu peux encore compléter la présentation du jeu, ses photos et sa logistique avec ce lien, jusqu’au {new Date(data.expires_at).toLocaleDateString("fr-FR")}. Le contrat signé et ses conditions (société, prix, commission, location) ne changent pas.</p>
+        <p className="text-sm text-muted-foreground">Tu peux encore compléter la présentation du jeu, sa fiche produit, ses photos et sa logistique avec ce lien, jusqu’au {new Date(data.expires_at).toLocaleDateString("fr-FR")}. Le contrat signé et ses conditions (société, prix, commission, location) ne changent pas.</p>
         <div className="grid sm:grid-cols-2 gap-4">
           {fields(SHEET_GAME)}
           <Files kind="photo" label="Photos (20 maximum, 10 Mo par fichier)" accept="image/png,image/jpeg,image/webp" multiple files={data.files} token={token} disabled={busy} onChange={onFiles} />
+          {fields(PRODUCT)}
+          {fields(PRODUCT_OPTIONAL)}
           {fields(LOGISTICS)}
           {fields(EXTRA)}
         </div>
+        {incomplete.length > 0 && <div role="status" className="border-l-4 border-warning bg-warning/10 px-3 py-2 text-sm"><p className="font-medium mb-1">À compléter pour ta fiche produit (tu peux déjà enregistrer tes autres modifications) :</p><ul className="list-disc pl-5">{incomplete.map((m) => <li key={m}>{m}</li>)}</ul></div>}
         {issues.length > 0 && <div className="border border-destructive rounded p-3 text-sm"><p className="font-medium mb-1">À corriger :</p><ul className="list-disc pl-5">{issues.map((m) => <li key={m}>{m}</li>)}</ul></div>}
         <Button onClick={save} disabled={busy}>{busy ? <Spinner /> : "Enregistrer ma fiche produit"}</Button>
       </CardContent>
@@ -393,6 +448,14 @@ export default function ProposerMonJeu() {
               <Files kind="logo" label="Logo * (PNG, JPG, WebP)" accept="image/png,image/jpeg,image/webp" files={data.files} token={token} disabled={!editable} onChange={(files) => setData({ ...data, files })} />
               <Files kind="photo" label="Photos * (20 maximum, 10 Mo par fichier)" accept="image/png,image/jpeg,image/webp" multiple files={data.files} token={token} disabled={!editable} onChange={(files) => setData({ ...data, files })} />
               <Files kind="pdf" label="PDF de présentation (si pas d'URL)" accept="application/pdf" multiple files={data.files} token={token} disabled={!editable} onChange={(files) => setData({ ...data, files })} />
+            </CardContent>
+          </Card>
+          <Card><CardHeader><CardTitle className="text-lg">Fiche produit</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">Ces informations alimentent la fiche de ton jeu dans la boutique : plus elles sont précises, mieux le jeu se vend.</p>
+              <div className="grid sm:grid-cols-2 gap-4">{PRODUCT.map((f) => <Field key={f.key} f={f} form={form} set={set} disabled={!editable} />)}</div>
+              <p className="text-sm font-medium pt-2">Pour aller plus loin</p>
+              <div className="grid sm:grid-cols-2 gap-4">{PRODUCT_OPTIONAL.map((f) => <Field key={f.key} f={f} form={form} set={set} disabled={!editable} />)}</div>
             </CardContent>
           </Card>
           {section("Logistique", LOGISTICS)}

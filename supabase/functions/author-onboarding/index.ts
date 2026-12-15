@@ -23,7 +23,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { buildJourneyEvents, LEGAL_BLOCK } from "../_shared/signature-helpers.ts";
 import {
   INVITATION_DAYS, OTP_TTL_MS, sanitizeForm, missingForSubmit, fileKindAllowed, formatCommission,
-  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetEmail, textLimitErrors, gamePhotoFields, normalizeJourneyEvents, mergeProductSheet, productSheetUpdatedEmail, type FormData as AuthorForm,
+  buildContractPayload, distributorContractImage, parseDelegateInput, delegateRepresentative, otpSendRefusal, otpCheckRefusal, frDateParis, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, signerFirstName, signedContractRecipients, productSheetEmail, textLimitErrors, gamePhotoFields, normalizeJourneyEvents, mergeProductSheet, productSheetUpdatedEmail, shippingDelayLabel, type FormData as AuthorForm,
 } from "../_shared/author-onboarding.ts";
 import { inviteGameAuthor, sendAuthorInvitation, InvitationError, invitationDraft, randomToken, appBase, publicLink } from "../_shared/author-invitation.ts";
 
@@ -363,7 +363,7 @@ serve(async (req) => {
         if (saveErr) throw saveErr;
         const { error: gameErr } = await db.from("games").update({
           description: d.long_description, pitch: d.pitch, video_url: d.video_url, weight_g: d.weight_g,
-          package_dimensions: d.package_dimensions, shipping_fee: d.shipping_fee, shipping_delay: d.shipping_delay,
+          package_dimensions: d.package_dimensions, shipping_fee: d.shipping_fee, shipping_delay: shippingDelayLabel(d),
         }).eq("id", inv.game_id);
         if (gameErr) throw gameErr;
         const photoCount = await syncGamePhotos(db, inv);
@@ -527,7 +527,7 @@ async function recopyToRecords(db: Db, inv: Db, f: AuthorForm, files: Db[]) {
   await db.from("games").update({
     title: f.game_name, description: f.long_description, pitch: f.pitch, credits: f.credits, video_url: f.video_url,
     proposed_price_ht: f.sale_enabled === false ? null : f.price_ht, weight_g: f.weight_g, package_dimensions: f.package_dimensions,
-    shipping_fee: f.shipping_fee, shipping_delay: f.shipping_delay, logo_url: logoPath,
+    shipping_fee: f.shipping_fee, shipping_delay: shippingDelayLabel(f), logo_url: logoPath,
     secondary_author_email: f.author_email,
     location_enabled: loc,
     ...(loc ? {

@@ -587,3 +587,10 @@
 - [x] Essai réel dans le brouillon sur des données d'exemple (actions générées, écran des formations).
 - [ ] Après acceptation du brouillon : vérifier sur les vraies formations (formation en ligne du 08/12, intra Cimade) et le volume d'actions « Supports à envoyer » ; mail du récap non généré dans le brouillon.
 - [ ] À confirmer par Romain : contrôles supports / prix / identité limités aux formations terminées depuis le 01/06/2026.
+
+## Formulaire auteur : champs de fiche produit (2026-12-15)
+- [x] Section « Fiche produit » (10 champs obligatoires, 9 facultatifs) dans le formulaire public, la mise à jour après signature, la page équipe et les deux emails internes ; stockage dans `author_onboarding_responses.data`, aucune colonne ajoutée.
+- [x] Délai d'expédition en jours ouvrés (`shipping_delay_days`), ancien texte conservé et lisible ; aide des témoignages complétée.
+- [x] Essai réel dans le brouillon (nouveau dossier, ancien dossier signé, page équipe), données d'essai retirées.
+- [ ] Non essayés : soumission complète jusqu'au contrat, envoi réel des deux emails internes (contenu vérifié par tests seulement).
+- [ ] Après acceptation du brouillon : sur le jeu Objectif Lean, le délai « 6 » enregistré sur la fiche du jeu passera à « 6 jours ouvrés » à la prochaine mise à jour de sa fiche par l'auteur ; la page équipe l'affiche déjà ainsi.

@@ -4,15 +4,23 @@ import {
   otpSendRefusal, otpCheckRefusal, reminderDue, authorPostalAddress, invitationGameTitle, invitationGameName, authorSirenError, distributorContractImage,
   signerFirstName, signedContractRecipients, productSheetUserId,
   FORM_FIELDS, fieldMax, textLimitErrors, weightWarning, parsePackageDimensions, gamePhotoFields, normalizeJourneyEvents,
-  finalizationStuck, mergeProductSheet, PRODUCT_SHEET_FIELDS, productSheetUpdatedEmail,
+  finalizationStuck, mergeProductSheet, PRODUCT_SHEET_FIELDS, productSheetUpdatedEmail, productSheetEmail as sheetEmail,
+  productSheetMissing, productSheetErrors, shippingDelayLabel, shippingDelayDays, formValueLabel,
 } from "./author-onboarding";
 
-const complete = () => sanitizeForm({
+/** Réponse d'avant la section « Fiche produit » : aucun des nouveaux champs, délai en texte libre. */
+const legacyInput = {
   legal_name: "Lean SAS", postal_address: "1 rue X", postal_code: "75001", city: "Paris", siren: "540035854", legal_rep_first_name: "Édouard", legal_rep_last_name: "Vuillemin",
   phone: "0600000000", game_name: "Lean TPS", author_email: "e@x.fr", pitch: "p", price_ht: "1 200",
   long_description: "d", credits: "c", weight_g: 4000, package_dimensions: "50x40x20", shipping_fee: 25, shipping_delay: "3 jours",
   game_page_url: "https://x.fr",
-});
+};
+const sheet = {
+  players_min: 4, players_max: 12, duration_formats: "Demi-journée", audience_contexts: "Managers ; formation", objectives: "Vivre le flux tiré",
+  box_contents: "36 cartes, 20 cubes, 1 guide d'animation", facilitation_guide: "yes", languages: "Français", facilitators_count: 0, usage_rights: "internal",
+  shipping_delay_days: 3,
+};
+const complete = () => sanitizeForm({ ...legacyInput, ...sheet });
 const files = [{ kind: "logo" }, { kind: "photo" }];
 
 describe("author onboarding", () => {
@@ -345,5 +353,115 @@ describe("fiche produit modifiable après signature", () => {
     expect(mail.html).toContain("&lt;b&gt;Nouveau&lt;/b&gt; pitch");
     expect(mail.html).toContain("2 nouvelle(s), 8 au total");
     expect(mail.html).toContain("DIST-2026-004");
+  });
+});
+
+describe("section « Fiche produit » du formulaire auteur", () => {
+  it("accepte une fiche complète, 0 animateur compris", () => {
+    expect(missingForSubmit(complete(), files)).toEqual([]);
+    expect(complete().facilitators_count).toBe(0);
+  });
+  it("refuse un minimum de joueurs supérieur au maximum", () => {
+    const f = sanitizeForm({ ...legacyInput, ...sheet, players_min: 8, players_max: 4 });
+    expect(missingForSubmit(f, files)).toEqual(["Nombre de joueurs : le maximum (4) doit être supérieur ou égal au minimum (8)."]);
+    expect(productSheetErrors({ players_min: "4", players_max: "4" })).toEqual([]);
+    expect(productSheetErrors({ players_min: "10", players_max: "9" })).toHaveLength(1);
+  });
+  it("liste chaque champ obligatoire manquant à la soumission", () => {
+    expect(missingForSubmit(sanitizeForm(legacyInput), files)).toEqual([
+      "Délai d'expédition (nombre de jours ouvrés)",
+      "Nombre de joueurs minimum", "Nombre de joueurs maximum", "Durée et formats", "Public et contextes d'usage", "Objectifs du jeu",
+      "Contenu exact de la boîte", "Guide d'animation fourni (oui ou non)", "Langues disponibles", "Nombre d'animateur·rices nécessaires", "Droits d'utilisation",
+    ]);
+  });
+  it("n'invente aucune valeur par défaut pour le guide d'animation et refuse 0 joueur", () => {
+    const f = sanitizeForm({ ...legacyInput, ...sheet, facilitation_guide: undefined, players_min: 0 });
+    expect(f.facilitation_guide).toBeNull();
+    expect(missingForSubmit(f, files)).toEqual(["Nombre de joueurs minimum", "Guide d'animation fourni (oui ou non)"]);
+    expect(sanitizeForm({ facilitation_guide: "peut-être", usage_rights: "tout" })).toMatchObject({ facilitation_guide: null, usage_rights: null });
+  });
+  it("refuse « Autre » sans précision et l'accepte avec", () => {
+    const other = sanitizeForm({ ...legacyInput, ...sheet, usage_rights: "other" });
+    expect(missingForSubmit(other, files)).toEqual(["Droits d'utilisation : précise le cas « Autre »."]);
+    const detailed = sanitizeForm({ ...legacyInput, ...sheet, usage_rights: "other", usage_rights_other: "Usage en école uniquement" });
+    expect(missingForSubmit(detailed, files)).toEqual([]);
+    expect(formValueLabel("usage_rights", detailed)).toBe("Autre : Usage en école uniquement");
+    expect(formValueLabel("usage_rights", complete())).toBe("Usage interne uniquement");
+    expect(formValueLabel("facilitation_guide", complete())).toBe("Oui");
+  });
+  it("refuse un texte trop long au lieu de le couper", () => {
+    expect(textLimitErrors({ box_contents: "a".repeat(3001) })[0]).toContain("Contenu exact de la boîte : 3001 caractères pour 3000 maximum");
+    expect(mergeProductSheet(complete(), { objectives: "o".repeat(2001) }).errors[0]).toContain("Objectifs du jeu");
+  });
+});
+
+describe("délai d'expédition en jours ouvrés", () => {
+  it("affiche « 6 » et un nombre saisi en jours ouvrés", () => {
+    expect(shippingDelayLabel({ shipping_delay: "6" })).toBe("6 jours ouvrés");
+    expect(shippingDelayLabel({ shipping_delay_days: 1 })).toBe("1 jour ouvré");
+    expect(shippingDelayLabel({ shipping_delay_days: "8", shipping_delay: "6" })).toBe("8 jours ouvrés");
+    expect(formValueLabel("shipping_delay", { shipping_delay: "6" })).toBe("6 jours ouvrés");
+  });
+  it("garde lisible un ancien texte, sans le réécrire ni l'effacer", () => {
+    expect(shippingDelayLabel({ shipping_delay: "3 jours ouvrés" })).toBe("3 jours ouvrés");
+    expect(shippingDelayLabel({ shipping_delay: "Sous 2 semaines" })).toBe("Sous 2 semaines");
+    expect(shippingDelayDays({ shipping_delay: "Sous 2 semaines" })).toBeNull();
+    expect(shippingDelayDays({ shipping_delay: "3 jours" })).toBeNull();
+    const saved = sanitizeForm({ ...legacyInput, shipping_delay: "Sous 2 semaines", shipping_delay_days: "5" });
+    expect(saved.shipping_delay).toBe("Sous 2 semaines");
+    expect(shippingDelayLabel(saved)).toBe("5 jours ouvrés");
+    const r = mergeProductSheet(sanitizeForm({ ...legacyInput, shipping_delay: "6" }), { shipping_delay_days: "8" });
+    expect(r.data.shipping_delay).toBe("6");
+    expect(shippingDelayLabel(r.data)).toBe("8 jours ouvrés");
+  });
+  it("reprend « 6 » comme 6 jours ouvrés à l'enregistrement d'un brouillon", () => {
+    expect(sanitizeForm({ shipping_delay: "6" }).shipping_delay_days).toBe(6);
+    expect(sanitizeForm({ shipping_delay: "Sous 2 semaines" }).shipping_delay_days).toBeNull();
+  });
+});
+
+describe("ancienne réponse sans les champs de fiche produit", () => {
+  // Objectif Lean : réponse signée avant la section « Fiche produit », délai saisi « 6 ».
+  const old = () => ({ ...sanitizeForm({ ...legacyInput, shipping_delay: "6" }), shipping_delay_days: undefined }) as ReturnType<typeof sanitizeForm>;
+  it("se lit sans planter : champs vides, délai lisible", () => {
+    const f = old();
+    for (const key of ["players_min", "usage_rights", "facilitation_guide", "box_contents"]) expect(formValueLabel(key, f)).toBe("");
+    expect(formValueLabel("shipping_delay", f)).toBe("6 jours ouvrés");
+    expect(productSheetMissing(f)).toHaveLength(10);
+  });
+  it("enregistre une correction du pitch après signature, champs neufs signalés « à compléter » sans bloquer", () => {
+    const r = mergeProductSheet(old(), { pitch: "Un pitch corrigé." });
+    expect(r.errors).toEqual([]);
+    expect(r.changed).toEqual(["pitch"]);
+    expect(r.incomplete).toContain("Nombre de joueurs minimum");
+    expect(r.incomplete).toHaveLength(10);
+    expect(r.data.shipping_delay).toBe("6");
+  });
+  it("complète la fiche produit après signature et refuse une incohérence", () => {
+    const r = mergeProductSheet(old(), { ...sheet, shipping_delay_days: undefined });
+    expect(r.errors).toEqual([]);
+    expect(r.incomplete).toEqual([]);
+    expect(r.changed).toContain("players_max");
+    expect(mergeProductSheet(old(), { players_min: 9, players_max: 3 }).errors[0]).toContain("Nombre de joueurs");
+    expect(mergeProductSheet(old(), { usage_rights: "other" }).errors[0]).toContain("« Autre »");
+  });
+  it("garde les nouveaux champs hors du contrat", () => {
+    const payload = JSON.stringify(buildContractPayload({ reference: "T", form: complete(), commissionRate: 0.15, date: new Date(), distributorSignature: "s" }));
+    for (const text of ["36 cartes", "Vivre le flux tiré", "Demi-journée"]) expect(payload).not.toContain(text);
+  });
+  it("résume la fiche produit dans les emails internes, anciens dossiers compris", () => {
+    const created = sheetEmail({ gameName: "Lean TPS", contractRef: "DIST-1", form: complete(), photoCount: 1, fileCount: 2, link: "https://x/1" });
+    expect(created.html).toContain("Contenu exact de la boîte :</strong> 36 cartes, 20 cubes, 1 guide d&#39;animation".replace("&#39;", "'"));
+    expect(created.html).toContain("Droits d'utilisation :</strong> Usage interne uniquement");
+    expect(created.html).toContain("Délai d'expédition :</strong> 3 jours ouvrés");
+    expect(created.html).not.toContain("Fiche produit à compléter");
+    const legacyMail = sheetEmail({ gameName: "Objectif Lean", contractRef: "DIST-4", form: old(), photoCount: 1, fileCount: 2, link: "https://x/1" });
+    expect(legacyMail.html).toContain("Délai d'expédition :</strong> 6 jours ouvrés");
+    expect(legacyMail.html).toContain("Fiche produit à compléter :</strong> Nombre de joueurs minimum");
+    const r = mergeProductSheet(old(), { usage_rights: "internal_clients", shipping_delay_days: 4 });
+    const updated = productSheetUpdatedEmail({ gameName: "Objectif Lean", contractRef: "DIST-4", form: r.data, changed: r.changed, newPhotos: 0, photoCount: 3, link: "https://x/1" });
+    expect(updated.html).toContain("Droits d'utilisation :</strong> Usage interne et chez ses propres clients");
+    expect(updated.html).toContain("Délai d'expédition :</strong> 4 jours ouvrés");
+    expect(updated.html).toContain("Fiche produit à compléter");
   });
 });
