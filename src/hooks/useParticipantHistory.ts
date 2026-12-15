@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabase-helpers";
 import { accentTolerantPattern, nameMatchesWords, searchWords } from "@/lib/trainingSearch";
 
 export interface ParticipantTraining {
@@ -53,22 +54,25 @@ export function useParticipantHistory() {
       // Search participants by email or name
       const isEmail = trimmed.includes("@");
       const words = searchWords(trimmed);
-      let participantQuery = supabase
-        .from("training_participants")
-        .select("*, trainings!training_participants_training_id_fkey(id, training_name, start_date, end_date)")
-        .order("added_at", { ascending: false });
+      // Motif large (une voyelle = un joker) : lu par pages, sinon le plafond de 1000 lignes masque des inscrits
+      const { data: candidates, error: searchError } = await fetchAllRows((from, to) => {
+        let participantQuery = supabase
+          .from("training_participants")
+          .select("*, trainings!training_participants_training_id_fkey(id, training_name, start_date, end_date)")
+          .order("added_at", { ascending: false })
+          .order("id", { ascending: true });
 
-      if (isEmail) {
-        participantQuery = participantQuery.ilike("email", `%${trimmed}%`);
-      } else {
-        // Chaque mot dans le prénom ou le nom ; motif large, affiné ci-dessous sans accents
-        for (const word of words) {
-          const pattern = accentTolerantPattern(word);
-          participantQuery = participantQuery.or(`first_name.ilike.${pattern},last_name.ilike.${pattern}`);
+        if (isEmail) {
+          participantQuery = participantQuery.ilike("email", `%${trimmed}%`);
+        } else {
+          // Chaque mot dans le prénom ou le nom ; affiné ci-dessous sans accents
+          for (const word of words) {
+            const pattern = accentTolerantPattern(word);
+            participantQuery = participantQuery.or(`first_name.ilike.${pattern},last_name.ilike.${pattern}`);
+          }
         }
-      }
-
-      const { data: candidates, error: searchError } = await participantQuery;
+        return participantQuery.range(from, to);
+      });
       if (searchError) throw searchError;
 
       const participants = isEmail
