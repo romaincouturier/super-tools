@@ -594,3 +594,11 @@
 - [x] Essai réel dans le brouillon (nouveau dossier, ancien dossier signé, page équipe), données d'essai retirées.
 - [ ] Non essayés : soumission complète jusqu'au contrat, envoi réel des deux emails internes (contenu vérifié par tests seulement).
 - [ ] Après acceptation du brouillon : sur le jeu Objectif Lean, le délai « 6 » enregistré sur la fiche du jeu passera à « 6 jours ouvrés » à la prochaine mise à jour de sa fiche par l'auteur ; la page équipe l'affiche déjà ainsi.
+
+## Présentiel avec cours en ligne : compte et mail d'accès comme l'e-learning (2026-12-16)
+- [x] Rattachement d'un cours : compte + un seul mail d'accès par participant, formateur inchangé, fonction réservée à l'équipe.
+- [x] Ajout d'un participant à une formation avec cours rattaché : même parcours ; rien sans cours.
+- [x] Registre tu / vous de la session dans `enroll_lms_learner` ; quota levé pour le service et les administrateurs.
+- [x] Filet de sécurité sur la page de connexion et la redemande de lien (compte créé pour une personne inscrite).
+- [ ] Non essayé : envoi réel d'un mail d'accès (tests automatiques seulement). À faire après acceptation sur une formation de test.
+- [ ] Après acceptation : redéployer `mcp-server` ; décider du rattrapage des 7 participants de La Cimade sans compte (aucun envoi automatique).

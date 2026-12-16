@@ -7,7 +7,7 @@ import { wrapEmailHtml } from "../_shared/templates.ts";
 import { renderEditableEmail, ctaButton } from "../_shared/editable-email.ts";
 import { EDITABLE_EMAIL_DEFAULTS } from "../_shared/editable-email-defaults.ts";
 import { generateHash, getClientIp } from "../_shared/crypto.ts";
-import { passwordResetLink } from "../_shared/password-reset.ts";
+import { passwordLinkForLearner } from "../_shared/learner-account.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 
@@ -57,7 +57,9 @@ serve(async (req: Request) => {
       );
     }
 
-    const baseResetLink = await passwordResetLink(supabaseClient, email);
+    // Filet de sécurité : une personne inscrite à une formation mais encore sans
+    // compte le reçoit ici, puis son lien. Réponse identique dans tous les cas.
+    const baseResetLink = await passwordLinkForLearner(supabaseClient, email);
     const resetLink = baseResetLink && typeof course === "string" && COURSE_ID.test(course)
       ? `${baseResetLink}&course=${course.toLowerCase()}`
       : baseResetLink;

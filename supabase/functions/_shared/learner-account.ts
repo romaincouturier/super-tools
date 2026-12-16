@@ -151,6 +151,9 @@ export async function sendLearnerAccessEmail(
     formal?: boolean | null;
     hasLives?: boolean;
     community?: TrainingCommunity;
+    /** Rattache l'envoi à la formation dans le journal des emails. */
+    trainingId?: string;
+    participantId?: string;
   } = {},
 ): Promise<{ sent: boolean; kind?: LearnerAccessEmailKind }> {
   const normalized = normalizeLearnerEmail(email);
@@ -230,6 +233,8 @@ export async function sendLearnerAccessEmail(
     subject,
     html,
     _emailType: kind === "course_access" ? "learner_course_access_email" : "learner_access_email",
+    ...(opts.trainingId && { _trainingId: opts.trainingId }),
+    ...(opts.participantId && { _participantId: opts.participantId }),
   });
 
   if (!result.success && opts.strict) {
@@ -258,4 +263,22 @@ export async function sendRegisteredLearnerAccessEmail(
   const result = await sendLearnerAccessEmail(admin, normalized, { ...opts, accountCreated: created, strict: true, quotaExempt });
   if (!result.sent) throw new Error("L'email d'accès n'a pas été envoyé : vérifiez le quota et la création du lien");
   return { ...result, accountCreated: created };
+}
+
+/**
+ * Lien de création de mot de passe pour une redemande anonyme (mot de passe
+ * oublié, première connexion). Une personne inscrite à une formation ou à un
+ * cours mais sans compte reçoit son compte à ce moment-là, sans mot de passe.
+ * Renvoie null pour une adresse inconnue : l'appelant répond le même message
+ * dans tous les cas et ne révèle rien.
+ */
+export async function passwordLinkForLearner(admin: SupabaseClient, email: string): Promise<string | null> {
+  const normalized = normalizeLearnerEmail(email);
+  if (!isUsableLearnerEmail(normalized)) return null;
+  const link = await passwordResetLink(admin, normalized);
+  if (link) return link;
+  const { data: known, error } = await admin.rpc("is_known_learner", { p_email: normalized });
+  if (error || known !== true) return null;
+  const { created } = await ensureLearnerAccount(admin, normalized);
+  return created ? await passwordResetLink(admin, normalized) : null;
 }

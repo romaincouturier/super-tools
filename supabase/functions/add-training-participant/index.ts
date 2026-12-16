@@ -24,6 +24,7 @@ import { verifyAuth } from "../_shared/supabase-client.ts";
 import { ensureLearnerAccount, resolveTrainingAccess, sendLearnerAccessEmail } from "../_shared/learner-account.ts";
 import { normalizeTypeStagiaireBpf } from "./bpf.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
+import { linkedCourseId, notifyCourseAccess } from "../_shared/training-course-access.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -156,8 +157,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const apiKeyHeader = req.headers.get("apikey") ?? "";
   const isServiceRole = authHeader === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
     || apiKeyHeader === SUPABASE_SERVICE_ROLE_KEY;
+  let callerId: string | null = null;
   if (!isServiceRole) {
     const user = await verifyAuth(authHeader);
+    callerId = user?.id ?? null;
     if (!user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
@@ -208,7 +211,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const isDraft = (body as { draft?: boolean }).draft === true;
     const { data: training } = await admin
       .from("trainings")
-      .select("is_free, excluded_from_bpf_and_audit")
+      .select("is_free, excluded_from_bpf_and_audit, supports_type, supports_lms_course_id")
       .eq("id", trainingId)
       .maybeSingle();
     const isFreeTraining = training?.is_free === true;
@@ -595,6 +598,33 @@ Deno.serve(async (req: Request): Promise<Response> => {
         elearningAccessSent = sent;
       } catch (err) {
         console.error("[add-training-participant] sendLearnerAccessEmail:", err);
+      }
+    }
+
+    // Présentiel ou classe virtuelle dont les supports sont un cours : même
+    // parcours (compte + un seul mail d'accès), une fois par formation et par
+    // cours. Sans cours rattaché, rien ne change.
+    const courseId = isElearning ? null : linkedCourseId(training);
+    if (courseId) {
+      try {
+        let quotaExempt = isServiceRole;
+        if (!quotaExempt && callerId) {
+          const { data: isAdmin } = await admin.rpc("is_admin", { _user_id: callerId });
+          quotaExempt = isAdmin === true;
+        }
+        const notice = await notifyCourseAccess(admin, {
+          trainingId,
+          courseId,
+          email,
+          participantId,
+          access: await resolveTrainingAccess(admin, trainingId),
+          quotaExempt,
+          via: "participant_added",
+        });
+        elearningAccessSent = notice.status === "sent";
+        if (notice.status === "failed") console.error("[add-training-participant] accès au cours rattaché:", notice.error);
+      } catch (err) {
+        console.error("[add-training-participant] accès au cours rattaché:", err);
       }
     }
 

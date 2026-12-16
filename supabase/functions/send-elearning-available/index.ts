@@ -11,12 +11,21 @@ import { sendTemplatedEmail } from "../_shared/email-helpers.ts";
 import { tuVousSuffix } from "../_shared/email-helpers.ts";
 import { getAppUrls } from "../_shared/app-urls.ts";
 import { appendEmailParam, resolveSupportsUrlBase } from "../_shared/supports-url.ts";
+import { resolveTrainingAccess } from "../_shared/learner-account.ts";
+import { linkedCourseId, notifyCourseAccess } from "../_shared/training-course-access.ts";
+import { resolveCourseNoticeCaller } from "./access.ts";
 
 /**
  * Informe les participants (et le formateur) qu'un contenu e-learning vient
  * d'être rattaché aux supports d'une formation.
  *
  * Déclenché automatiquement depuis la fiche formation lors du rattachement.
+ *
+ * Cours LMS rattaché : chaque participant suit le parcours e-learning (compte
+ * créé si besoin, puis un seul mail d'accès : création du mot de passe ou accès
+ * au cours). Le mail « Un contenu en ligne est disponible » ne part plus qu'au
+ * formateur, et aux participants quand le contenu est un simple lien externe.
+ *
  * Idempotent : un même destinataire n'est prévenu qu'une fois par formation
  * et par support (clé de log = email:trainingId:supportKey).
  */
@@ -41,6 +50,9 @@ serve(async (req) => {
   if (corsResponse) return corsResponse;
 
   try {
+    const caller = await resolveCourseNoticeCaller(req);
+    if (!caller.allowed) return createErrorResponse("Accès refusé", 403);
+
     let body: Record<string, unknown> = {};
     try {
       const raw = await req.text();
@@ -57,7 +69,7 @@ serve(async (req) => {
     const { data: training, error: tErr } = await supabase
       .from("trainings")
       .select(
-        "id, training_name, format_formation, supports_url, supports_lms_course_id, participants_formal_address, trainer_id",
+        "id, training_name, format_formation, supports_type, supports_url, supports_lms_course_id, participants_formal_address, trainer_id",
       )
       .eq("id", trainingId)
       .maybeSingle();
@@ -128,7 +140,28 @@ serve(async (req) => {
 
     const results: { email: string; status: string; error?: string }[] = [];
 
+    // Cours rattaché (hors lien explicite) : compte + mail d'accès par participant.
+    const courseId = overrideUrl ? null : linkedCourseId(training);
+    const access = courseId ? await resolveTrainingAccess(supabase, trainingId) : null;
+
     for (const recipient of recipients) {
+      if (courseId && access && recipient.role === "participant") {
+        // Un échec reste isolé : les participants suivants sont traités.
+        const notice = await notifyCourseAccess(supabase, {
+          trainingId,
+          courseId,
+          email: recipient.email,
+          participantId: recipient.participantId,
+          access,
+          quotaExempt: caller.quotaExempt,
+          via: "course_linked",
+        });
+        if (notice.status === "failed") console.error(`send-elearning-available: échec accès ${recipient.participantId}: ${notice.error}`);
+        if (notice.status !== "skipped") results.push({ email: recipient.email, status: notice.status, error: notice.error });
+        if (notice.status === "sent") await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+
       const logKey = `${recipient.email}:${trainingId}:${supportKey}`;
       const { data: existing } = await supabase
         .from("activity_logs")

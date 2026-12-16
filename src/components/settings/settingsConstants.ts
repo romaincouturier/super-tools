@@ -849,7 +849,7 @@ Bonne formation !`,
   elearning_available: {
     name: "Contenu e-learning ajouté à une formation",
     timing: "before",
-    sendingInfo: "📤 Envoyé automatiquement aux participants et au formateur dès qu'un contenu e-learning est rattaché aux supports de la formation (une seule fois par personne et par contenu)",
+    sendingInfo: "📤 Envoyé automatiquement au formateur dès qu'un cours en ligne est rattaché aux supports de la formation (une seule fois par contenu). Les participants reçoivent à la place le mail d'accès à SuperTilt Academy (création du mot de passe ou accès au cours).",
     subject: {
       tu: "Un contenu en ligne est disponible pour \"{{training_name}}\"",
       vous: "Un contenu en ligne est disponible pour \"{{training_name}}\"",

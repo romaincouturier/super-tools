@@ -54,7 +54,7 @@ const SupportsSection = ({
   const { data: courses = [], isLoading: loadingCourses } = useCourses();
   // Notification automatique des participants et du formateur (idempotente
   // côté serveur : une seule fois par personne et par contenu rattaché).
-  const notifyElearning = useEdgeFunction<{ sent: number; already_sent: number }>(
+  const notifyElearning = useEdgeFunction<{ sent: number; already_sent: number; failed?: number }>(
     "send-elearning-available",
     { silentOnError: true },
   );
@@ -159,8 +159,10 @@ const SupportsSection = ({
           toast({
             title: notified.sent > 0 ? "Participants prévenus" : "Personne à prévenir",
             description: notified.sent > 0
-              ? `${notified.sent} email(s) d'information envoyé(s) (participants et formateur).`
-              : "Tout le monde avait déjà été informé de ce contenu en ligne.",
+              ? `${notified.sent} email(s) envoyé(s) : accès au cours pour les participants, information pour le formateur.${notified.failed ? ` ${notified.failed} envoi(s) en échec, à relancer.` : ""}`
+              : notified.failed
+                ? `${notified.failed} envoi(s) en échec : aucun email d'accès n'est parti.`
+                : "Tout le monde avait déjà été informé de ce contenu en ligne.",
           });
         }
       }

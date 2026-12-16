@@ -72,7 +72,9 @@ describe("send-password-reset", () => {
     expect(source).not.toMatch(/redirectTo/);
   });
 
-  it("construit le lien avec passwordResetLink", () => {
-    expect(source).toContain("passwordResetLink(supabaseClient, email)");
+  it("construit le lien avec passwordLinkForLearner, qui s'appuie sur passwordResetLink", () => {
+    expect(source).toContain("passwordLinkForLearner(supabaseClient, email)");
+    const helper = readFileSync("supabase/functions/_shared/learner-account.ts", "utf8");
+    expect(helper).toMatch(/export async function passwordLinkForLearner[\s\S]*passwordResetLink\(admin, normalized\)/);
   });
 });

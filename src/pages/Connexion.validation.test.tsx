@@ -66,4 +66,25 @@ describe("Boutons toujours actifs des écrans de connexion", () => {
     expect(h.invoke).toHaveBeenCalledWith({ email: "marie@example.fr", course });
     expect(screen.getByRole("link", { name: "Revenir à la connexion" })).toHaveAttribute("href", `/connexion?course=${course}`);
   });
+
+  it("filet de sécurité : sans compte reconnu, la personne peut demander son lien de création de mot de passe", async () => {
+    h.resolve.mockResolvedValue("unknown");
+    open("/connexion?email=Nadia%40Example.org", <Connexion />);
+    expect(await screen.findByRole("link", { name: "Recevoir un lien pour créer mon mot de passe" }))
+      .toHaveAttribute("href", "/connexion/mot-de-passe-oublie?email=nadia%40example.org");
+  });
+
+  it("filet de sécurité : compte sans mot de passe, le lien « Créer mon mot de passe » reprend l'adresse", async () => {
+    open("/connexion?email=paul%40example.org", <Connexion />);
+    expect(await screen.findByRole("link", { name: "Créer mon mot de passe" }))
+      .toHaveAttribute("href", "/connexion/mot-de-passe-oublie?email=paul%40example.org");
+  });
+
+  it("la demande de lien répond la même chose que l'adresse existe ou non", async () => {
+    h.invoke.mockResolvedValue(null);
+    open("/connexion/mot-de-passe-oublie?email=inconnu%40example.org", <ConnexionMotDePasseOublie />);
+    fireEvent.click(screen.getByRole("button", { name: "Recevoir le lien" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("E-mail envoyé. Pensez à regarder vos indésirables.");
+    expect(h.invoke).toHaveBeenCalledWith({ email: "inconnu@example.org" });
+  });
 });

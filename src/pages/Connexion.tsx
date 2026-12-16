@@ -140,6 +140,11 @@ export default function Connexion() {
 
   const signupPath = next?.startsWith("/.lovable/oauth/consent?") ? `/academy/inscription?next=${encodeURIComponent(next)}` : withAcademyCourse("/academy/inscription", courseId);
   const forgotPath = withAcademyCourse("/connexion/mot-de-passe-oublie", courseId);
+  // Première connexion après une formation : la demande de lien part avec
+  // l'adresse déjà saisie. La page suivante répond la même chose à tout le monde.
+  const createPasswordPath = normalizedEmail
+    ? withAcademyCourse(`/connexion/mot-de-passe-oublie?email=${encodeURIComponent(normalizedEmail)}`, courseId)
+    : forgotPath;
   const typeEmail = (value: string) => { setEmail(value); setMissing(null); };
   const typePassword = (value: string) => { setPassword(value); setMissing(null); };
 
@@ -200,6 +205,9 @@ export default function Connexion() {
               <AuthButton busy={submitting}>Se connecter</AuthButton>
               <AuthError>{missing ?? (attempts.isBlocked ? null : errorMsg)}</AuthError>
             </form>
+            <p className="academy-auth-alt">
+              Première connexion ? <Link to={createPasswordPath} className="academy-auth-link">Créer mon mot de passe</Link>
+            </p>
           </>
         )}
 
@@ -212,6 +220,10 @@ export default function Connexion() {
               professionnelle. Sinon, créez un compte gratuit pour commencer.
             </AuthLead>
             <div className="academy-auth-form">
+              <p className="academy-auth-alt">
+                Vous êtes inscrit·e à une formation ?{" "}
+                <Link to={createPasswordPath} className="academy-auth-link">Recevoir un lien pour créer mon mot de passe</Link>
+              </p>
               <Button asChild className="academy-primary academy-signup-submit">
                 <Link to={signupPath}>Créer un compte gratuitement <AuthArrow /></Link>
               </Button>
@@ -266,6 +278,9 @@ export default function Connexion() {
               <AuthButton busy={submitting}>Se connecter</AuthButton>
               <AuthError>{missing ?? errorMsg}</AuthError>
             </form>
+            <p className="academy-auth-alt">
+              Première connexion ? <Link to={createPasswordPath} className="academy-auth-link">Créer mon mot de passe</Link>
+            </p>
           </>
         )}
       </AuthCard>

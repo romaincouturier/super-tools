@@ -15,6 +15,8 @@ export const POST_TRAINING_CHECKS_SINCE = "2026-06-01";
 export const SUPPORT_EMAIL_TYPES = ["thank_you", "elearning_available_email_sent"] as const;
 /** Pour une formation en ligne dont le support est le cours : l'envoi de l'accès au cours. */
 export const COURSE_ACCESS_EMAIL_TYPES = ["welcome", "learner_course_access_email", "learner_access_email"] as const;
+/** Formation non e-learning avec un cours rattaché : mail d'accès au cours envoyé au participant. */
+export const LINKED_COURSE_ACCESS_EMAIL_TYPES = ["learner_course_access_email", "learner_access_email"] as const;
 
 export interface PostTrainingRow {
   id: string;
@@ -127,6 +129,9 @@ export function supportsNotSent(training: PostTrainingRow, sentEmailTypes: Set<s
   if (SUPPORT_EMAIL_TYPES.some((t) => sent.has(t))) return false;
   const courseIsTheSupport = training.format_formation === "e_learning" && !!training.supports_lms_course_id;
   if (courseIsTheSupport && COURSE_ACCESS_EMAIL_TYPES.some((t) => sent.has(t))) return false;
+  // Présentiel ou classe virtuelle dont les supports sont un cours : le mail
+  // d'accès au cours (rattaché à la formation) vaut remise des supports, pas la convocation.
+  if (training.supports_lms_course_id && LINKED_COURSE_ACCESS_EMAIL_TYPES.some((t) => sent.has(t))) return false;
   return true;
 }
 

@@ -37,7 +37,7 @@ async function loadFormulaContext(db: Db, course: Db, emails: string[]) {
     : { data: [], error: null };
   if (fErr) throw new Error(fErr.message);
   const { data: sessions, error: sErr } = await db.from("trainings")
-    .select("id, training_name, start_date, end_date, session_type").eq("supports_lms_course_id", course.id).eq("is_cancelled", false).order("start_date");
+    .select("id, training_name, start_date, end_date, session_type, participants_formal_address").eq("supports_lms_course_id", course.id).eq("is_cancelled", false).order("start_date");
   if (sErr) throw new Error(sErr.message);
   const sessionIds = (sessions || []).map((t: Db) => t.id);
   const { data: parts, error: pErr } = sessionIds.length && emails.length
@@ -47,6 +47,19 @@ async function loadFormulaContext(db: Db, course: Db, emails: string[]) {
   const wanted = new Set(emails);
   const participations = (parts || []).filter((p: Db) => wanted.has(String(p.email).toLowerCase()) && !p.repositioned_to_training_id);
   return { formulas: (formulas || []) as Array<{ id: string; name: string; coaching_sessions_count: number | null }>, sessions: sessions || [], participations };
+}
+
+/**
+ * Registre tu / vous du mail d'accès : celui de la session reliée au cours à
+ * laquelle l'apprenant participe (la session demandée, sinon la plus récente).
+ * Sans participation, null : le mail garde le registre par défaut.
+ */
+export function learnerSessionFormal(email: string, participations: Db[], sessions: Db[], trainingId?: string): boolean | null {
+  const mine = participations.filter((p: Db) => String(p.email).toLowerCase() === email.toLowerCase());
+  const ids = new Set(mine.map((p: Db) => p.training_id));
+  const linked = sessions.filter((t: Db) => ids.has(t.id));
+  const session = linked.find((t: Db) => t.id === trainingId) ?? linked[linked.length - 1];
+  return session?.participants_formal_address ?? null;
 }
 
 export async function enrollLmsLearner(db: Db, input: EnrollInput, log: Log, actorEmail: string): Promise<string> {
@@ -133,7 +146,8 @@ export async function enrollLmsLearner(db: Db, input: EnrollInput, log: Log, act
     for (const e of valid) {
       try {
         const { created } = await ensureLearnerAccount(db, e);
-        const { sent, kind } = await sendLearnerAccessEmail(db, e, { trainingName: course.title, courseId: course.id, accountCreated: created });
+        const formal = learnerSessionFormal(e, ctx.participations, ctx.sessions, input.training_id);
+        const { sent, kind } = await sendLearnerAccessEmail(db, e, { trainingName: course.title, courseId: course.id, accountCreated: created, formal });
         if (sent) await db.from("activity_logs").insert({ action_type: "learner_access_email_sent", recipient_email: e,
           details: { course_id: course.id, course_title: course.title, via: "mcp", actor: actorEmail } });
         emailResults.push({ email: e, sent, kind, account_created: created });
