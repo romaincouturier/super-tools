@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { LmsCompletionNetworkError } from "@/lib/lmsCompletionError";
 
 // Errors we never want to send — browser quirks and noise that are not
 // actionable application bugs.
@@ -14,6 +15,7 @@ const DENY_URLS = [
   /^chrome-extension:\/\//i,
   /^moz-extension:\/\//i,
   /^safari-(web-)?extension:\/\//i,
+  /^iabjs:\/\//i,
 ];
 
 const BOT_USER_AGENT = /bot|crawler|spider|crawling|headless|lighthouse|pingdom|gtmetrix|slurp/i;
@@ -27,9 +29,9 @@ let initialized = false;
 function isFromBrowserExtension(event: Sentry.ErrorEvent): boolean {
   const frames =
     event.exception?.values?.flatMap((value) => value.stacktrace?.frames ?? []) ?? [];
-  return frames.some(
-    (frame) => typeof frame.filename === "string" && /extension:\/\//i.test(frame.filename),
-  );
+  const filenames = frames.map((frame) => frame.filename).filter((name): name is string => typeof name === "string" && !!name);
+  return filenames.some((name) => /extension:\/\//i.test(name)) ||
+    (filenames.length > 0 && filenames.every((name) => /^iabjs:\/\//i.test(name)));
 }
 
 function start(dsn: string): void {
@@ -124,6 +126,11 @@ const alreadyCaptured = new WeakSet<object>();
 export function reportHandledError(err: unknown, extra?: Record<string, unknown>): void {
   if (err instanceof Error) {
     if (alreadyCaptured.has(err)) return;
+    if (err instanceof LmsCompletionNetworkError) {
+      alreadyCaptured.add(err);
+      Sentry.addBreadcrumb({ category: "lms-completion", message: err.message, level: "warning", data: extra });
+      return;
+    }
     // Refus de quota interne : protection attendue, affichée à l'utilisateur, pas un bug.
     if (err.message.startsWith("Quota interne atteint")) {
       Sentry.addBreadcrumb({ category: "handled-error", message: err.message, level: "warning" });

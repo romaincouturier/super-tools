@@ -1,5 +1,10 @@
 # Roadmap
 
+## Alertes Sentry Instagram et complétion LMS (2026-12-16)
+- [x] Exclure les piles iabjs et vérifier la conservation des erreurs applicatives, y compris les piles mixtes.
+- [x] Retenter deux fois les échecs réseau de complétion idempotente ; message clair, aucune avance ni progression optimiste en échec, même après dépôt.
+- [x] Régressions et capture serveur vérifiées par tests ; lecteur vérifié avec échanges réseau simulés (succès, coupure persistante, erreur serveur), sans modifier de leçon ni envoyer d'événement réel. Vérification sur Android réel à faire par Romain.
+
 ## Image annotée LMS (2026-12-14)
 - [x] Bulle au-dessus de tous les points, autres points atténués, position et hauteur limitées à l’image ; aucune donnée ni autre bloc modifié.
 - [x] Vérifications navigateur sur le lecteur isolé à 1280/390/320 px : chevauchement du point 3, bords, texte long défilable, fermeture et redimensionnement ; 6 tests et 104 contrôles réussis. Aucun cours existant ouvert pendant ce contrôle.

@@ -345,10 +345,9 @@ export default function LmsCoursePlayer() {
       });
       return true;
     } catch (err) {
-      toast({
+      toastError(toast, err instanceof Error ? err.message : "Réessayez dans un instant.", {
         title: "Progression non enregistrée",
-        description: err instanceof Error ? err.message : "Réessayez dans un instant.",
-        variant: "destructive",
+        cause: err,
       });
       return false;
     }
@@ -379,7 +378,7 @@ export default function LmsCoursePlayer() {
     depositCountRef.current = { lessonId: selectedLessonId, count: myDeposits.length };
     if (!previous || previous.lessonId !== selectedLessonId) return;
     if (myDeposits.length > previous.count && !completedIds.has(selectedLessonId) && courseId && learnerEmail && !isPreview) {
-      markComplete.mutate({ course_id: courseId, lesson_id: selectedLessonId, learner_email: learnerEmail });
+      void handleMarkComplete();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myDeposits.length, myDepositLoading, selectedLessonId]);

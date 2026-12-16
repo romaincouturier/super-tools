@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeEdge } from "@/lib/invokeEdge";
+import { isLmsCompletionNetworkError, LmsCompletionNetworkError } from "@/lib/lmsCompletionError";
 import { useToast } from "@/hooks/use-toast";
 import type { Database } from "@/integrations/supabase/types";
 import type {
@@ -383,40 +384,48 @@ export class LearnerSessionExpiredError extends Error {
 export function useMarkLessonComplete() {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always",
+    retry: (failureCount, error) => failureCount < 2 && isLmsCompletionNetworkError(error),
+    retryDelay: (attempt) => 500 * (attempt + 1),
     mutationFn: async (input: { course_id: string; lesson_id: string; learner_email: string }) => {
-      const client = supabase;
-      // Les policies de lms_progress identifient l'apprenant par le JWT : sans
-      // session valide (jeton expiré, lien ?email= ouvert hors connexion),
-      // l'écriture est refusée en 42501. On rafraîchit la session et on retente.
-      const { data: { session } } = await client.auth.getSession();
-      if (!session || (session.expires_at ?? 0) * 1000 < Date.now() + 30_000) {
-        const { data: refreshed } = await client.auth.refreshSession();
-        if (!refreshed.session) throw new LearnerSessionExpiredError();
+      try {
+        const client = supabase;
+        // Les policies de lms_progress identifient l'apprenant par le JWT : sans
+        // session valide (jeton expiré, lien ?email= ouvert hors connexion),
+        // l'écriture est refusée en 42501. On rafraîchit la session et on retente.
+        const { data: { session } } = await client.auth.getSession();
+        if (!session || (session.expires_at ?? 0) * 1000 < Date.now() + 30_000) {
+          const { data: refreshed } = await client.auth.refreshSession();
+          if (!refreshed.session) throw new LearnerSessionExpiredError();
+        }
+        const write = () => client
+          .from("lms_progress")
+          .upsert(
+            {
+              course_id: input.course_id,
+              lesson_id: input.lesson_id,
+              learner_email: input.learner_email,
+              status: "completed",
+              completed_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            } as LmsProgressInsert,
+            { onConflict: "lesson_id,learner_email" }
+          )
+          .select()
+          .single();
+        let { data, error } = await write();
+        if (error?.code === "42501") {
+          const { data: refreshed } = await client.auth.refreshSession();
+          if (!refreshed.session) throw new LearnerSessionExpiredError();
+          ({ data, error } = await write());
+          if (error?.code === "42501") throw new LearnerSessionExpiredError();
+        }
+        if (error) throw error;
+        return data;
+      } catch (error) {
+        if (isLmsCompletionNetworkError(error)) throw new LmsCompletionNetworkError();
+        throw error;
       }
-      const write = () => client
-        .from("lms_progress")
-        .upsert(
-          {
-            course_id: input.course_id,
-            lesson_id: input.lesson_id,
-            learner_email: input.learner_email,
-            status: "completed",
-            completed_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          } as LmsProgressInsert,
-          { onConflict: "lesson_id,learner_email" }
-        )
-        .select()
-        .single();
-      let { data, error } = await write();
-      if (error?.code === "42501") {
-        const { data: refreshed } = await client.auth.refreshSession();
-        if (!refreshed.session) throw new LearnerSessionExpiredError();
-        ({ data, error } = await write());
-        if (error?.code === "42501") throw new LearnerSessionExpiredError();
-      }
-      if (error) throw error;
-      return data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["lms-progress"] });
