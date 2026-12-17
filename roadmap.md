@@ -1,5 +1,17 @@
 # Roadmap
 
+## Déplacements : mode de transport, agenda, parking, taxi, frais (2026-12-16, dans un brouillon, rien en ligne avant acceptation)
+- [x] Déplacements par dossier (formation, mission, événement) : dates, lieu, mode, nuit sur place, horaires, statut, notes, « pas de déplacement ». Vérifié à l'écran sur une formation à dates éclatées.
+- [x] Checklist selon le mode, rattachée au déplacement ; points génériques train et hôtel non cochés remplacés ; nouveaux dossiers sans « Train réservé » ni « Hôtel réservé » d'office.
+- [x] Parking : paragraphe dans l'email logistique en voiture (tu et vous), texte à copier sinon, relance à J-7. Envoi réel de l'email non exécuté.
+- [x] Google Agenda : créneaux [Option], mise à jour des mêmes événements, modification et suppression, rappel taxi. Échec d'agenda signalé avec relance, vérifié à l'écran. Écriture réelle dans un agenda non essayée (aucun agenda connecté dans le brouillon).
+- [x] Changement de date, de lieu ou annulation : déplacement « à modifier », agenda corrigé après validation. Vérifié à l'écran (changement de date, validation, annulation).
+- [x] Alertes quotidiennes : une ligne par déplacement, clôture automatique vérifiée ; rappel hebdomadaire calculé sur la date de chaque déplacement.
+- [x] Frais : justificatif privé, à refacturer, refacturé, kilomètres, totaux par déplacement et par dossier. Vérifié à l'écran.
+- [x] Sauvegardes et tables consultables par l'assistant.
+- [ ] Outils de l'assistant (MCP) : écrits et testés, mais pas encore branchés sur le serveur MCP (branchement suspendu dans ce brouillon) ; à faire depuis la conversation principale après acceptation, avec redéploiement.
+- [ ] Écrans mission et événement, et mobile : non vérifiés à l'écran (même section que la formation).
+
 ## Alertes Sentry Instagram et complétion LMS (2026-12-16)
 - [x] Exclure les piles iabjs et vérifier la conservation des erreurs applicatives, y compris les piles mixtes.
 - [x] Retenter deux fois les échecs réseau de complétion idempotente ; message clair, aucune avance ni progression optimiste en échec, même après dépôt.

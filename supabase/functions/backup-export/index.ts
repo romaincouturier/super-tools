@@ -147,6 +147,8 @@ const TABLES_TO_BACKUP = [
   "mission_deliverable_sends",
   "mission_documents",
   "event_documents",
+  "travel_trips",
+  "travel_expenses",
   "mission_email_drafts",
   "mission_media",
   "mission_page_comments",

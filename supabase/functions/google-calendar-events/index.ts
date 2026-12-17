@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { refreshGoogleAccessToken } from "../_shared/google-oauth.ts";
+import { getCalendarAccessToken, googleCalendarApi } from "../_shared/google-calendar-client.ts";
 
 // Toujours nécessaires ici : l'échange initial du code d'autorisation reste
 // propre à cette fonction, seul le refresh est mutualisé.
@@ -523,6 +524,46 @@ serve(async (req: Request): Promise<Response> => {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // Actions : modifier ou supprimer un événement personnel de l'agenda.
+    // Jamais d'invité, de lien Meet ni de notification à des tiers (sendUpdates=none).
+    if (action === "update-event" || action === "delete-event") {
+      const json = (data: unknown, status = 200) =>
+        new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const authHeader = req.headers.get("Authorization");
+      if (!authHeader?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+      const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      const { data: userData, error: userError } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
+      if (userError || !userData.user) return json({ error: "Unauthorized" }, 401);
+
+      const body = await req.json().catch(() => ({}));
+      const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+      if (!eventId) return json({ error: "Missing required field: eventId" }, 400);
+
+      let api;
+      try {
+        api = googleCalendarApi(await getCalendarAccessToken(supabase, userData.user.id));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : "Google Agenda indisponible" }, 503);
+      }
+      try {
+        if (action === "delete-event") {
+          await api.remove(eventId);
+          return json({ success: true });
+        }
+        const { summary, description, location, startDateTime, endDateTime } = body;
+        if (!summary || !startDateTime || !endDateTime) {
+          return json({ error: "Missing required fields: summary, startDateTime, endDateTime" }, 400);
+        }
+        const id = await api.update(eventId, {
+          summary: String(summary), description: String(description ?? ""), location: location ? String(location) : undefined,
+          start: String(startDateTime), end: String(endDateTime), popup: body.popupReminder === true,
+        });
+        return json({ id });
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : "Google Agenda indisponible" }, 502);
+      }
     }
 
     return new Response(JSON.stringify({ error: "Invalid action" }), {

@@ -62,6 +62,7 @@ import SendToContentBoardButton from "@/components/events/SendToContentBoardButt
 import AddEventToGoogleCalendarButton from "@/components/events/AddEventToGoogleCalendarButton";
 
 import { LogisticsChecklist } from "@/components/shared/LogisticsChecklist";
+import { TravelTripsSection } from "@/components/travel/TravelTripsSection";
 
 const EventDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -485,6 +486,15 @@ const EventDetail = () => {
                 isRemote={event.location_type === "visio"}
                 startDate={event.event_date}
               />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Déplacement : seulement pour un événement sur place */}
+        {event.location_type !== "visio" && (
+          <Card>
+            <CardContent className="pt-6">
+              <TravelTripsSection entityType="event" entityId={event.id} />
             </CardContent>
           </Card>
         )}

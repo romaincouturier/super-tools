@@ -5,6 +5,7 @@ import { formatSentDateTime } from "@/lib/dateFormatters";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useToast } from "@/hooks/use-toast";
 import { LogisticsChecklist } from "@/components/shared/LogisticsChecklist";
+import { TravelTripsSection } from "@/components/travel/TravelTripsSection";
 import { User as UserIconLucide } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -292,6 +293,15 @@ const FormationDetailInfo = ({
       <div className="border rounded-lg p-3 bg-muted/30">
         <LogisticsChecklist entityType="training" entityId={training.id} format={training.format_formation} sessionType={training.session_type} startDate={training.start_date} hideConventionTasks={training.excluded_from_bpf_and_audit === true} />
       </div>
+      {training.format_formation !== "e_learning" && training.format_formation !== "classe_virtuelle" && (
+        <div className="border rounded-lg p-3 bg-muted/30">
+          <TravelTripsSection
+            entityType="training"
+            entityId={training.id}
+            parkingInLogisticsEmail={isPresentiel && !!training.sponsor_email && !isInterSession && !(training as unknown as { logistics_email_sent_at?: string | null }).logistics_email_sent_at} /* demo-safe: garde d'affichage, valeur non rendue */
+          />
+        </div>
+      )}
 
       {/* Links */}
       {training.program_file_url && (

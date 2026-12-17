@@ -5,6 +5,8 @@ import { getSigniticSignature } from "../_shared/signitic.ts";
 import { processTemplate } from "../_shared/templates.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { isConventionTask } from "../_shared/logistics-convention.ts";
+import { pendingTripBookings, travelCoveredIds } from "../_shared/travel-trips.ts";
+import { isGenericTravelItem, tripDatesLabel, type TravelTrip } from "../_shared/travel-rules.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatDateFr as formatDate } from "../_shared/date-utils.ts";
@@ -136,15 +138,19 @@ async function fetchPendingChecklists(
   entityIds: string[],
   // Formations exclues du BPF et de l'audit : pas de tâche convention.
   noConventionIds: Set<string> = new Set(),
+  // Dossiers dont le train et l'hôtel sont suivis par les déplacements.
+  travelCovered: Set<string> = new Set(),
 ): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
   if (entityIds.length === 0) return map;
 
   const { data: items, error } = await supabase
     .from("logistics_checklist_items")
-    .select("entity_id, label, is_done, due_date, notify_days_before")
+    .select("entity_id, label, is_done, due_date, notify_days_before, legacy_field")
     .eq("entity_type", entityType)
     .in("entity_id", entityIds)
+    // Les points d'un déplacement sont rappelés avec ce déplacement, sur sa propre date.
+    .is("trip_id", null)
     .limit(2000);
 
   if (error) {
@@ -157,6 +163,8 @@ async function fetchPendingChecklists(
     if (!map.has(it.entity_id)) map.set(it.entity_id, []);
     if (it.is_done) continue;
     if (noConventionIds.has(it.entity_id) && isConventionTask(it.label)) continue;
+    // Train et hôtel génériques : suivis par les déplacements, pas rappelés deux fois.
+    if (travelCovered.has(it.entity_id) && isGenericTravelItem(it)) continue;
     // Un item avec échéance et délai d'alerte n'est rappelé qu'une fois sa
     // fenêtre ouverte, comme dans _shared/daily-data-fetchers.ts.
     if (it.due_date && it.notify_days_before !== null && it.notify_days_before !== undefined) {
@@ -204,6 +212,17 @@ serve(async (req) => {
 
     const results: ReminderResult[] = [];
 
+    // Réservations à faire par déplacement, calculées sur la date de chaque déplacement
+    // et non sur le début du dossier (une mission déjà commencée garde ses rappels).
+    const todayIso = now.toISOString().split("T")[0];
+    const tripBookings = await pendingTripBookings(supabase, todayIso, threeMonthsFromNow.toISOString().split("T")[0]);
+    const tripLines = (type: "training" | "mission", id: string): string[] =>
+      tripBookings
+        .filter((b) => b.trip.entity_type === type && b.trip.entity_id === id)
+        .map((b) => `déplacement ${tripDatesLabel(b.trip.start_date, b.trip.end_date)} (${b.labels.map((l) => l.toLowerCase()).join(", ")})`);
+    const firstTrip = (type: "training" | "mission", id: string): TravelTrip | undefined =>
+      tripBookings.find((b) => b.trip.entity_type === type && b.trip.entity_id === id)?.trip;
+
     // ─── TRAININGS ───────────────────────────────────────────────────────
     const { data: trainings, error: trainingsError } = await supabase
       .from("trainings")
@@ -224,11 +243,13 @@ serve(async (req) => {
 
     console.log(`Found ${trainings?.length || 0} upcoming trainings to evaluate`);
 
+    const trainingCovered = await travelCoveredIds(supabase, "training", (trainings || []).map((t: any) => t.id));
     const trainingChecklists = await fetchPendingChecklists(
       supabase,
       "training",
       (trainings || []).map((t: any) => t.id),
       new Set((trainings || []).filter((t: any) => t.excluded_from_bpf_and_audit === true).map((t: any) => t.id)),
+      trainingCovered,
     );
 
     for (const training of (trainings || [])) {
@@ -263,11 +284,12 @@ serve(async (req) => {
 
       if (fromChecklist !== undefined) {
         // Checklist is the source of truth: only pending items are reminded.
-        bookingItems = fromChecklist;
+        bookingItems = [...fromChecklist, ...tripLines("training", training.id)];
         needsRestaurant = fromChecklist.some((l) => /restaurant/i.test(l));
       } else {
-        const needsHotel = !training.hotel_booked;
-        const needsTrain = !training.train_booked && daysUntil <= 60;
+        const ownTravel = trainingCovered.has(training.id);
+        const needsHotel = !training.hotel_booked && !ownTravel;
+        const needsTrain = !training.train_booked && daysUntil <= 60 && !ownTravel;
         const isInterEntreprise = training.format_formation === "inter-entreprises";
         needsRestaurant = isInterEntreprise && !training.restaurant_booked && daysUntil <= 14;
 
@@ -275,6 +297,7 @@ serve(async (req) => {
         if (needsTrain) bookingItems.push("le train");
         if (needsHotel) bookingItems.push("l'hôtel");
         if (needsRestaurant) bookingItems.push("le restaurant");
+        bookingItems.push(...tripLines("training", training.id));
       }
 
       if (bookingItems.length === 0) continue;
@@ -322,36 +345,58 @@ serve(async (req) => {
       console.error("Error fetching missions:", missionsError);
     }
 
+    // Missions déjà commencées : retenues dès qu'un de leurs déplacements à venir reste à réserver.
+    const missionList: any[] = [...(missions || [])];
+    const startedIds = [...new Set(tripBookings.filter((b) => b.trip.entity_type === "mission").map((b) => b.trip.entity_id))]
+      .filter((id) => !missionList.some((m) => m.id === id));
+    if (startedIds.length > 0) {
+      const { data: started, error: startedError } = await supabase
+        .from("missions")
+        .select("id, title, start_date, location, client_name, train_booked, hotel_booked, status, created_by")
+        .in("id", startedIds)
+        .in("status", ["not_started", "in_progress"]);
+      if (startedError) console.error("Error fetching started missions:", startedError);
+      missionList.push(...(started || []));
+    }
+
     console.log(`Found ${missions?.length || 0} upcoming missions to evaluate`);
 
+    const missionCovered = await travelCoveredIds(supabase, "mission", missionList.map((m: any) => m.id));
     const missionChecklists = await fetchPendingChecklists(
       supabase,
       "mission",
-      (missions || []).map((m: any) => m.id),
+      missionList.map((m: any) => m.id),
+      new Set(),
+      missionCovered,
     );
 
     const adminEmail = await getSenderEmail();
     const adminFullName = await getSenderName();
     const adminFirstName = adminFullName.split(" ")[0];
 
-    for (const mission of (missions || [])) {
-      if (!mission.location) continue;
+    for (const mission of missionList) {
+      const nextTrip = firstTrip("mission", mission.id);
+      if (!mission.location && !nextTrip) continue;
 
-      const missionDate = new Date(mission.start_date);
+      // La date de référence est celle du prochain déplacement à réserver, sinon le début de la mission.
+      const referenceDate = nextTrip?.start_date ?? mission.start_date;
+      const missionDate = new Date(referenceDate);
       const daysUntil = Math.ceil((missionDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
       const fromChecklist = missionChecklists.get(mission.id);
       let bookingItems: string[];
 
       if (fromChecklist !== undefined) {
-        bookingItems = fromChecklist;
+        bookingItems = [...fromChecklist, ...tripLines("mission", mission.id)];
       } else {
-        const needsHotel = !mission.hotel_booked;
-        const needsTrain = !mission.train_booked && daysUntil <= 60;
+        const ownTravel = missionCovered.has(mission.id);
+        const needsHotel = !mission.hotel_booked && !ownTravel;
+        const needsTrain = !mission.train_booked && daysUntil <= 60 && !ownTravel;
 
         bookingItems = [];
         if (needsTrain) bookingItems.push("le train");
         if (needsHotel) bookingItems.push("l'hôtel");
+        bookingItems.push(...tripLines("mission", mission.id));
       }
 
       if (bookingItems.length === 0) continue;
@@ -363,9 +408,9 @@ serve(async (req) => {
           entityName: mission.title,
           recipientEmail: adminEmail,
           recipientFirstName: adminFirstName,
-          location: mission.location,
+          location: nextTrip?.location || mission.location,
           clientName: mission.client_name || "Client",
-          startDate: mission.start_date,
+          startDate: referenceDate,
           daysUntil,
           bookingItems,
         },

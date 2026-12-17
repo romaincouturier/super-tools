@@ -542,6 +542,19 @@ serve(async (req) => {
       });
     }
 
+    // 16b. Déplacements : une action par déplacement (ou par bloc en présentiel sans déplacement),
+    // close automatiquement dès que l'alerte disparaît (check-daily-actions-completion).
+    for (const line of data.travelAlerts) {
+      actions.push({
+        category: "deplacements",
+        title: `🧳 ${line.title}${line.location ? ` (${line.location})` : ""}`,
+        description: line.text.charAt(0).toUpperCase() + line.text.slice(1),
+        link: `${appUrl}/${pathMapLogistics[line.entityType]}/${line.entityId}?deplacement=${line.tripId ?? line.start}#deplacements`,
+        entityType: "travel_alert", entityId: line.key,
+        assignedTo: line.assignedTo, scope: "perUser",
+      });
+    }
+
     // 17. SuperTilt — order_items à valider / reçues / dropshipping
     for (const v of data.supertiltAlerts) {
       const ageDays = Math.max(0, Math.floor((new Date(today).getTime() - new Date(v.createdAt).getTime()) / 86400000));

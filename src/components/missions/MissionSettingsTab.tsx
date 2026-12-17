@@ -20,6 +20,7 @@ import { TagsInput } from "@/components/ui/tags-input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LocationInput } from "@/components/shared/LocationInput";
 import { LogisticsChecklist } from "@/components/shared/LogisticsChecklist";
+import { TravelTripsSection } from "@/components/travel/TravelTripsSection";
 import EmojiPickerButton from "@/components/ui/emoji-picker-button";
 import AssignedUserSelector from "@/components/formations/AssignedUserSelector";
 import MissionContacts, { type ContactSuggestion } from "./MissionContacts";
@@ -182,6 +183,11 @@ const MissionSettingsTab = ({
       {/* Logistics checklist (replaces the train/hotel buttons UI) */}
       <div className="border rounded-lg p-3 bg-muted/30">
         <LogisticsChecklist entityType="mission" entityId={missionId} startDate={startDate} />
+      </div>
+
+      {/* Déplacements : un par venue, ajout libre */}
+      <div className="border rounded-lg p-3 bg-muted/30">
+        <TravelTripsSection entityType="mission" entityId={missionId} />
       </div>
 
       {/* Assigned user */}

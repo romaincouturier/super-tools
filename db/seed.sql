@@ -315,3 +315,19 @@ INSERT INTO public.logistics_checklist_items (id, entity_type, entity_id, label,
 INSERT INTO public.logistics_checklist_items (id, entity_type, entity_id, label, position, due_date, notify_days_before) VALUES ('aa720000-0000-4000-8000-000000000003', 'training', 'aa700000-0000-4000-8000-000000000004', 'Convention signée reçue', 2, '2026-12-10', 0) ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.logistics_checklist_items (id, entity_type, entity_id, label, position, due_date, notify_days_before) VALUES ('aa720000-0000-4000-8000-000000000004', 'training', 'aa700000-0000-4000-8000-000000000004', 'Salle réservée', 3, '2026-12-10', 0) ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.logistics_checklist_items (id, entity_type, entity_id, label, position, due_date, notify_days_before) VALUES ('aa720000-0000-4000-8000-000000000005', 'training', 'aa700000-0000-4000-8000-000000000005', 'Envoyer la convention de formation au client', 0, '2026-12-10', 0) ON CONFLICT (id) DO NOTHING;
+
+-- Déplacements : une formation en présentiel à dates éclatées (deux blocs), avec ses points génériques train et hôtel,
+-- une mission déjà commencée et un événement sur place.
+INSERT INTO public.trainings (id, training_name, client_name, location, evaluation_link, created_by, start_date, end_date, session_type, format_formation, session_format, sponsor_email, sponsor_first_name) VALUES ('aa700000-0000-4000-8000-000000000008', 'Faciliter l''intelligence collective (dates éclatées, exemple)', 'Client exemple', 'Lyon', '', 'aa100000-0000-4000-8000-000000000004', '2027-01-19', '2027-02-03', 'intra', 'intra', 'presentiel', 'commanditaire@example.com', 'Claire') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.training_schedules (id, training_id, day_date, start_time, end_time) VALUES
+  ('aa730000-0000-4000-8000-000000000001', 'aa700000-0000-4000-8000-000000000008', '2027-01-19', '09:00', '17:30'),
+  ('aa730000-0000-4000-8000-000000000002', 'aa700000-0000-4000-8000-000000000008', '2027-01-20', '09:00', '17:30'),
+  ('aa730000-0000-4000-8000-000000000003', 'aa700000-0000-4000-8000-000000000008', '2027-02-03', '09:00', '17:30')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.logistics_checklist_items (id, entity_type, entity_id, label, position, legacy_field) VALUES
+  ('aa720000-0000-4000-8000-000000000011', 'training', 'aa700000-0000-4000-8000-000000000008', 'Train réservé (formateur)', 0, 'train_booked'),
+  ('aa720000-0000-4000-8000-000000000012', 'training', 'aa700000-0000-4000-8000-000000000008', 'Hôtel réservé (formateur)', 1, 'hotel_booked'),
+  ('aa720000-0000-4000-8000-000000000013', 'training', 'aa700000-0000-4000-8000-000000000008', 'Matériel sur place vérifié', 2, NULL)
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.missions (id, title, client_name, status, start_date, location, created_by) VALUES ('aa740000-0000-4000-8000-000000000001', 'Accompagnement des managers (exemple)', 'Client exemple', 'in_progress', '2026-11-02', 'Bordeaux', 'aa100000-0000-4000-8000-000000000004') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.events (id, title, event_date, location, location_type, event_type, status, created_by) VALUES ('aa750000-0000-4000-8000-000000000001', 'Salon de la facilitation (exemple)', '2027-01-28', 'Paris', 'physical', 'external', 'active', 'aa100000-0000-4000-8000-000000000004') ON CONFLICT (id) DO NOTHING;

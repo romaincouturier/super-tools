@@ -7,6 +7,7 @@ import { sendEmail } from "../_shared/resend.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
 import { formatSessionDateFr } from "../_shared/training-date.ts";
+import { logisticsEmailWithParking } from "../_shared/travel-rules.ts";
 
 /**
  * Send Logistics Requirements Email
@@ -152,7 +153,18 @@ serve(async (req) => {
         };
 
         const emailSubject = processTemplate(template.subject, variables, false);
-        const contentText = processTemplate(template.html_content, variables, false);
+        const baseText = processTemplate(template.html_content, variables, false);
+
+        // Formation en voiture : la demande de parking part dans ce même mail, un seul envoi au client.
+        // Sans déplacement en voiture, le texte reste strictement celui du modèle.
+        const { data: trips, error: tripsError } = await supabase
+          .from("travel_trips")
+          .select("id, mode, status, no_travel, start_date, end_date")
+          .eq("entity_type", "training")
+          .eq("entity_id", training.id);
+        if (tripsError) console.error(`[${VERSION}] travel_trips: ${tripsError.message}`);
+        const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+        const { text: contentText, carTrips } = logisticsEmailWithParking(baseText, trips ?? [], !useTutoiement, todayIso);
         const contentHtml = textToHtml(contentText);
         const htmlContent = `${contentHtml}\n${signature}`;
 
@@ -183,6 +195,20 @@ serve(async (req) => {
           })
           .eq("id", training.id);
 
+        // Parking demandé dans ce mail : le point correspondant des déplacements en voiture est coché.
+        if (carTrips > 0) {
+          const carIds = (trips ?? [])
+            .filter((t: { mode: string | null; status: string; no_travel: boolean; end_date: string }) => t.mode === "car" && !t.no_travel && t.status !== "cancelled" && t.end_date >= todayIso)
+            .map((t: { id: string }) => t.id);
+          const { error: parkingError } = await supabase
+            .from("logistics_checklist_items")
+            .update({ is_done: true })
+            .in("trip_id", carIds)
+            .eq("item_key", "parking_requested")
+            .eq("is_done", false);
+          if (parkingError) console.error(`[${VERSION}] parking: ${parkingError.message}`);
+        }
+
         // Log activity
         await supabase.from("activity_logs").insert({
           action_type: "logistics_requirements_sent",
@@ -192,6 +218,7 @@ serve(async (req) => {
             training_name: training.training_name,
             sponsor_email: training.sponsor_email,
             reason,
+            parking_requested: carTrips > 0,
           },
         });
 

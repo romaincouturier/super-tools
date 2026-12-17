@@ -13,6 +13,7 @@ import { fetchPostTrainingChecks } from "../_shared/post-training-actions.ts";
 import { fetchTenderSourceHealth } from "../_shared/tender-health.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
 import { isConventionTask } from "../_shared/logistics-convention.ts";
+import { travelOverview } from "../_shared/travel-trips.ts";
 
 /**
  * Check Daily Actions Completion (auto-detection)
@@ -116,6 +117,16 @@ serve(async (req) => {
     const reviews = new Map((reviewsResult.data || []).map((r: any) => [r.id, r]));
     // Cards that still have pending comments (card_comments entity type)
     const cardsWithPendingComments = new Set((cardCommentsResult.data || []).map((c: any) => c.card_id));
+
+    // Alertes de déplacement encore d'actualité (null si la lecture échoue : rien n'est clos à tort).
+    let activeTravelKeys: Set<string> | null = null;
+    if (pendingActions.some((a) => a.entity_type === "travel_alert")) {
+      try {
+        activeTravelKeys = new Set((await travelOverview(supabase)).map((l) => l.key));
+      } catch (e) {
+        console.error(`[${VERSION}] travelOverview:`, e instanceof Error ? e.message : e);
+      }
+    }
 
     // Tâches convention de la liste logistique : sans objet dès que la
     // formation est exclue du BPF et de l'audit.
@@ -472,6 +483,11 @@ serve(async (req) => {
           if (!ev || ev.cfp_submitted_at || ev.status === "cancelled") resolved = true;
           break;
         }
+      }
+
+      // Déplacements : l'action se clôt dès que le déplacement n'a plus rien à régler.
+      if (action.entity_type === "travel_alert" && activeTravelKeys && !activeTravelKeys.has(action.entity_id)) {
+        resolved = true;
       }
 
       if (action.entity_type === "logistics_item" && hiddenConventionItemIds.has(action.entity_id)) {

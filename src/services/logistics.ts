@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { LogisticsChecklistItem, LogisticsEntityType, LogisticsTemplateItem, LogisticsTemplates, ChecklistTemplate, ChecklistTemplateItem } from "@/types/logistics";
 import { resolveTemplateKey } from "@/lib/logisticsTemplateKey";
 import { withoutConventionTasks } from "../../supabase/functions/_shared/logistics-convention";
+import { withoutTravelBookingTemplate } from "../../supabase/functions/_shared/travel-rules";
 
 export { resolveTemplateKey };
 
@@ -22,6 +23,8 @@ export async function fetchItems(entityType: LogisticsEntityType, entityId: stri
     .select("*")
     .eq("entity_type", entityType)
     .eq("entity_id", entityId)
+    // Les points rattachés à un déplacement s'affichent avec lui (section Déplacements).
+    .is("trip_id", null)
     .order("position", { ascending: true });
   if (error) throw error;
   return (data || []) as LogisticsChecklistItem[];
@@ -272,7 +275,8 @@ export async function bootstrapChecklist(args: {
 
   const templates = await fetchTemplates();
   const key = resolveTemplateKey(args);
-  const items = withoutConventionTasks(templates[key] || [], args.skipConventionTasks);
+  // Train et hôtel ne sont plus créés d'office : ils viennent du mode de transport du déplacement.
+  const items = withoutTravelBookingTemplate(withoutConventionTasks(templates[key] || [], args.skipConventionTasks));
   if (!items.length) return;
 
   // Default so every seeded item surfaces in the daily digest.

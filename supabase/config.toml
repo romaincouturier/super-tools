@@ -802,3 +802,10 @@ verify_jwt = false
 [functions.analyze-book-productions]
 verify_jwt = false
 import_map = "./functions/analyze-book-productions/deno.json"
+
+[functions.travel-trips]
+verify_jwt = false
+
+# Parcours partagé _shared/upload-handler.ts : appelant staff vérifié dans le code.
+[functions.upload-travel-receipt]
+verify_jwt = true

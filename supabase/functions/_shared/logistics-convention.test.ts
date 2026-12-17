@@ -27,7 +27,7 @@ function fakeSupabase(tables: Record<string, unknown[]>) {
   return {
     from(table: string) {
       const chain: any = {
-        select: () => chain, eq: () => chain, not: () => chain, in: () => chain,
+        select: () => chain, eq: () => chain, not: () => chain, in: () => chain, is: () => chain,
         then: (resolve: (v: unknown) => void) => resolve({ data: tables[table] ?? [], error: null }),
       };
       return chain;

@@ -396,6 +396,13 @@ serve(async (req) => {
           })
       );
 
+      // 5c. Déplacements : une seule ligne par déplacement
+      add("🧳", "Déplacements", COLORS.blue,
+        data.travelAlerts
+          .filter(a => userCanSee(recipient, a.assignedTo))
+          .map(l => `<li>${linkHtml(`${appUrl}/${pathMapLogistics[l.entityType]}/${l.entityId}#deplacements`, escapeHtml(l.title))}${l.location ? ` (${escapeHtml(l.location)})` : ""}, ${escapeHtml(l.text)}</li>`)
+      );
+
       // 6. Missions sans date
       add("📅", "Missions sans date de début", COLORS.orange,
         data.missionsNoStartDate

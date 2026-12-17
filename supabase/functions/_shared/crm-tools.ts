@@ -1,3 +1,4 @@
+import { withoutTravelBookingTemplate } from "./travel-rules.ts";
 /**
  * Outils CRM exposés au serveur MCP.
  * Écriture volontairement limitée : passer une opportunité en perdue
@@ -235,7 +236,7 @@ export async function createMissionFromCard(supabase: any, cardId: string, amoun
     const { data: s } = await supabase.from("app_settings").select("setting_value").eq("setting_key", "logistics_templates").maybeSingle();
     const templates = s?.setting_value ? JSON.parse(s.setting_value) : null;
     const items: { label: string; legacy_field?: string; due_date?: string; notify_days_before?: number }[] =
-      templates?.["mission.presentiel"] ?? MISSION_CHECKLIST_FALLBACK;
+      withoutTravelBookingTemplate(templates?.["mission.presentiel"] ?? MISSION_CHECKLIST_FALLBACK);
     const due = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     if (items.length) {
       await supabase.from("logistics_checklist_items").insert(items.map((it, idx) => ({

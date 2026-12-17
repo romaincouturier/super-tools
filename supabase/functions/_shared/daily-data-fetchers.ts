@@ -14,6 +14,8 @@ import { loadProjectAssignees, projectAssignmentTargets } from "./project-assign
 import { isConventionRequired } from "./convention-requirement.ts";
 import { isActiveParticipant } from "./training-capacity.ts";
 import { isConventionTask } from "./logistics-convention.ts";
+import { travelCoveredIds, travelOverview, type TravelAlertLine } from "./travel-trips.ts";
+import { isGenericTravelItem } from "./travel-rules.ts";
 import {
   buildInvoiceLines,
   fetchPostTrainingChecks,
@@ -1009,6 +1011,8 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
   const sixtyDaysStr = sixtyDaysLater.toISOString().split("T")[0];
 
   const results: ReservationItem[] = [];
+  const coveredByTravel: Record<string, Set<string>> = {};
+  const travelOwns = (type: string, id: string) => coveredByTravel[type]?.has(id) === true;
 
   // ── Helpers ───────────────────────────────────────────────────────────
   // Pre-fetch all pending checklist items for the upcoming entities in one
@@ -1021,14 +1025,22 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
   ): Promise<Map<string, string[]>> {
     const map = new Map<string, string[]>();
     if (!entityIds.length) return map;
+    // Les points d'un déplacement sont rappelés avec lui (une ligne par déplacement).
     const { data } = await supabase
       .from("logistics_checklist_items")
       .select("entity_id, label, legacy_field, is_done, position, due_date, notify_days_before")
       .eq("entity_type", entityType)
       .in("entity_id", entityIds)
+      .is("trip_id", null)
       .order("position", { ascending: true });
+    const covered = await travelCoveredIds(supabase, entityType, entityIds);
+    coveredByTravel[entityType] = covered;
     const todayMs = new Date(today).getTime();
     for (const it of (data || []) as any[]) {
+      if (covered.has(it.entity_id) && isGenericTravelItem(it)) {
+        if (!map.has(it.entity_id)) map.set(it.entity_id, []);
+        continue;
+      }
       if (noConventionIds.has(it.entity_id) && isConventionTask(it.label)) {
         if (!map.has(it.entity_id)) map.set(it.entity_id, []);
         continue;
@@ -1060,6 +1072,7 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
       .select("entity_id")
       .eq("entity_type", entityType)
       .in("entity_id", entityIds)
+      .is("trip_id", null)
       .limit(1000);
     for (const row of (allEntities || []) as any[]) {
       if (!map.has(row.entity_id)) map.set(row.entity_id, []);
@@ -1092,8 +1105,8 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
       } else {
         // Legacy fallback (entity has no checklist yet)
         pendingItems = [];
-        if (!m.train_booked) pendingItems.push("🚄 Train");
-        if (!m.hotel_booked) pendingItems.push("🏨 Hôtel");
+        if (!m.train_booked && !travelOwns("mission", m.id)) pendingItems.push("🚄 Train");
+        if (!m.hotel_booked && !travelOwns("mission", m.id)) pendingItems.push("🏨 Hôtel");
       }
       if (pendingItems.length === 0) continue;
       results.push({
@@ -1138,8 +1151,8 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
         // Legacy fallback (training created before checklist bootstrap)
         pendingItems = [];
         if (isPresentiel && hasLocation) {
-          if (!t.train_booked) pendingItems.push("🚄 Train");
-          if (!t.hotel_booked) pendingItems.push("🏨 Hôtel");
+          if (!t.train_booked && !travelOwns("training", t.id)) pendingItems.push("🚄 Train");
+          if (!t.hotel_booked && !travelOwns("training", t.id)) pendingItems.push("🏨 Hôtel");
           if (isInter && !t.restaurant_booked) pendingItems.push("🍽️ Restaurant");
           if (!t.room_rental_booked) pendingItems.push("🚪 Salle");
         }
@@ -1186,8 +1199,8 @@ export async function fetchReservationAlerts(supabase: SupabaseClient, today: st
       } else {
         // Legacy fallback (event has no checklist yet)
         pendingItems = [];
-        if (!ev.train_booked) pendingItems.push("🚄 Train");
-        if (!ev.hotel_booked) pendingItems.push("🏨 Hôtel");
+        if (!ev.train_booked && !travelOwns("event", ev.id)) pendingItems.push("🚄 Train");
+        if (!ev.hotel_booked && !travelOwns("event", ev.id)) pendingItems.push("🏨 Hôtel");
         if (!ev.room_rental_booked) pendingItems.push("🚪 Salle");
         if (!ev.restaurant_booked) pendingItems.push("🍽️ Restaurant");
       }
@@ -1306,6 +1319,7 @@ export async function fetchLogisticsReminders(supabase: SupabaseClient, today: s
     .from("logistics_checklist_items")
     .select("id, entity_type, entity_id, label, due_date, notify_days_before")
     .eq("is_done", false)
+    .is("trip_id", null)
     .not("due_date", "is", null)
     .not("notify_days_before", "is", null);
   if (error) {
@@ -1725,6 +1739,8 @@ export interface DailyData {
   tenderSourceHealth: TenderSourceHealth[];
   pendingEmailDrafts: MissionEmailDraftItem[];
   logisticsReminders: LogisticsReminderItem[];
+  /** Déplacements à traiter : une ligne par déplacement ou par bloc en présentiel sans déplacement. */
+  travelAlerts: TravelAlertLine[];
   supertiltAlerts: SupertiltAlertItem[];
   supertiltActions: SupertiltActionItem[];
   lmsCommunityPending: LmsCommunityPendingItem[];
@@ -1927,6 +1943,7 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
     missionsNoNextAction,
     missionInvoiceFlags,
     postTrainingChecks,
+    travelAlerts,
   ] = await Promise.all([
     fetchRecipients(supabase),
     fetchMissionActions(supabase, today),
@@ -1967,6 +1984,10 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
       console.error("fetchPostTrainingChecks error:", e instanceof Error ? e.message : e);
       return { supportsToSend: [], participantIssues: [] } as PostTrainingChecks;
     }),
+    travelOverview(supabase).catch((e) => {
+      console.error("travelOverview error:", e instanceof Error ? e.message : e);
+      return [] as TravelAlertLine[];
+    }),
   ]);
 
 
@@ -1986,6 +2007,7 @@ export async function fetchAllDailyData(supabase: SupabaseClient, today: string)
     missionsNoNextAction,
     missionInvoiceFlags,
     postTrainingChecks,
+    travelAlerts,
   };
 
 }
