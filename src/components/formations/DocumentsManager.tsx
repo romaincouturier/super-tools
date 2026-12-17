@@ -22,6 +22,7 @@ const DocumentsManager = ({
   isInterEntreprise: isInterEntrepriseProp,
   isFreeTraining = false,
   conventionFileUrl: initialConventionUrl,
+  paymentSubrogation, conventionSubrogation,
   trainerName, location, schedules, participants,
   signedConventionUrls: initialSignedConventionUrls, clientName, trainingDuree, onUpdate,
 }: DocumentsManagerProps) => {
@@ -58,6 +59,7 @@ const DocumentsManager = ({
           {!isFreeTraining && <ConventionSection
             trainingId={trainingId} isInterEntreprise={isInterEntreprise} formatFormation={formatFormation}
             conventionFileUrl={conventionFileUrl} setConventionFileUrl={setConventionFileUrl}
+            paymentSubrogation={paymentSubrogation === true} conventionSubrogation={conventionSubrogation ?? null}
             sponsorEmail={sponsorEmail} sponsorName={sponsorName} sponsorFirstName={sponsorFirstName}
             sponsorFormalAddress={sponsorFormalAddress}
             adminContactEmail={adminContactEmail} adminContactFirstName={adminContactFirstName}

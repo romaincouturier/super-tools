@@ -26,6 +26,7 @@ import { normalizeTypeStagiaireBpf } from "./bpf.ts";
 import { resolveKnownLearnerIdentity } from "./known-identity.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
 import { linkedCourseId, notifyCourseAccess } from "../_shared/training-course-access.ts";
+import { participantPaymentSubrogation } from "../_shared/payment-subrogation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -104,6 +105,8 @@ export interface AddParticipantRequest {
   sourceFinancementBpf?: string | null;
   soldPriceHt?: number | string | null;
   paymentMode?: "online" | "invoice";
+  /** Subrogation de paiement (l'OPCO règle SuperTilt directement). Ignorée pour un paiement en ligne. */
+  paymentSubrogation?: boolean;
   formulaId?: string | null;
   formulaName?: string | null;
   coachingSessionsTotal?: number;
@@ -191,6 +194,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       sourceFinancementBpf,
       soldPriceHt,
       paymentMode = "invoice",
+      paymentSubrogation = false,
       formulaId,
       formulaName,
       coachingSessionsTotal = 0,
@@ -257,6 +261,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           source_financement_bpf: isFreeTraining ? null : (sourceFinancementBpf || null),
           sold_price_ht: isFreeTraining ? null : (soldPriceHt ? parseFloat(String(soldPriceHt)) : null),
           payment_mode: paymentMode,
+          payment_subrogation: participantPaymentSubrogation({ paymentMode, requested: paymentSubrogation === true }),
           sponsor_first_name: capitalizeName(sponsorFirstName || ""),
           sponsor_last_name: capitalizeName(sponsorLastName || ""),
           sponsor_email: sponsorEmail?.trim().toLowerCase() || null,
@@ -397,6 +402,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           source_financement_bpf: isFreeTraining ? null : (sourceFinancementBpf || null),
           sold_price_ht: isFreeTraining ? null : (soldPriceHt ? parseFloat(String(soldPriceHt)) : null),
           payment_mode: paymentMode,
+          payment_subrogation: participantPaymentSubrogation({ paymentMode, requested: paymentSubrogation === true }),
           sponsor_first_name: capitalizeName(effectiveSponsorFirstName),
           sponsor_last_name: capitalizeName(effectiveSponsorLastName),
           sponsor_email: effectiveSponsorEmail?.trim().toLowerCase() || null,
@@ -665,7 +671,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       try {
         const { data: convData, error: convErr } = await admin.functions.invoke(
           "generate-convention-formation",
-          { body: { trainingId, participantId, subrogation: false } },
+          { body: { trainingId, participantId } },
         );
         if (convErr) {
           console.error("[add-training-participant] generate-convention-formation:", convErr);

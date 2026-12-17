@@ -62,6 +62,7 @@ const DuplicateParticipantDialog = ({
       }
       initialFormulaId={participant.formula_id ?? undefined}
       initialPaymentMode={participant.payment_mode === "online" ? "online" : "invoice"}
+      initialPaymentSubrogation={participant.payment_subrogation === true}
       initialFinanceurSameAsSponsor={participant.financeur_same_as_sponsor}
       initialFinanceurName={participant.financeur_name ?? undefined}
       initialFinanceurUrl={participant.financeur_url ?? undefined}

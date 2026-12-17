@@ -827,6 +827,13 @@
       "when": 1797406091823,
       "tag": "0117_travel_trips",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797497641596,
+      "tag": "0118_payment_subrogation",
+      "breakpoints": true
     }
   ]
 }

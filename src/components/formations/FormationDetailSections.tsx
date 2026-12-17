@@ -116,6 +116,8 @@ const FormationDetailSections = ({
           isInterEntreprise={isInterSession}
           isFreeTraining={!!training.is_free}
           conventionFileUrl={training.convention_file_url}
+          paymentSubrogation={training.payment_subrogation === true}
+          conventionSubrogation={training.convention_subrogation ?? null}
           trainerName={training.trainer_name /* demo-safe: formateur, equipe SuperTilt */}
           location={training.location}
           schedules={schedules}

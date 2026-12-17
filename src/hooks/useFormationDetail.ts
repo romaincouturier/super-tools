@@ -49,6 +49,8 @@ export interface Training {
   room_rental_booked: boolean;
   equipment_ready: boolean;
   convention_file_url?: string | null;
+  payment_subrogation?: boolean;
+  convention_subrogation?: boolean | null;
   signed_convention_urls?: string[];
   notes?: string | null;
   assigned_to?: string | null;

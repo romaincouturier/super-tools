@@ -55,6 +55,18 @@ export async function setTrainingQualiopiExclusion(id: string, excluded: boolean
   });
 }
 
+/** Subrogation de paiement de la convention de session (intra) : aucune convention n'est régénérée ni renvoyée. */
+export async function setTrainingPaymentSubrogation(id: string, subrogation: boolean) {
+  await updateTraining(id, { payment_subrogation: subrogation });
+  const { data } = await supabase.auth.getUser();
+  await logActivity({
+    actionType: "training_payment_subrogation_changed",
+    recipientEmail: data.user?.email ?? "system",
+    userId: data.user?.id,
+    details: { training_id: id, payment_subrogation: subrogation },
+  });
+}
+
 export async function setTrainingNoInvoiceRequired(id: string, noInvoice: boolean, userId?: string) {
   await updateTraining(id, { no_invoice_required: noInvoice });
   await logActivity({

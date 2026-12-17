@@ -444,3 +444,14 @@ export async function deleteSignedConvention(
     .update({ signed_convention_url: null } as any)
     .eq("id", participantId);
 }
+
+/** Trace un changement de subrogation de paiement sur une inscription (aucun envoi déclenché). */
+export async function logParticipantSubrogationChange(participantId: string, trainingId: string, subrogation: boolean) {
+  const { data } = await supabase.auth.getUser();
+  await logActivity({
+    actionType: "participant_payment_subrogation_changed",
+    recipientEmail: data.user?.email ?? "system",
+    userId: data.user?.id,
+    details: { participant_id: participantId, training_id: trainingId, payment_subrogation: subrogation },
+  });
+}

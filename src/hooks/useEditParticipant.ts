@@ -5,6 +5,7 @@ import type { FormationFormula } from "@/types/training";
 import {
   updateParticipant,
   updateParticipantEvaluation,
+  logParticipantSubrogationChange,
 } from "@/services/participants";
 
 import { useAutoSaveForm } from "@/hooks/useAutoSaveForm";
@@ -15,6 +16,7 @@ import { useFinanceurInfo } from "@/hooks/participants/useFinanceurInfo";
 import { usePaymentInfo } from "@/hooks/participants/usePaymentInfo";
 import { useParticipantFiles } from "@/hooks/participants/useParticipantFiles";
 import { useParticipantConvention } from "@/hooks/participants/useParticipantConvention";
+import { isConventionSubrogationOutdated, participantPaymentSubrogation } from "@/lib/paymentSubrogation";
 
 export interface Participant {
   id: string;
@@ -33,6 +35,9 @@ export interface Participant {
   financeur_name?: string | null;
   financeur_url?: string | null;
   payment_mode?: string;
+  payment_subrogation?: boolean;
+  convention_subrogation?: boolean | null;
+  convention_file_url?: string | null;
   sold_price_ht?: number | null;
   signed_convention_url?: string | null;
   notes?: string | null;
@@ -73,6 +78,7 @@ interface FormValues {
   financeurName: string;
   financeurUrl: string;
   paymentMode: string;
+  paymentSubrogation: boolean;
   soldPriceHt: string;
   notes: string;
   formula: string;
@@ -183,6 +189,7 @@ export function useEditParticipant({
           ? v.financeurUrl.trim() || null
           : null;
         updateData.payment_mode = v.paymentMode;
+        updateData.payment_subrogation = participantPaymentSubrogation({ paymentMode: v.paymentMode, requested: v.paymentSubrogation });
         updateData.sold_price_ht = isFreeTraining
           ? null
           : (v.soldPriceHt ? parseFloat(v.soldPriceHt) : null);
@@ -206,6 +213,13 @@ export function useEditParticipant({
     [isInterEntreprise, isFreeTraining, availableFormulas, formulaAllowsCoaching],
   );
 
+  // Trace chaque changement de subrogation : la convention existante n'est ni régénérée ni renvoyée.
+  const traceSubrogationChange = useCallback((updateData: Record<string, unknown>) => {
+    const next = updateData.payment_subrogation;
+    if (typeof next !== "boolean" || next === (participant.payment_subrogation === true)) return;
+    logParticipantSubrogationChange(participant.id, trainingId, next).catch(console.error);
+  }, [participant.id, participant.payment_subrogation, trainingId]);
+
   // --- Compose form values for auto-save tracking ---
   const formValues: AutoSaveFormValues = useMemo(() => ({
     firstName: participantForm.firstName,
@@ -223,13 +237,14 @@ export function useEditParticipant({
     financeurName: financeurInfo.financeurName,
     financeurUrl: financeurInfo.financeurUrl,
     paymentMode: paymentInfo.paymentMode,
+    paymentSubrogation: paymentInfo.paymentSubrogation,
     soldPriceHt: paymentInfo.soldPriceHt,
     notes,
     formula,
     coachingSessionsTotal,
     typeStagiaireBpf,
     sourceFinancementBpf,
-  }), [participantForm.firstName, participantForm.lastName, participantForm.email, participantForm.company, participantForm.companyAddress, participantForm.companyZip, participantForm.companyCity, sponsorInfo.sponsorFirstName, sponsorInfo.sponsorLastName, sponsorInfo.sponsorEmail, sponsorInfo.sponsorPhone, financeurInfo.financeurSameAsSponsor, financeurInfo.financeurName, financeurInfo.financeurUrl, paymentInfo.paymentMode, paymentInfo.soldPriceHt, notes, formula, coachingSessionsTotal, typeStagiaireBpf, sourceFinancementBpf]);
+  }), [participantForm.firstName, participantForm.lastName, participantForm.email, participantForm.company, participantForm.companyAddress, participantForm.companyZip, participantForm.companyCity, sponsorInfo.sponsorFirstName, sponsorInfo.sponsorLastName, sponsorInfo.sponsorEmail, sponsorInfo.sponsorPhone, financeurInfo.financeurSameAsSponsor, financeurInfo.financeurName, financeurInfo.financeurUrl, paymentInfo.paymentMode, paymentInfo.paymentSubrogation, paymentInfo.soldPriceHt, notes, formula, coachingSessionsTotal, typeStagiaireBpf, sourceFinancementBpf]);
 
   // --- Auto-save callback ---
   const handleAutoSave = useCallback(
@@ -240,6 +255,7 @@ export function useEditParticipant({
       const updateData = buildUpdateData(v);
 
       const { error } = await updateParticipant(participant.id, updateData);
+      if (!error) traceSubrogationChange(updateData);
 
       if (error) {
         if (error.code === "23505") {
@@ -265,7 +281,7 @@ export function useEditParticipant({
       onParticipantUpdated();
       return true;
     },
-    [buildUpdateData, participant.id, toast, onParticipantUpdated],
+    [buildUpdateData, participant.id, toast, onParticipantUpdated, traceSubrogationChange],
   );
 
   const autoSave = useAutoSaveForm({
@@ -289,14 +305,14 @@ export function useEditParticipant({
       if (v.email.trim()) {
         const updateData = buildUpdateData(v);
         updateParticipant(participant.id, updateData).then(
-          () => onParticipantUpdated(),
+          ({ error }) => { if (!error) traceSubrogationChange(updateData); onParticipantUpdated(); },
           console.error,
         );
       }
     }
     setOpen(false);
     onParticipantUpdated();
-  }, [autoSave, buildUpdateData, participant.id, onParticipantUpdated]);
+  }, [autoSave, buildUpdateData, participant.id, onParticipantUpdated, traceSubrogationChange]);
 
   return {
     // Dialog
@@ -348,6 +364,16 @@ export function useEditParticipant({
     // Payment & pricing
     paymentMode: paymentInfo.paymentMode,
     setPaymentMode: paymentInfo.setPaymentMode,
+    paymentSubrogation: paymentInfo.paymentSubrogation,
+    setPaymentSubrogation: paymentInfo.setPaymentSubrogation,
+    conventionOutdated: isConventionSubrogationOutdated({
+      convention_file_url: participant.convention_file_url,
+      convention_subrogation: participant.convention_subrogation,
+      payment_subrogation: participantPaymentSubrogation({
+        paymentMode: paymentInfo.paymentMode,
+        requested: paymentInfo.paymentSubrogation,
+      }),
+    }),
     soldPriceHt: paymentInfo.soldPriceHt,
     setSoldPriceHt: paymentInfo.setSoldPriceHt,
 

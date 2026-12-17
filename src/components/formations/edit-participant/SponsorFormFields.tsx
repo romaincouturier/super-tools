@@ -35,6 +35,7 @@ import {
 import type { ConventionSignatureStatus } from "@/services/participants";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { demoBlur, maskText } from "@/lib/demoMask";
+import PaymentSubrogationField from "../PaymentSubrogationField";
 
 interface SponsorFormFieldsProps {
   sponsorFirstName: string;
@@ -56,6 +57,9 @@ interface SponsorFormFieldsProps {
   existingFinanceurs: string[];
   paymentMode: "online" | "invoice";
   setPaymentMode: (v: "online" | "invoice") => void;
+  paymentSubrogation: boolean;
+  setPaymentSubrogation: (v: boolean) => void;
+  conventionOutdated: boolean;
   notes: string;
   setNotes: (v: string) => void;
   signedConventionUrl: string | null;
@@ -86,6 +90,9 @@ const SponsorFormFields = ({
   existingFinanceurs,
   paymentMode,
   setPaymentMode,
+  paymentSubrogation,
+  setPaymentSubrogation,
+  conventionOutdated,
   notes,
   setNotes,
   signedConventionUrl,
@@ -281,6 +288,16 @@ const SponsorFormFields = ({
           </Label>
         </div>
       </RadioGroup>
+      {paymentMode === "invoice" ? (
+        <PaymentSubrogationField
+          id="edit-paymentSubrogation"
+          checked={paymentSubrogation}
+          onCheckedChange={setPaymentSubrogation}
+          conventionOutdated={conventionOutdated}
+        />
+      ) : conventionOutdated ? (
+        <PaymentSubrogationField id="edit-paymentSubrogation" checked={false} disabled onCheckedChange={() => {}} conventionOutdated />
+      ) : null}
 
       {/* Convention signée section */}
       <div className="pt-4 border-t">

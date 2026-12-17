@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Upload, Send, CheckCircle, FileDown, Scroll, PenLine, BellRing, RotateCw, Download, Shield, ChevronDown, ChevronUp } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -22,6 +22,10 @@ import ConventionAuditPanel from "./ConventionAuditPanel";
 import SignedConventionFiles from "./SignedConventionFiles";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskEmail } from "@/lib/demoMask";
+import { edgeErrorWithBody } from "@/hooks/useEdgeFunction";
+import { isConventionSubrogationOutdated } from "@/lib/paymentSubrogation";
+import { setTrainingPaymentSubrogation } from "@/services/trainings";
+import PaymentSubrogationField from "../PaymentSubrogationField";
 
 interface ConventionSectionProps {
   trainingId: string;
@@ -29,6 +33,8 @@ interface ConventionSectionProps {
   formatFormation?: string | null;
   conventionFileUrl: string | null;
   setConventionFileUrl: (url: string | null) => void;
+  paymentSubrogation: boolean;
+  conventionSubrogation: boolean | null;
   sponsorEmail: string | null;
   sponsorName: string | null;
   sponsorFirstName: string | null;
@@ -49,6 +55,7 @@ interface ConventionSectionProps {
 const ConventionSection = ({
   trainingId, isInterEntreprise, formatFormation,
   conventionFileUrl, setConventionFileUrl,
+  paymentSubrogation: initialPaymentSubrogation, conventionSubrogation: initialConventionSubrogation,
   sponsorEmail, sponsorName, sponsorFirstName, sponsorFormalAddress,
   adminContactEmail, adminContactFirstName, adminContactLastName,
   conventionSentAt, setConventionSentAt,
@@ -60,6 +67,12 @@ const ConventionSection = ({
   const [lastGeneratedConventionFileName, setLastGeneratedConventionFileName] = useState<string | null>(null);
   const [enableOnlineSignature, setEnableOnlineSignature] = useState(true);
   const [showAuditPanel, setShowAuditPanel] = useState(false);
+  const [paymentSubrogation, setPaymentSubrogation] = useState(initialPaymentSubrogation);
+  const [conventionSubrogation, setConventionSubrogation] = useState(initialConventionSubrogation);
+  const [savingSubrogation, setSavingSubrogation] = useState(false);
+  useEffect(() => { setPaymentSubrogation(initialPaymentSubrogation); }, [initialPaymentSubrogation]);
+  useEffect(() => { setConventionSubrogation(initialConventionSubrogation); }, [initialConventionSubrogation]);
+  const isSessionConvention = !isInterEntreprise && formatFormation !== "e_learning" && formatFormation !== "inter";
   const { toast } = useToast();
   const { isDemoMode } = useDemoMode();
   const { loading: sendingConventionReminder, invoke: invokeReminder } = useEdgeFunction(
@@ -84,6 +97,21 @@ const ConventionSection = ({
     }
   };
 
+  const handleSubrogationChange = async (checked: boolean) => {
+    const previous = paymentSubrogation;
+    setPaymentSubrogation(checked);
+    setSavingSubrogation(true);
+    try {
+      await setTrainingPaymentSubrogation(trainingId, checked);
+      onUpdate?.();
+    } catch (error: unknown) {
+      setPaymentSubrogation(previous);
+      toastError(toast, error instanceof Error ? error : "Impossible d'enregistrer la subrogation de paiement.");
+    } finally {
+      setSavingSubrogation(false);
+    }
+  };
+
   const handleGenerateConvention = async () => {
     if (isInterEntreprise || formatFormation === "e_learning" || formatFormation === "inter") {
       toastError(toast, "Pour les formations inter-entreprises et e-learning, la convention se génère par participant.", { title: "Non disponible" });
@@ -91,12 +119,14 @@ const ConventionSection = ({
     }
     setGeneratingConvention(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-convention-formation", { body: { trainingId, subrogation: false } });
-      if (error) throw error;
+      // La subrogation n'est pas transmise : le serveur lit celle enregistrée sur la session.
+      const { data, error } = await supabase.functions.invoke("generate-convention-formation", { body: { trainingId } });
+      if (error) throw await edgeErrorWithBody(error);
       if (data?.error) throw new Error(data.error as string);
       if (data?.pdfUrl) {
         setConventionFileUrl(data.pdfUrl as string);
         setLastGeneratedConventionFileName((data.fileName as string) || null);
+        setConventionSubrogation(data.subrogation === true);
         toast({ title: "Convention générée", description: "La convention de formation a été générée avec succès." });
         onUpdate?.();
       }
@@ -210,6 +240,19 @@ const ConventionSection = ({
           </div>
         )}
       </div>
+      {isSessionConvention && (
+        <PaymentSubrogationField
+          id="training-paymentSubrogation"
+          checked={paymentSubrogation}
+          disabled={savingSubrogation || generatingConvention}
+          onCheckedChange={handleSubrogationChange}
+          conventionOutdated={isConventionSubrogationOutdated({
+            convention_file_url: conventionFileUrl,
+            payment_subrogation: paymentSubrogation,
+            convention_subrogation: conventionSubrogation,
+          })}
+        />
+      )}
       {conventionFileUrl && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 p-2 bg-muted/50 border border-border rounded-md">

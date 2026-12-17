@@ -65,6 +65,8 @@ export interface DocumentsManagerProps {
   isInterEntreprise?: boolean;
   isFreeTraining?: boolean;
   conventionFileUrl?: string | null;
+  paymentSubrogation?: boolean;
+  conventionSubrogation?: boolean | null;
   trainerName: string;
   location: string;
   schedules: { day_date: string; start_time: string; end_time: string }[];

@@ -41,6 +41,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useAddParticipant } from "@/hooks/useAddParticipant";
+import PaymentSubrogationField from "./PaymentSubrogationField";
 import { getEmailMode } from "@/lib/emailScheduling";
 import { fetchExistingFinanceurs } from "@/services/participants";
 import { SourceFinancementSelector } from "./FormationFormFields";
@@ -73,6 +74,7 @@ interface AddParticipantDialogProps {
   initialSoldPriceHt?: string;
   initialFormulaId?: string;
   initialPaymentMode?: "online" | "invoice";
+  initialPaymentSubrogation?: boolean;
   initialFinanceurSameAsSponsor?: boolean;
   initialFinanceurName?: string;
   initialFinanceurUrl?: string;
@@ -85,7 +87,7 @@ interface AddParticipantDialogProps {
   description?: string;
 }
 
-const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, clientName, formatFormation, isInterEntreprise: isInterEntrepriseProp, isFreeTraining = false, availableFormulas = [], trainingFormulaId, onParticipantAdded, onScheduledEmailsRefresh, initialFirstName, initialLastName, initialEmail, initialCompany, initialCompanyAddress, initialCompanyZip, initialCompanyCity, initialSponsorFirstName, initialSponsorLastName, initialSponsorEmail, initialSponsorPhone, initialSoldPriceHt, initialFormulaId, initialPaymentMode, initialFinanceurSameAsSponsor, initialFinanceurName, initialFinanceurUrl, initialTypeStagiaireBpf, initialSourceFinancementBpf, externalOpen, onExternalOpenChange, trigger, title, description }: AddParticipantDialogProps) => {
+const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, clientName, formatFormation, isInterEntreprise: isInterEntrepriseProp, isFreeTraining = false, availableFormulas = [], trainingFormulaId, onParticipantAdded, onScheduledEmailsRefresh, initialFirstName, initialLastName, initialEmail, initialCompany, initialCompanyAddress, initialCompanyZip, initialCompanyCity, initialSponsorFirstName, initialSponsorLastName, initialSponsorEmail, initialSponsorPhone, initialSoldPriceHt, initialFormulaId, initialPaymentMode, initialPaymentSubrogation, initialFinanceurSameAsSponsor, initialFinanceurName, initialFinanceurUrl, initialTypeStagiaireBpf, initialSourceFinancementBpf, externalOpen, onExternalOpenChange, trigger, title, description }: AddParticipantDialogProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
   const { isDemoMode } = useDemoMode();
@@ -113,6 +115,7 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
   const [financeurName, setFinanceurName] = useState("");
   const [financeurUrl, setFinanceurUrl] = useState("");
   const [paymentMode, setPaymentMode] = useState<"online" | "invoice">("invoice");
+  const [paymentSubrogation, setPaymentSubrogation] = useState(false);
   // WooCommerce coupon generation removed (feature decommissioned)
   const [formulaId, setFormulaId] = useState<string>(trainingFormulaId || (availableFormulas.length === 1 ? availableFormulas[0].id : ""));
   const selectedFormula = availableFormulas.find(f => f.id === formulaId);
@@ -144,6 +147,7 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
     setFinanceurName("");
     setFinanceurUrl("");
     setPaymentMode("invoice");
+    setPaymentSubrogation(false);
     setFormulaId(trainingFormulaId || (availableFormulas.length === 1 ? availableFormulas[0].id : ""));
   };
 
@@ -181,6 +185,7 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
       if (initialSourceFinancementBpf) setSourceFinancementBpf(initialSourceFinancementBpf);
       if (initialFormulaId) setFormulaId(initialFormulaId);
       if (initialPaymentMode) setPaymentMode(initialPaymentMode);
+      if (initialPaymentSubrogation !== undefined) setPaymentSubrogation(initialPaymentSubrogation);
       if (initialFinanceurSameAsSponsor !== undefined) setFinanceurSameAsSponsor(initialFinanceurSameAsSponsor);
       if (initialFinanceurName) setFinanceurName(initialFinanceurName);
       if (initialFinanceurUrl) setFinanceurUrl(initialFinanceurUrl);
@@ -199,7 +204,7 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
       }
       if (initialSponsorPhone) setSponsorPhone(initialSponsorPhone);
     }
-  }, [open, initialFirstName, initialLastName, initialEmail, initialCompany, initialCompanyAddress, initialCompanyZip, initialCompanyCity, initialSponsorFirstName, initialSponsorLastName, initialSponsorEmail, initialSponsorPhone, initialSoldPriceHt, initialTypeStagiaireBpf, initialSourceFinancementBpf, initialFormulaId, initialPaymentMode, initialFinanceurSameAsSponsor, initialFinanceurName, initialFinanceurUrl, clientName, isInterEntreprise]);
+  }, [open, initialFirstName, initialLastName, initialEmail, initialCompany, initialCompanyAddress, initialCompanyZip, initialCompanyCity, initialSponsorFirstName, initialSponsorLastName, initialSponsorEmail, initialSponsorPhone, initialSoldPriceHt, initialTypeStagiaireBpf, initialSourceFinancementBpf, initialFormulaId, initialPaymentMode, initialPaymentSubrogation, initialFinanceurSameAsSponsor, initialFinanceurName, initialFinanceurUrl, clientName, isInterEntreprise]);
 
   // Fetch existing funders when dialog opens
   useEffect(() => {
@@ -255,6 +260,7 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
       financeurName,
       financeurUrl,
       paymentMode,
+      paymentSubrogation: paymentMode === "invoice" && paymentSubrogation,
       soldPriceHt: isFreeTraining ? "" : soldPriceHt,
       typeStagiaireBpf: isFreeTraining ? "" : typeStagiaireBpf,
       sourceFinancementBpf: isFreeTraining ? "" : sourceFinancementBpf,
@@ -601,6 +607,9 @@ const AddParticipantDialog = ({ trainingId, trainingStartDate, trainingEndDate, 
                     <Label htmlFor="paymentInvoice" className="font-normal cursor-pointer">À facturer</Label>
                   </div>
                 </RadioGroup>
+                {paymentMode === "invoice" && (
+                  <PaymentSubrogationField id="paymentSubrogation" checked={paymentSubrogation} onCheckedChange={setPaymentSubrogation} />
+                )}
 
               </>
             )}

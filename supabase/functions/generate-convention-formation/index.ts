@@ -5,6 +5,7 @@ import { corsHeaders, createErrorResponse, handleCorsPreflightIfNeeded } from ".
 import { formatDateFr, formatDateFr as formatDateFrench } from "../_shared/date-utils.ts";
 import { resolveConventionDates } from "./convention-dates.ts";
 import { canGenerateConvention } from "./access.ts";
+import { resolveConventionSubrogation } from "./convention-subrogation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -15,7 +16,8 @@ const CONVENTION_TEMPLATE_ID = "A9C4C140-4854-40AF-9EFA-BDD88EEA39A4";
 interface RequestBody {
   trainingId: string;
   participantId?: string; // For inter/e-learning: generate for specific participant
-  subrogation?: boolean; // Whether OPCO pays directly
+  /** Renvoie le récapitulatif (montant, subrogation) sans générer le PDF. */
+  preview?: boolean;
   mandatairePayeur?: string; // Optional paying agent info
   pricePerParticipant?: number; // Price per participant
 }
@@ -161,7 +163,7 @@ serve(async (req: Request): Promise<Response> => {
     const {
       trainingId,
       participantId,
-      subrogation = false,
+      preview = false,
       mandatairePayeur,
       pricePerParticipant: inputPrice,
     } = body;
@@ -249,7 +251,7 @@ serve(async (req: Request): Promise<Response> => {
 
     if (isIndividualConvention && participantId) {
       const PARTICIPANT_FIELDS =
-        "id, first_name, last_name, email, company, company_address, company_zip, company_city, sponsor_email, sponsor_first_name, sponsor_last_name, sold_price_ht, formula_id";
+        "id, first_name, last_name, email, company, company_address, company_zip, company_city, sponsor_email, sponsor_first_name, sponsor_last_name, sold_price_ht, formula_id, payment_mode, payment_subrogation";
 
       // Fetch reference participant
       const { data: participant } = await supabase
@@ -336,6 +338,20 @@ serve(async (req: Request): Promise<Response> => {
       participantList = participants || [];
     }
 
+
+    // La subrogation est lue en base : aucun appelant ne peut l'oublier ni l'imposer.
+    const subrogationResult = resolveConventionSubrogation(
+      isIndividualConvention ? "participants" : "session",
+      training,
+      participantList,
+    );
+    if (subrogationResult.ok === false) {
+      return new Response(
+        JSON.stringify({ error: subrogationResult.error, code: "subrogation_mismatch" }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const subrogation = subrogationResult.subrogation;
 
     const scheduleList = schedules || [];
 
@@ -478,6 +494,20 @@ serve(async (req: Request): Promise<Response> => {
       _date: new Date().toISOString().split("T")[0],
     };
 
+    if (preview) {
+      return new Response(
+        JSON.stringify({
+          preview: true,
+          subrogation,
+          totalPriceHt: priceHt,
+          participantsCount: participantList.length,
+          clientName,
+          conventionType: isIndividualConvention ? "individual" : "global",
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     console.log("PDFMonkey payload:", JSON.stringify(payload));
     console.log("Convention type:", isIndividualConvention ? "individual (inter/e-learning)" : "global (intra)");
 
@@ -541,7 +571,7 @@ serve(async (req: Request): Promise<Response> => {
           try {
             await supabase
               .from("trainings")
-              .update({ convention_file_url: pdfUrl })
+              .update({ convention_file_url: pdfUrl, convention_subrogation: subrogation })
               .eq("id", trainingId);
             console.log("Convention URL saved to training");
           } catch (saveError) {
@@ -558,6 +588,7 @@ serve(async (req: Request): Promise<Response> => {
               .update({
                 convention_file_url: pdfUrl,
                 convention_document_id: documentId,
+                convention_subrogation: subrogation,
               })
               .in("id", groupParticipantIds);
             console.log(`Convention saved on ${groupParticipantIds.length} participant(s)`);
@@ -612,6 +643,7 @@ serve(async (req: Request): Promise<Response> => {
             participantsCount: participantList.length,
             clientName,
             totalPriceHt: priceHt,
+            subrogation,
             message: "Convention de formation generee avec succes",
           }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

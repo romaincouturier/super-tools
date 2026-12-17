@@ -28,6 +28,8 @@ export interface Participant {
   sold_price_ht?: number | null;
   convention_file_url?: string | null;
   convention_document_id?: string | null;
+  payment_subrogation?: boolean;
+  convention_subrogation?: boolean | null;
   signed_convention_url?: string | null;
   notes?: string | null;
   formula?: string | null;

@@ -20,6 +20,7 @@ describe("convention download scope", () => {
       isInterEntreprise formatFormation="classe_virtuelle"
       conventionFileUrl="https://example.com/document/old.pdf?X-Amz-Signature=expired"
       setConventionFileUrl={vi.fn()}
+      paymentSubrogation={false} conventionSubrogation={null}
       sponsorEmail={null} sponsorName={null} sponsorFirstName={null} sponsorFormalAddress
       conventionSentAt={null} setConventionSentAt={vi.fn()}
       conventionSignatureStatus={null} conventionSignatureUrl={null} setConventionSignatureUrl={vi.fn()}

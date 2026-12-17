@@ -3,10 +3,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 import { maskEmail, maskName } from "@/lib/demoMask";
-import { useEdgeFunction } from "@/hooks/useEdgeFunction";
+import { edgeErrorWithBody, useEdgeFunction } from "@/hooks/useEdgeFunction";
 import { downloadFile } from "@/lib/file-utils";
 import type { Participant } from "./types";
 import type { CertificateInfo as CertInfo } from "@/lib/evaluationUtils";
+
+export interface ConventionPreview {
+  subrogation: boolean;
+  totalPriceHt: number;
+  participantsCount: number;
+  clientName: string | null;
+}
+
+export interface ConventionConfirmation {
+  participant: Participant;
+  preview: ConventionPreview;
+}
 
 interface UseDocumentActionsParams {
   trainingId: string;
@@ -36,6 +48,7 @@ export function useDocumentActions({
   const shownWho = (p: { first_name?: string | null; email: string }) =>
     p.first_name ? (isDemoMode ? maskName(p.first_name) : p.first_name) : shownEmail(p.email);
   const [generatingConventionId, setGeneratingConventionId] = useState<string | null>(null);
+  const [conventionConfirmation, setConventionConfirmation] = useState<ConventionConfirmation | null>(null);
   const [downloadingConventionId, setDownloadingConventionId] = useState<string | null>(null);
   const [conventionRemindingId, setConventionRemindingId] = useState<string | null>(null);
   const [sendingCertId, setSendingCertId] = useState<string | null>(null);
@@ -194,12 +207,48 @@ export function useDocumentActions({
       });
       return;
     }
+    // Rien n'est généré ni envoyé ici : le serveur renvoie le récapitulatif à confirmer
+    // (montant, subrogation lue en base) ou refuse si les réglages du groupe diffèrent.
     setGeneratingConventionId(participant.id);
     try {
       const { data, error } = await supabase.functions.invoke("generate-convention-formation", {
-        body: { trainingId, participantId: participant.id, subrogation: false },
+        body: { trainingId, participantId: participant.id, preview: true },
       });
-      if (error) throw error;
+      if (error) throw await edgeErrorWithBody(error);
+      if (data?.error) throw new Error(data.error);
+      setConventionConfirmation({
+        participant,
+        preview: {
+          subrogation: data?.subrogation === true,
+          totalPriceHt: Number(data?.totalPriceHt ?? 0),
+          participantsCount: Number(data?.participantsCount ?? 1),
+          clientName: (data?.clientName as string | null) ?? null,
+        },
+      });
+    } catch (error: unknown) {
+      console.error("Error preparing convention:", error);
+      toast({
+        title: "Convention non générée",
+        description: error instanceof Error ? error.message : "Erreur inconnue",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingConventionId(null);
+    }
+  };
+
+  const cancelConventionConfirmation = () => setConventionConfirmation(null);
+
+  const confirmGenerateConvention = async () => {
+    if (!conventionConfirmation) return;
+    const { participant } = conventionConfirmation;
+    setConventionConfirmation(null);
+    setGeneratingConventionId(participant.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-convention-formation", {
+        body: { trainingId, participantId: participant.id },
+      });
+      if (error) throw await edgeErrorWithBody(error);
       if (data?.error) throw new Error(data.error);
 
       if (data?.pdfUrl) {
@@ -271,6 +320,9 @@ export function useDocumentActions({
 
   return {
     generatingConventionId,
+    conventionConfirmation,
+    confirmGenerateConvention,
+    cancelConventionConfirmation,
     downloadingConventionId,
     conventionRemindingId,
     sendingCertId,

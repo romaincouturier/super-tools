@@ -7,7 +7,7 @@ import { toastError } from "@/lib/toastError";
  * Une réponse non-2xx arrive en erreur générique ("non-2xx status code") ; le
  * message utile (`{ error }` de createErrorResponse) est dans le corps.
  */
-async function edgeErrorWithBody(error: unknown): Promise<Error> {
+export async function edgeErrorWithBody(error: unknown): Promise<Error> {
   const base = error instanceof Error ? error : new Error(String(error));
   const context = (error as { context?: unknown })?.context;
   if (context instanceof Response) {

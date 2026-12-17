@@ -11,6 +11,8 @@ export interface UsePaymentInfoOptions {
 export interface UsePaymentInfoReturn {
   paymentMode: "online" | "invoice";
   setPaymentMode: React.Dispatch<React.SetStateAction<"online" | "invoice">>;
+  paymentSubrogation: boolean;
+  setPaymentSubrogation: React.Dispatch<React.SetStateAction<boolean>>;
   soldPriceHt: string;
   setSoldPriceHt: React.Dispatch<React.SetStateAction<string>>;
   couponCode: string | null;
@@ -24,6 +26,7 @@ export function usePaymentInfo({
   const [paymentMode, setPaymentMode] = useState<"online" | "invoice">(
     (participant.payment_mode as "online" | "invoice") || "invoice",
   );
+  const [paymentSubrogation, setPaymentSubrogation] = useState(participant.payment_subrogation === true);
   const [soldPriceHt, setSoldPriceHt] = useState(
     participant.sold_price_ht != null ? String(participant.sold_price_ht) : "",
   );
@@ -33,6 +36,7 @@ export function usePaymentInfo({
     setPaymentMode(
       (participant.payment_mode as "online" | "invoice") || "invoice",
     );
+    setPaymentSubrogation(participant.payment_subrogation === true);
     setSoldPriceHt(
       participant.sold_price_ht != null
         ? String(participant.sold_price_ht)
@@ -48,6 +52,8 @@ export function usePaymentInfo({
   return {
     paymentMode,
     setPaymentMode,
+    paymentSubrogation,
+    setPaymentSubrogation,
     soldPriceHt,
     setSoldPriceHt,
     couponCode,

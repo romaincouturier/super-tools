@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
+import { isCronOrServiceRole, isStaffCaller } from "../_shared/cron-auth.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -16,6 +17,9 @@ serve(async (req: Request): Promise<Response> => {
   if (corsResponse) return corsResponse;
 
   try {
+    if (!(await isCronOrServiceRole(req)) && !(await isStaffCaller(req, "formations"))) {
+      return json({ error: "Accès réservé aux personnes autorisées à gérer les formations" }, 403);
+    }
     const { trainingId, participantId } = await req.json();
     if (!trainingId && !participantId) {
       return json({ error: "trainingId ou participantId requis" }, 400);
@@ -86,10 +90,8 @@ serve(async (req: Request): Promise<Response> => {
         // Document gone from PdfMonkey -> auto-regenerate the convention
         if (pmResponse.status === 404 || pmResponse.status === 410) {
           console.log("Document missing on PdfMonkey, auto-regenerating convention...");
-          const regenBody: Record<string, unknown> = {
-            trainingId: trainingForPath,
-            subrogation: false,
-          };
+          // La subrogation n'est pas transmise : generate-convention-formation la lit en base.
+          const regenBody: Record<string, unknown> = { trainingId: trainingForPath };
           if (participantId) regenBody.participantId = participantId;
           const { data: regenData, error: regenError } = await supabase.functions.invoke(
             "generate-convention-formation",

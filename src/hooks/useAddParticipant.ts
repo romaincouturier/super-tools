@@ -26,6 +26,7 @@ export interface AddParticipantParams {
   financeurName: string;
   financeurUrl: string;
   paymentMode: "online" | "invoice";
+  paymentSubrogation?: boolean;
   soldPriceHt: string;
   typeStagiaireBpf: string;
   sourceFinancementBpf: string;
@@ -85,6 +86,7 @@ export function useAddParticipant({
             sourceFinancementBpf: params.sourceFinancementBpf || null,
             soldPriceHt: params.soldPriceHt ? parseFloat(params.soldPriceHt) : null,
             paymentMode: params.paymentMode,
+            paymentSubrogation: params.paymentMode === "invoice" && params.paymentSubrogation === true,
             formulaId: params.formulaId || null,
             formulaName: params.formulaName || null,
             coachingSessionsTotal,

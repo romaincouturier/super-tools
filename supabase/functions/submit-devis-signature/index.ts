@@ -10,6 +10,7 @@ import { generateSignedPdf } from "../_shared/generate-signed-pdf.ts";
 import { getAppUrls } from "../_shared/app-urls.ts";
 
 import { corsHeaders, handleCorsPreflightIfNeeded } from "../_shared/cors.ts";
+import { participantPaymentSubrogation } from "../_shared/payment-subrogation.ts";
 import { formatDateTime } from "../_shared/date-utils.ts";
 import { generateHash, hashArrayBuffer, getClientIp } from "../_shared/crypto.ts";
 import { getSupabaseClient } from "../_shared/supabase-client.ts";
@@ -111,6 +112,7 @@ async function autoAddParticipantFromDevis(
       coaching_sessions_total: 0,
       coaching_sessions_completed: 0,
       payment_mode: "invoice",
+      payment_subrogation: participantPaymentSubrogation({ paymentMode: "invoice", devisType: devisSignature.devis_type as string | null }),
       sold_price_ht: (devisSignature.total_amount_ht as number | null) ?? null,
       sponsor_first_name: firstName || null,
       sponsor_last_name: lastName || null,

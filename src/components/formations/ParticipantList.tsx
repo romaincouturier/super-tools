@@ -15,6 +15,7 @@ import {
   ParticipantDialogs, useParticipantData, useParticipantActions,
 } from "./participants";
 import type { Participant, ParticipantListProps, SortField, SortDirection } from "./participants";
+import ConventionConfirmDialog from "./participants/ConventionConfirmDialog";
 
 const ParticipantList = ({
   participants, trainingId, trainingName, trainingStartDate, trainingEndDate, trainingLocation,
@@ -186,6 +187,11 @@ const ParticipantList = ({
           onUncheckCoachingSession={actions.handleUncheckCoachingSession}
           {...sharedActionsProps} />
       )}
+      <ConventionConfirmDialog
+        confirmation={actions.conventionConfirmation}
+        onConfirm={actions.confirmGenerateConvention}
+        onCancel={actions.cancelConventionConfirmation}
+      />
       <ParticipantDialogs
         documentsParticipant={documentsParticipant}
         onCloseDocuments={() => setDocumentsParticipant(null)}
