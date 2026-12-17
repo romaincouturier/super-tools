@@ -1233,6 +1233,19 @@ Si vous n'êtes pas à l'origine de ce changement, écrivez-nous immédiatement 
     variables: ["masked_email", "contact_email", "contact_link"],
   },
 
+  brevo_sync_failure_alert: {
+    name: "Brevo : ajouts à une liste abandonnés",
+    audience: "internal",
+    sendingInfo: "🚨 Envoyé en interne quand un ajout à une liste Brevo passe en échec définitif (un seul signalement par ajout)",
+    subject: same("Brevo : {{count}} ajout(s) à une liste en échec définitif"),
+    content: same(`Ces ajouts à une liste Brevo ont été abandonnés : ils ne seront plus retentés automatiquement.
+
+{{failures_table}}
+
+Aucune inscription n'est touchée. Pour les ajouter, corrige la cause puis ajoute ces contacts à la main dans Brevo.`),
+    variables: ["count", "failures_table"],
+  },
+
   support_new_ticket: {
     name: "Support : nouveau ticket",
     audience: "internal",

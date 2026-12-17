@@ -6,6 +6,8 @@
 export const START_REMINDER_DELAY_DAYS = 2;
 /** Type d'email (journal des envois) et clé du modèle éditable. */
 export const START_REMINDER_EMAIL_TYPE = "free_course_start_reminder";
+/** Les formations gratuites de l'Academy vouvoient : le rappel utilise la version « vous » du modèle. */
+export const START_REMINDER_FORMAL = true;
 
 export interface StartReminderCourse {
   access_type: string | null;

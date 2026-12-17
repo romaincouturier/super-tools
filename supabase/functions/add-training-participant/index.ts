@@ -27,6 +27,7 @@ import { resolveKnownLearnerIdentity } from "./known-identity.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
 import { linkedCourseId, notifyCourseAccess } from "../_shared/training-course-access.ts";
 import { participantPaymentSubrogation } from "../_shared/payment-subrogation.ts";
+import { queuePaidCustomerExit, runAfterResponse, runBrevoSync, supabaseBrevoStore } from "../_shared/brevo-list-sync.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -713,6 +714,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
         }
       } catch (convErr) {
         console.error("[add-training-participant] generate-convention-formation:", convErr);
+      }
+    }
+
+    // ── 11 bis. Sortie de la séquence Brevo à l'achat ─────────────────────────
+    // Achat en boutique d'une formation payante de facilitation graphique :
+    // le contact déjà présent dans Brevo rejoint la liste des client·es, après
+    // la réponse. Une panne de Brevo est tracée et ne touche pas l'inscription.
+    if (source === "woocommerce" && !alreadyExisted) {
+      try {
+        const sync = await queuePaidCustomerExit(admin, { email, trainingId });
+        if (sync) await runAfterResponse(runBrevoSync(supabaseBrevoStore(admin), sync));
+      } catch (brevoErr) {
+        console.error("[add-training-participant] Brevo:", brevoErr);
       }
     }
 

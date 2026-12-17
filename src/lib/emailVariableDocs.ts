@@ -204,6 +204,7 @@ export const VARIABLE_DOCS: Record<string, VariableDoc> = {
   signature_button: { label: "Bouton de signature", description: "Bouton qui ouvre la page de signature.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },
   status_block: { label: "Bloc de statut", description: "Liste des participants et de leur émargement.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },
   support_button: { label: "Bouton support", description: "Bouton qui ouvre le module support.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },
+  failures_table: { label: "Tableau des échecs", description: "Ajouts à Brevo abandonnés : e-mail, liste, tentatives, dernière erreur.", sample: "<p>lea@example.com — liste 103 — 7 tentatives</p>", isBlock: true },
   ticket_box: { label: "Encadré du ticket", description: "Encadré résumant le ticket support.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },
   ticket_button: { label: "Bouton du ticket", description: "Bouton qui ouvre le ticket support.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },
   ticket_details: { label: "Détails du ticket", description: "Informations complètes du ticket support.", sample: "<p><a href=\\\"#\\\">Ouvrir</a></p>", isBlock: true },

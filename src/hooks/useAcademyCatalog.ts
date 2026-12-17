@@ -14,6 +14,8 @@ export type AcademyCatalogCourse = {
   landing_position: number | null;
   created_at: string;
   formation_config_id: string | null;
+  /** Liste Brevo reliée au cours : la case newsletter n'est proposée que si elle est renseignée. */
+  brevo_list_id: number | null;
   formation_configs: {
     formation_name: string;
     supertilt_link: string | null;
@@ -28,7 +30,7 @@ export function useAcademyCatalog() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("lms_courses")
-        .select("id, title, public_tagline, cover_image_url, estimated_duration_minutes, access_type, expertise, is_featured, landing_position, created_at, formation_config_id, formation_configs(formation_name, supertilt_link, prix, duree_heures)")
+        .select("id, title, public_tagline, cover_image_url, estimated_duration_minutes, access_type, expertise, is_featured, landing_position, created_at, formation_config_id, brevo_list_id, formation_configs(formation_name, supertilt_link, prix, duree_heures)")
         .eq("status", "published")
         .in("access_type", ["gratuit", "payant"])
         .order("is_featured", { ascending: false });

@@ -7,6 +7,8 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useNewsletterConsent } from "@/hooks/useAcademyNewsletter";
+import { ACADEMY_NEWSLETTER_CONSENT_TEXT } from "@/lib/academyNewsletter";
 import { Spinner } from "@/components/ui/spinner";
 import SupertiltLogo from "@/components/SupertiltLogo";
 import { useAcademyAccount } from "@/hooks/useAcademyAccount";
@@ -65,6 +67,10 @@ export default function AcademySignup() {
   const { data: outline } = useAcademyCourseOutline(preselectedCourse?.access_type === "gratuit" ? preselectedCourse.id : undefined);
   const createAccount = useAcademyAccount();
   const enroll = useAcademyEnrollment();
+  const newsletter = useNewsletterConsent();
+  // Case newsletter : seulement pour un cours gratuit relié à une liste, jamais cochée d'avance.
+  const newsletterOffered = preselectedCourse?.access_type === "gratuit" && preselectedCourse.brevo_list_id != null;
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
   const { refresh } = useSession();
   const { loading: authLoading, user, signIn } = useAcademyAuth();
   const { toast } = useToast();
@@ -137,6 +143,8 @@ export default function AcademySignup() {
           // relecture, le compte tout juste inscrit reste "none" et la garde
           // l'enverrait sur "Compte sans accès".
           await refresh();
+          // Réponse à la case, envoyée sans attendre : elle ne conditionne ni ne retarde l'accès au cours.
+          if (newsletterOffered) newsletter.mutate({ courseId, granted: newsletterOptIn, origin: "signup_form" });
           navigate(academyCourseHomePath(courseId));
           return;
         } catch (enrollError) {
@@ -250,6 +258,12 @@ export default function AcademySignup() {
                 <PasswordCriteria id="academy-password-criteria" password={password} />
                 {passwordRefused && <p id="academy-password-error" role="alert" className="text-sm text-destructive">Ce mot de passe a été refusé : il est trop courant ou figure dans une fuite de données connue. Choisissez-en un autre.</p>}
               </div>
+              {newsletterOffered && (
+                <div className="academy-signup-optin">
+                  <input id="academy-newsletter" type="checkbox" checked={newsletterOptIn} onChange={(event) => setNewsletterOptIn(event.target.checked)} />
+                  <label htmlFor="academy-newsletter">{ACADEMY_NEWSLETTER_CONSENT_TEXT}</label>
+                </div>
+              )}
               <Button type="submit" className="academy-primary academy-signup-submit" disabled={submitting}>
                 {submitting ? <Spinner /> : preselectedCourse
                   ? <>Commencer la formation <img src={academyCharte.fleche} alt="" width={26} height={18} className="academy-charte-arrow" /></>

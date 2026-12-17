@@ -61,3 +61,22 @@ describe("email de rappel", () => {
     expect(text).not.toContain("environ");
   });
 });
+
+describe("ton du rappel de démarrage", () => {
+  it("part au vouvoiement, avec le texte « vous » du modèle inchangé", async () => {
+    const { START_REMINDER_EMAIL_TYPE, START_REMINDER_FORMAL } = await import("./free-course-start-reminder.ts");
+    const { renderCatalogEmail } = await import("./editable-email.ts");
+    // Aucun modèle personnalisé en base : le texte par défaut du catalogue s'applique.
+    const noCustomTemplate = { from: () => ({ select: () => ({ in: async () => ({ data: [] }) }) }) };
+    const { subject, html } = await renderCatalogEmail(noCustomTemplate, START_REMINDER_EMAIL_TYPE, {
+      formal: START_REMINDER_FORMAL,
+      vars: { first_name: "Léa", course_name: "Premiers pas en pensée visuelle", duration: "35 minutes" },
+      blocks: { course_button: "<p>bouton</p>" },
+    });
+    expect(START_REMINDER_FORMAL).toBe(true);
+    expect(subject).toBe("« Premiers pas en pensée visuelle » vous attend sur SuperTilt Academy");
+    expect(html).toContain("Vous vous êtes inscrit·e à la formation gratuite");
+    expect(html).toContain("vous la suivez à votre rythme");
+    expect(html).not.toMatch(/Tu t'es|t'attend|tu la suis/);
+  });
+});

@@ -83,6 +83,8 @@ export const SETTINGS_CATALOG: SettingsCatalogEntry[] = [
   { id: "tab:integrations", label: "Intégrations (clés API)", keywords: "api clés siren insee slack pennylane wp statistics fireflies loom google drive integration search console brevo emailing", tab: "integrations", adminOnly: true },
   { id: "gsc_site_url", label: "Google Search Console — propriété", keywords: "google search console gsc statistiques seo référencement", tab: "integrations", anchorId: "gsc-site-url", adminOnly: true },
   { id: "brevo_api_key", label: "Clé API Brevo", keywords: "brevo emailing newsletter campagnes statistiques clé api", tab: "integrations", anchorId: "brevo-api-key", adminOnly: true },
+  { id: "brevo_fg_customers_list_id", label: "Liste Brevo « Client·es facilitation graphique »", keywords: "brevo liste clientes clients facilitation graphique séquence achat", tab: "integrations", anchorId: "brevo-fg-customers-list", adminOnly: true },
+  { id: "brevo_newsletter_list_id", label: "Liste Brevo de la newsletter", keywords: "brevo liste newsletter clientes consentement cours gratuit", tab: "integrations", anchorId: "brevo-newsletter-list", adminOnly: true },
   { id: "tab:emails", label: "Modèles d'emails", keywords: "email modèles templates snippets", tab: "emails" },
   { id: "tab:trainers", label: "Formateurs", keywords: "formateur trainer", tab: "trainers" },
   { id: "tab:crm", label: "CRM (couleurs, tags, templates)", keywords: "crm couleurs tags templates email", tab: "crm" },

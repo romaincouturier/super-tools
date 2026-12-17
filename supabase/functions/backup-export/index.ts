@@ -119,6 +119,8 @@ const TABLES_TO_BACKUP = [
   "lms_deposit_reactions",
   "lms_enrollments",
   "lms_start_reminders",
+  "academy_newsletter_consents",
+  "brevo_list_syncs",
   "lms_forum_posts",
   "lms_forums",
   "lms_lesson_blocks",

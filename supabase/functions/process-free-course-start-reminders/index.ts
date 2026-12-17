@@ -18,6 +18,7 @@ import {
   isStartReminderDue,
   START_REMINDER_DELAY_DAYS,
   START_REMINDER_EMAIL_TYPE,
+  START_REMINDER_FORMAL,
 } from "../_shared/free-course-start-reminder.ts";
 
 /**
@@ -51,7 +52,8 @@ async function buildReminder(supabase: any, course: any, email: string, appUrl: 
   }
   const { data: profile } = await supabase.from("learner_profiles").select("first_name").eq("email", email).maybeSingle();
   return await renderCatalogEmail(supabase, START_REMINDER_EMAIL_TYPE, {
-    formal: false,
+    // Les formations gratuites vouvoient : version « vous » du modèle.
+    formal: START_REMINDER_FORMAL,
     vars: {
       first_name: profile?.first_name?.trim() || null,
       course_name: course.title,

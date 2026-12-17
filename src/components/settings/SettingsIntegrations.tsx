@@ -369,6 +369,30 @@ const SettingsIntegrations = ({ settings, updateSetting, autoSaveStatus }: Setti
           <p className="text-xs text-muted-foreground">
             Dans Brevo : Profil → SMTP &amp; API → onglet Clés API → générer une nouvelle clé.
           </p>
+          <Label htmlFor="brevo-fg-customers-list" className="block pt-3">Liste « Client·es facilitation graphique »</Label>
+          <Input
+            id="brevo-fg-customers-list"
+            inputMode="numeric"
+            value={settings.brevo_fg_customers_list_id || ""}
+            onChange={(e) => updateSetting("brevo_fg_customers_list_id", e.target.value)}
+            readOnly={isDemoMode}
+            placeholder="Vide = aucun envoi"
+          />
+          <p className="text-xs text-muted-foreground">
+            Numéro de la liste Brevo. Une personne déjà présente dans Brevo qui achète une formation payante de facilitation graphique y est ajoutée, pour arrêter la séquence de mails.
+          </p>
+          <Label htmlFor="brevo-newsletter-list" className="block pt-3">Liste newsletter</Label>
+          <Input
+            id="brevo-newsletter-list"
+            inputMode="numeric"
+            value={settings.brevo_newsletter_list_id || ""}
+            onChange={(e) => updateSetting("brevo_newsletter_list_id", e.target.value)}
+            readOnly={isDemoMode}
+            placeholder="Vide = aucun envoi"
+          />
+          <p className="text-xs text-muted-foreground">
+            Numéro de la liste Brevo de la newsletter. Une personne déjà cliente en facilitation graphique qui accepte la newsletter en s'inscrivant à un cours gratuit y est ajoutée, au lieu d'entrer dans la séquence du cours.
+          </p>
         </CardContent>
       </Card>
 

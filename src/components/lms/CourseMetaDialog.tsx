@@ -16,6 +16,7 @@ import CourseCoverField from "@/components/lms/CourseCoverField";
 import CourseTaglineField from "@/components/lms/CourseTaglineField";
 import CourseDurationField from "@/components/lms/CourseDurationField";
 import { uploadCourseCover } from "@/lib/lmsCourseCover";
+import { parseBrevoListId } from "@/lib/academyNewsletter";
 
 const NO_EXPERTISE = "none";
 const NO_FORMATION = "none";
@@ -36,6 +37,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
   const [status, setStatus] = useState("draft");
   const [isFeatured, setIsFeatured] = useState(false);
   const [startReminder, setStartReminder] = useState(false);
+  const [brevoListId, setBrevoListId] = useState("");
   const [formationConfigId, setFormationConfigId] = useState(NO_FORMATION);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -53,6 +55,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
     setStatus(course.status);
     setIsFeatured(course.is_featured ?? false);
     setStartReminder(!!course.start_reminder_since);
+    setBrevoListId(course.brevo_list_id != null ? String(course.brevo_list_id) : "");
     setFormationConfigId(course.formation_config_id ?? NO_FORMATION);
     setCoverUrl(course.cover_image_url ?? null);
     setCoverFile(null);
@@ -70,6 +73,12 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
     const parsedDuration = parseAnnouncedDuration(duration);
     if (parsedDuration === null) {
       toast({ title: "Durée annoncée invalide", description: ANNOUNCED_DURATION_ERROR, variant: "destructive" });
+      return;
+    }
+    // La liste Brevo ne concerne que les formations gratuites ; vide = aucun envoi.
+    const parsedListId = access === "gratuit" ? parseBrevoListId(brevoListId) : null;
+    if (access === "gratuit" && brevoListId.trim() !== "" && parsedListId === null) {
+      toast({ title: "Liste Brevo invalide", description: "Indiquez le numéro de la liste (nombre entier), ou laissez vide.", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -91,6 +100,7 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
         is_featured: isFeatured,
         landing_position: parsedPosition,
         formation_config_id: formationConfigId === NO_FORMATION ? null : formationConfigId,
+        brevo_list_id: parsedListId,
         ...(reminderSince !== undefined ? { start_reminder_since: reminderSince } : {}),
       });
       toast({ title: "Cours mis à jour" });
@@ -198,6 +208,20 @@ export default function CourseMetaDialog({ course, onClose }: Props) {
                 </p>
               </div>
               <Switch id="course-start-reminder" checked={startReminder} onCheckedChange={setStartReminder} />
+            </div>
+          )}
+          {access === "gratuit" && (
+            <div>
+              <Label htmlFor="course-brevo-list">Liste Brevo</Label>
+              <Input
+                id="course-brevo-list"
+                inputMode="numeric"
+                value={brevoListId}
+                onChange={(e) => setBrevoListId(e.target.value)}
+                placeholder="Vide = aucun envoi"
+                disabled={saving}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Numéro de la liste Brevo qui reçoit les inscrit·es ayant coché la case newsletter. La case n’est proposée que si ce numéro est renseigné.</p>
             </div>
           )}
           <div>

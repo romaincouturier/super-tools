@@ -1504,6 +1504,8 @@ export const SETTINGS_REGISTRY: Record<string, { default: string; description: s
   convention_affiche_frais: { default: "Non", description: "Afficher les frais sur la convention (Oui/Non)" },
   wp_statistics_api_token: { default: "", description: "Token API WP-Statistics pour récupérer les statistiques du site WordPress" },
   gsc_site_url: { default: "", description: "Propriété Google Search Console pour le module Statistiques (ex: sc-domain:supertilt.fr ou https://www.supertilt.fr/)" },
+  brevo_fg_customers_list_id: { default: "", description: "Numéro de la liste Brevo « Client·es facilitation graphique » : reçoit les contacts déjà présents dans Brevo qui achètent une formation payante de facilitation graphique, pour arrêter la séquence. Vide = aucun envoi" },
+  brevo_newsletter_list_id: { default: "", description: "Numéro de la liste Brevo de la newsletter : reçoit les personnes déjà clientes en facilitation graphique qui acceptent la newsletter à l'inscription à un cours gratuit, à la place de la liste du cours. Vide = aucun envoi" },
   brevo_api_key: { default: "", description: "Clé API Brevo pour importer les statistiques des campagnes email dans le module Statistiques" },
   pennylane_api_token: { default: "", description: "Token API Pennylane (Bearer token v2) pour le module Finances : factures clients, fournisseurs, trésorerie" },
   fireflies_webhook_secret: { default: "", description: "Signing secret Fireflies pour valider les webhooks entrants (X-Webhook-Secret)" },

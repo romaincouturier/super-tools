@@ -5,11 +5,12 @@ import AcademySignup from "./AcademySignup";
 import { AcademyAccountExistsError, AcademyAccountValidationError } from "@/services/academyAccount";
 
 const COURSE = "65592ca7-4cbb-43f1-b9f3-cc2a3134742e";
-const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), reset: vi.fn(), refresh: vi.fn(), existing: vi.fn(), toast: vi.fn(), duration: 0, tagline: "Un micro learning de 10 minutes." as string | null, outlineFor: vi.fn(), outline: { modules: [] as { title: string; position: number }[], lessonCount: 0 } }));
+const h = vi.hoisted(() => ({ user: null as { id: string } | null, enrolled: vi.fn(), create: vi.fn(), signIn: vi.fn(), enroll: vi.fn(), reset: vi.fn(), refresh: vi.fn(), existing: vi.fn(), consent: vi.fn(), listId: null as number | null, toast: vi.fn(), duration: 0, tagline: "Un micro learning de 10 minutes." as string | null, outlineFor: vi.fn(), outline: { modules: [] as { title: string; position: number }[], lessonCount: 0 } }));
 vi.mock("@/hooks/useAcademyAccount", () => ({ useAcademyAccount: () => ({ mutateAsync: h.create, isPending: false }) }));
 vi.mock("@/hooks/useAcademyAuth", () => ({ useAcademyAuth: () => ({ loading: false, user: h.user, signIn: h.signIn }) }));
-vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [{ id: "65592ca7-4cbb-43f1-b9f3-cc2a3134742e", title: "La météo intérieure", access_type: "gratuit", public_tagline: h.tagline, description: "Note interne : cible RH, intention SEO.", estimated_duration_minutes: h.duration }] }, isLoading: false }) }));
+vi.mock("@/hooks/useAcademyCatalog", () => ({ useAcademyCatalog: () => ({ data: { courses: [{ id: "65592ca7-4cbb-43f1-b9f3-cc2a3134742e", title: "La météo intérieure", access_type: "gratuit", brevo_list_id: h.listId, public_tagline: h.tagline, description: "Note interne : cible RH, intention SEO.", estimated_duration_minutes: h.duration }] }, isLoading: false }) }));
 vi.mock("@/hooks/useAcademyCourseOutline", () => ({ useAcademyCourseOutline: (id?: string) => { h.outlineFor(id); return { data: id ? h.outline : undefined }; } }));
+vi.mock("@/hooks/useAcademyNewsletter", () => ({ useNewsletterConsent: () => ({ mutate: h.consent }) }));
 vi.mock("@/hooks/useAcademyEnrollment", () => ({ useAcademyEnrollment: () => ({ mutateAsync: h.enroll }) }));
 vi.mock("@/hooks/useEdgeFunction", () => ({ useEdgeFunction: () => ({ invoke: h.reset, loading: false }) }));
 vi.mock("@/hooks/useSession", () => ({ useSession: () => ({ refresh: h.refresh }) }));
@@ -34,6 +35,7 @@ describe("Orientation Academy après inscription", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.user = null;
+    h.listId = null;
     h.duration = 0;
     h.tagline = "Un micro learning de 10 minutes.";
     h.outline = { modules: [{ title: "Vivre la météo intérieure", position: 0 }, { title: "L'animer en atelier", position: 1 }], lessonCount: 3 };
@@ -314,6 +316,57 @@ describe("Orientation Academy après inscription", () => {
       start(`/academy/inscription?course=${COURSE}`);
       expect(await screen.findByRole("heading", { name: "Bon retour parmi nous" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Au programme" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("case newsletter", () => {
+    const CASE = /Je souhaite recevoir des conseils pour progresser et la newsletter de SuperTilt/;
+    const path = `/academy/inscription?course=${COURSE}`;
+
+    it("n'apparaît pas quand le cours n'est relié à aucune liste, et rien n'est transmis", async () => {
+      start(path);
+      expect(screen.queryByLabelText(CASE)).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`));
+      expect(h.consent).not.toHaveBeenCalled();
+    });
+
+    it("n'apparaît pas sans cours présélectionné", () => {
+      h.listId = 103;
+      open();
+      expect(screen.queryByLabelText(CASE)).not.toBeInTheDocument();
+    });
+
+    it("est décochée par défaut : l'inscription aboutit et la réponse transmise est un refus", async () => {
+      h.listId = 103;
+      start(path);
+      expect(screen.getByLabelText(CASE)).not.toBeChecked();
+      await waitFor(() => expect(screen.getByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`));
+      expect(h.consent).toHaveBeenCalledTimes(1);
+      expect(h.consent).toHaveBeenCalledWith({ courseId: COURSE, granted: false, origin: "signup_form" });
+    });
+
+    it("cochée : le consentement part une seule fois, après l'inscription au cours", async () => {
+      h.listId = 103;
+      open(path);
+      fireEvent.click(screen.getByLabelText(CASE));
+      fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Marie" } });
+      fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Leurent" } });
+      fireEvent.change(screen.getByLabelText("Adresse e-mail"), { target: { value: "marie.leurent@orange.fr" } });
+      fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "TestPassword123!" } });
+      fireEvent.click(screen.getByRole("button", { name: "Commencer la formation" }));
+      await waitFor(() => expect(screen.getByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`));
+      expect(h.consent).toHaveBeenCalledTimes(1);
+      expect(h.consent).toHaveBeenCalledWith({ courseId: COURSE, granted: true, origin: "signup_form" });
+      expect(h.enroll.mock.invocationCallOrder[0]).toBeLessThan(h.consent.mock.invocationCallOrder[0]);
+    });
+
+    it("personne déjà connectée : inscrite directement, sans case ni transmission", async () => {
+      h.listId = 103;
+      h.user = { id: "u1" };
+      open(path);
+      await waitFor(() => expect(screen.getByTestId("destination")).toHaveTextContent(`/lms/${COURSE}/home`));
+      expect(h.enroll).toHaveBeenCalledWith([COURSE]);
+      expect(h.consent).not.toHaveBeenCalled();
     });
   });
 });

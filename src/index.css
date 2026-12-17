@@ -591,6 +591,12 @@ All colors MUST be HSL.
 .academy-home-after { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; }
 .academy-skip-link { height: auto; padding: 4px 0; font-size: 14px; color: var(--st-ink); text-decoration: underline; text-underline-offset: 3px; }
 .academy-comments { padding-top: 16px; }
+.lms-learner .academy-newsletter-optin { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: var(--st-block-width, 760px); margin-top: 32px; padding: 16px 52px 16px 18px; background: #F2F4F4; border-radius: 10px; font-size: 15px; line-height: 1.5; }
+.lms-learner .academy-newsletter-optin-choice { display: flex; flex: 1 1 320px; align-items: flex-start; gap: 12px; }
+.lms-learner .academy-newsletter-optin-choice input, .lms-learner .academy-signup-optin input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: #101820; cursor: pointer; }
+.lms-learner .academy-newsletter-optin-close { position: absolute; top: 6px; right: 6px; color: var(--st-ink-muted); }
+.lms-learner .academy-signup-optin { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.5; }
+.lms-learner .academy-newsletter-optin label, .lms-learner .academy-signup-optin label { cursor: pointer; }
 .academy-home-overview { display: flex; flex-direction: column; gap: 32px; width: 100%; }
 .academy-home-intro { width: 100%; }
 .academy-home-overview > div { border: 0 !important; box-shadow: none !important; border-radius: 0; background: transparent !important; padding: 0; }

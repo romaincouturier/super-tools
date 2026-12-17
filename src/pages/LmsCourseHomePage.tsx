@@ -65,6 +65,7 @@ import CourseLoadState from "@/components/lms/CourseLoadState";
 import { useCourseAccess } from "@/hooks/useCourseAccess";
 import { videoEmbed } from "@/lib/lmsVideoEmbed";
 import { Button } from "@/components/ui/button";
+import NewsletterOptInCard from "@/components/learner/NewsletterOptInCard";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1198,6 +1199,13 @@ export default function LmsCourseHomePage() {
                   )}
                   {homeCopy.showStartTips && <HomeIntroBox config={course.home_config} />}
                 </div>
+                )}
+                {courseId && (
+                  <NewsletterOptInCard
+                    courseId={courseId}
+                    email={email}
+                    enabled={!isPreview && !!sessionEmail && sessionEmail === email && course.access_type === "gratuit" && course.brevo_list_id != null}
+                  />
                 )}
                 {homePhase === "after" && (
                   <nav className="academy-home-after" aria-label="Après la formation">
