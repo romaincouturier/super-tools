@@ -3,13 +3,19 @@
  * formation payante de cette expertise ou y a participé, en ligne (inscription
  * à un cours payant) ou en session (inscription à une formation), d'après les
  * données de SuperTools. Un cours ou une session gratuits ne comptent jamais.
- * Le critère d'expertise est le même partout : isPaidGraphicFacilitation.
+ * Le critère d'expertise est le même partout : isGraphicFacilitationExpertise
+ * (cours gratuit comme formation payante).
  */
 const slug = (value: string | null | undefined) =>
   (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 /** Adresse comparable : sans espaces autour, en minuscules. */
 export const normalizeEmail = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+
+/** Expertise « facilitation graphique » ? Celle du cours en ligne, à défaut celle de la formation du catalogue liée. */
+export function isGraphicFacilitationExpertise(facts: { courseExpertise?: string | null; catalogExpertise?: string | null }): boolean {
+  return slug(facts.courseExpertise || facts.catalogExpertise) === "facilitation_graphique";
+}
 
 /**
  * Formation payante de facilitation graphique ? L'expertise est celle du cours
@@ -23,7 +29,26 @@ export function isPaidGraphicFacilitation(facts: {
   catalogExpertise?: string | null;
 }): boolean {
   if (facts.trainingIsFree === true || facts.courseAccessType === "gratuit") return false;
-  return slug(facts.courseExpertise || facts.catalogExpertise) === "facilitation_graphique";
+  return isGraphicFacilitationExpertise(facts);
+}
+
+/**
+ * Le cours en ligne relève-t-il de la facilitation graphique ? Cours introuvable
+ * ou sans expertise : non. Une lecture en panne lève une erreur.
+ */
+// deno-lint-ignore no-explicit-any
+export async function loadCourseIsGraphicFacilitation(supabase: any, courseId: string | null): Promise<boolean> {
+  if (!courseId) return false;
+  const { data: course, error } = await supabase.from("lms_courses").select("expertise, formation_config_id").eq("id", courseId).maybeSingle();
+  if (error) throw error;
+  if (!course) return false;
+  let catalogExpertise: string | null = null;
+  if (!course.expertise && course.formation_config_id) {
+    const catalog = await supabase.from("formation_configs").select("expertise").eq("id", course.formation_config_id).maybeSingle();
+    if (catalog.error) throw catalog.error;
+    catalogExpertise = catalog.data?.expertise ?? null;
+  }
+  return isGraphicFacilitationExpertise({ courseExpertise: course.expertise, catalogExpertise });
 }
 
 interface CourseFacts {

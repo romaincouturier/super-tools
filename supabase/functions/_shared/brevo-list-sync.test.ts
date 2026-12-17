@@ -5,7 +5,7 @@ import {
   BREVO_MAX_ATTEMPTS, isPaidGraphicFacilitation, reserveCustomerAdds, parisHour, recordNewsletterConsent, runBrevoSync, runDailyBrevoRetry,
   type BrevoSyncRow, type BrevoSyncStore, type ConsentPorts, type DailyRetryPorts, type PermanentFailure,
 } from "./brevo-list-sync.ts";
-import { isGraphicFacilitationCustomer, loadCustomerFacts, type CustomerFacts } from "./graphic-facilitation-customer.ts";
+import { isGraphicFacilitationCustomer, isGraphicFacilitationExpertise, loadCourseIsGraphicFacilitation, loadCustomerFacts, type CustomerFacts } from "./graphic-facilitation-customer.ts";
 
 const COURSE = "ddee5bf3-75fd-4025-87f1-56d32ae02e4e";
 
@@ -15,11 +15,15 @@ function world(opts: {
   listId?: number | null; customersListId?: number | null; enrolled?: boolean; brevoDown?: boolean | number;
   contact?: Record<string, unknown> | null; apiKey?: string | null;
   newsletterListId?: number | null; facts?: Partial<CustomerFacts>; customerCheckDown?: boolean;
+  /** Expertise du cours gratuit (par défaut : facilitation graphique) et de la formation du catalogue liée. */
+  courseExpertise?: string | null; catalogExpertise?: string | null; expertiseDown?: boolean;
 } = {}) {
+  const courseExpertise = opts.courseExpertise === undefined ? "facilitation_graphique" : opts.courseExpertise;
+  const checks = { customer: 0 };
   const facts: CustomerFacts = { participations: opts.facts?.participations ?? [], enrollments: opts.facts?.enrollments ?? [] };
   const rows: TestRow[] = [];
   const state = { listId: opts.listId === undefined ? 103 : opts.listId, customersListId: opts.customersListId === undefined ? 200 : opts.customersListId,
-    newsletterListId: opts.newsletterListId === undefined ? 300 : opts.newsletterListId };
+    newsletterListId: opts.newsletterListId === undefined ? 300 : opts.newsletterListId, expertiseDown: opts.expertiseDown ?? false };
   const reports: PermanentFailure[][] = [];
   const consents: Record<string, unknown>[] = [];
   const brevoCalls: { method: string; path: string }[] = [];
@@ -69,8 +73,13 @@ function world(opts: {
     async customersListId() { return state.customersListId; },
     async newsletterListId() { return state.newsletterListId; },
     async isCustomer(email: string) {
+      checks.customer++;
       if (opts.customerCheckDown) throw new Error("base injoignable");
       return isGraphicFacilitationCustomer(email, facts);
+    },
+    async isGraphicFacilitationCourse() {
+      if (state.expertiseDown) throw new Error("expertise illisible");
+      return isGraphicFacilitationExpertise({ courseExpertise, catalogExpertise: opts.catalogExpertise });
     },
   };
   const daily: DailyRetryPorts = {
@@ -103,7 +112,7 @@ function world(opts: {
     return result;
   };
   const nextDay = () => runDailyBrevoRetry(daily, { fetchImpl });
-  return { rows, consents, brevoCalls, writes, store, fetchImpl, answer, nextDay, state, reports, facts, customerPorts, repair: () => { down = false; } };
+  return { checks, rows, consents, brevoCalls, writes, store, fetchImpl, answer, nextDay, state, reports, facts, customerPorts, repair: () => { down = false; } };
 }
 
 describe("case newsletter et ajout à la liste Brevo", () => {
@@ -469,5 +478,144 @@ describe("personne déjà cliente en facilitation graphique", () => {
     expect(isGraphicFacilitationCustomer("lea@example.com", facts)).toBe(true);
     expect(isGraphicFacilitationCustomer("lea@example.com", { ...facts, participations: [] })).toBe(false);
     expect(isGraphicFacilitationCustomer("x_ea@example.com", await loadCustomerFacts(supabase, "x_ea@example.com"))).toBe(false);
+  });
+});
+
+describe("exclusion des clientes limitée aux cours de facilitation graphique", () => {
+  const CLIENTE = { facts: { enrollments: [{ email: "lea@example.com", status: "active", courseExpertise: "facilitation_graphique", courseAccessType: "payant" }] } };
+  const inBrevo = { contact: { emailBlacklisted: false, listIds: [] } };
+  const lists = (w: ReturnType<typeof world>) => w.rows.map((r) => [r.reason, r.list_id, r.status]);
+  /** Reprise : la ligne du cours et sa preuve existent déjà, rien n'est encore parti. */
+  const pending = async (w: ReturnType<typeof world>, granted: boolean | null = true) => {
+    await w.store.insert({ email: "lea@example.com", list_id: 103, reason: "course_consent", course_id: COURSE });
+    if (granted !== null) w.consents.push({ email: "lea@example.com", course_id: COURSE, granted, consent_text: ACADEMY_NEWSLETTER_CONSENT_TEXT });
+  };
+  const OTHER: [string, Parameters<typeof world>[0]][] = [
+    ["cours d'intelligence collective", { courseExpertise: "intelligence_collective" }],
+    ["cours sans expertise", { courseExpertise: null }],
+    ["cours sans expertise lié à une formation d'une autre expertise", { courseExpertise: null, catalogExpertise: "Intelligence collective" }],
+  ];
+
+  for (const [label, course] of OTHER) {
+    it(`inscription, cliente + ${label} : ajoutée à la liste du cours seulement, sans vérification « cliente »`, async () => {
+      const w = world({ ...CLIENTE, ...course });
+      expect((await w.answer(true)).status).toBe("recorded");
+      expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+      expect(w.writes()).toEqual([{ method: "POST", path: "/contacts" }]);
+      expect(w.checks.customer).toBe(0);
+      await w.nextDay();
+      expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+    });
+
+    it(`reprise, cliente + ${label} : ajoutée à la liste du cours seulement, sans vérification « cliente »`, async () => {
+      const w = world({ ...CLIENTE, ...course });
+      await pending(w);
+      expect(await w.nextDay()).toMatchObject({ due: 1, added: 1, skipped: 0 });
+      expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+      expect(w.checks.customer).toBe(0);
+    });
+  }
+
+  it("inscription, cliente + cours de facilitation graphique : inchangé, newsletter et Client·es, jamais la liste du cours", async () => {
+    const w = world({ ...CLIENTE, ...inBrevo });
+    await w.answer(true);
+    expect(lists(w)).toEqual([["newsletter", 300, "added"], ["paid_customer", 200, "added"]]);
+  });
+
+  it("inscription, cliente + cours sans expertise lié à une formation de facilitation graphique : écartée aussi", async () => {
+    const w = world({ ...CLIENTE, ...inBrevo, courseExpertise: null, catalogExpertise: "Facilitation graphique" });
+    await w.answer(true);
+    expect(lists(w)).toEqual([["newsletter", 300, "added"], ["paid_customer", 200, "added"]]);
+  });
+
+  it("reprise, cliente + cours de facilitation graphique : inchangé, newsletter et Client·es, jamais la liste du cours", async () => {
+    const w = world({ ...CLIENTE, ...inBrevo });
+    await pending(w);
+    expect(await w.nextDay()).toMatchObject({ added: 2, skipped: 1 });
+    expect(lists(w)).toEqual([["course_consent", 103, "skipped"], ["newsletter", 300, "added"], ["paid_customer", 200, "added"]]);
+  });
+
+  for (const course of [{}, { courseExpertise: "intelligence_collective" }]) {
+    const label = course.courseExpertise ?? "facilitation graphique";
+    it(`inscription, non-cliente (${label}) : inchangé, liste du cours seulement`, async () => {
+      const w = world(course);
+      await w.answer(true);
+      expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+    });
+
+    it(`reprise, non-cliente (${label}) : inchangé, liste du cours seulement`, async () => {
+      const w = world(course);
+      await pending(w);
+      expect(await w.nextDay()).toMatchObject({ added: 1, skipped: 0 });
+      expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+    });
+
+    it(`inscription, cliente sans consentement (${label}) : rien`, async () => {
+      const w = world({ ...CLIENTE, ...course });
+      await w.answer(false);
+      expect(w.rows).toEqual([]);
+      expect(w.brevoCalls).toEqual([]);
+    });
+
+    it(`reprise, cliente sans consentement enregistré (${label}) : rien, aucun essai compté`, async () => {
+      for (const granted of [null, false]) {
+        const w = world({ ...CLIENTE, ...course });
+        await pending(w, granted);
+        expect(await w.nextDay()).toMatchObject({ added: 0, skipped: 1 });
+        expect(lists(w)).toEqual([["course_consent", 103, "skipped"]]);
+        expect(w.rows[0].attempts).toBe(0);
+        expect(w.brevoCalls).toEqual([]);
+      }
+    });
+  }
+
+  it("inscription, expertise du cours illisible : rien n'est envoyé, l'ajout attend la reprise", async () => {
+    const w = world({ ...CLIENTE, expertiseDown: true });
+    expect((await w.answer(true)).status).toBe("recorded");
+    expect(lists(w)).toEqual([["course_consent", 103, "pending"]]);
+    expect(w.rows[0].attempts).toBe(0);
+    expect(w.brevoCalls).toEqual([]);
+    expect(w.consents).toHaveLength(1);
+  });
+
+  it("reprise, expertise du cours illisible : rien n'est envoyé, aucun essai compté, repris quand elle se lit", async () => {
+    const w = world({ courseExpertise: "intelligence_collective", expertiseDown: true });
+    await w.answer(true);
+    expect(await w.nextDay()).toMatchObject({ due: 1, untouched: 1, added: 0 });
+    expect(w.rows[0]).toMatchObject({ status: "pending", attempts: 0 });
+    expect(w.brevoCalls).toEqual([]);
+    w.state.expertiseDown = false;
+    expect(await w.nextDay()).toMatchObject({ added: 1 });
+    expect(lists(w)).toEqual([["course_consent", 103, "added"]]);
+  });
+
+  it("lecture en base de l'expertise : cours, à défaut formation du catalogue liée ; panne signalée", async () => {
+    const tables: Record<string, Record<string, unknown>[]> = {
+      lms_courses: [
+        { id: "fg", expertise: "facilitation_graphique", formation_config_id: null },
+        { id: "ic", expertise: "intelligence_collective", formation_config_id: "cfg-fg" },
+        { id: "via-catalogue", expertise: null, formation_config_id: "cfg-fg" },
+        { id: "sans", expertise: null, formation_config_id: null },
+      ],
+      formation_configs: [{ id: "cfg-fg", expertise: "Facilitation graphique" }],
+    };
+    const client = (broken = false) => ({
+      from(table: string) {
+        let rows = tables[table];
+        const query = {
+          select: () => query,
+          eq(column: string, value: unknown) { rows = rows.filter((r) => r[column] === value); return query; },
+          maybeSingle: async () => broken ? { data: null, error: new Error("base injoignable") } : { data: rows[0] ?? null, error: null },
+        };
+        return query;
+      },
+    });
+    expect(await loadCourseIsGraphicFacilitation(client(), "fg")).toBe(true);
+    expect(await loadCourseIsGraphicFacilitation(client(), "via-catalogue")).toBe(true);
+    expect(await loadCourseIsGraphicFacilitation(client(), "ic")).toBe(false);
+    expect(await loadCourseIsGraphicFacilitation(client(), "sans")).toBe(false);
+    expect(await loadCourseIsGraphicFacilitation(client(), "inconnu")).toBe(false);
+    expect(await loadCourseIsGraphicFacilitation(client(), null)).toBe(false);
+    await expect(loadCourseIsGraphicFacilitation(client(true), "fg")).rejects.toThrow("base injoignable");
   });
 });

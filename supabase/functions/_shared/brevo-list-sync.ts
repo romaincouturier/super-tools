@@ -4,12 +4,14 @@
  * avant l'appel. Un échec reste en base avec son motif et est repris une fois
  * par jour (runDailyBrevoRetry) ; il ne remonte jamais jusqu'à l'inscription.
  * Une cliente en facilitation graphique n'entre jamais dans la liste d'un
- * cours : elle va dans la liste « Client·es » et, si elle a accepté la
- * newsletter, dans la liste newsletter (ligne `newsletter`, une par personne).
+ * cours gratuit de facilitation graphique : elle va dans la liste « Client·es »
+ * et, si elle a accepté la newsletter, dans la liste newsletter (ligne
+ * `newsletter`, une par personne). Un cours d'une autre expertise, ou sans
+ * expertise, reste ouvert à tout le monde : liste du cours, rien d'autre.
  */
 import { addConsentedContactToList, addExistingContactToList, type BrevoFetch, type BrevoOutcome } from "./brevo-contacts.ts";
 import { ACADEMY_NEWSLETTER_CONSENT_TEXT, consentCoversNewsletter, parseBrevoListId, type NewsletterConsentOrigin } from "./academy-newsletter-consent.ts";
-import { isGraphicFacilitationCustomer, isPaidGraphicFacilitation, loadCustomerFacts, normalizeEmail } from "./graphic-facilitation-customer.ts";
+import { isGraphicFacilitationCustomer, isPaidGraphicFacilitation, loadCourseIsGraphicFacilitation, loadCustomerFacts, normalizeEmail } from "./graphic-facilitation-customer.ts";
 
 export { isPaidGraphicFacilitation };
 
@@ -166,6 +168,8 @@ export interface CustomerPorts {
   newsletterListId(): Promise<number | null>;
   /** A-t-elle acheté ou suivi une formation payante de facilitation graphique (en ligne ou en session) ? */
   isCustomer(email: string): Promise<boolean>;
+  /** Le cours gratuit relève-t-il de la facilitation graphique (cours, à défaut formation du catalogue liée) ? Seuls ces cours écartent les clientes. */
+  isGraphicFacilitationCourse(courseId: string | null): Promise<boolean>;
 }
 export interface DailyRetryPorts extends CustomerPorts {
   /** Liste Brevo actuelle du cours ; null si aucune n'est renseignée. */
@@ -191,7 +195,9 @@ export interface DailyRetryOptions {
  * Reprise des ajouts jamais aboutis. Règles :
  * - une ligne aboutie n'est jamais relue, donc jamais renvoyée ;
  * - les ajouts newsletter et « Client·es » passent avant ceux des cours ;
- * - une cliente n'entre pas dans la liste du cours : ses ajouts « Client·es » et newsletter sont réservés à la place ;
+ * - cours de facilitation graphique : une cliente n'entre pas dans la liste du cours, ses ajouts « Client·es » et newsletter sont réservés à la place ;
+ * - cours d'une autre expertise ou sans expertise : la cliente est traitée comme tout le monde, sans vérification « cliente » ;
+ * - expertise du cours illisible : la ligne attend le lendemain, sans essai compté ;
  * - liste newsletter seulement avec un consentement dont le texte nomme la newsletter ;
  * - liste du cours seulement avec un consentement enregistré ;
  * - liste non réglée ou clé absente : rien n'est fait, aucun essai n'est compté ;
@@ -232,7 +238,7 @@ export async function runDailyBrevoRetry(ports: DailyRetryPorts, options: DailyR
           return;
         }
         const consented = await ports.hasConsent(row.email, row.course_id);
-        if (await ports.isCustomer(row.email)) {
+        if ((await ports.isGraphicFacilitationCourse(row.course_id)) && (await ports.isCustomer(row.email))) {
           await store.abandon(row, "Cliente en facilitation graphique : non ajoutée à la liste du cours");
           counts.skipped++;
           if (!consented) return;
@@ -290,6 +296,7 @@ export function supabaseCustomerPorts(supabase: any): CustomerPorts {
     async isCustomer(email) {
       return isGraphicFacilitationCustomer(email, await loadCustomerFacts(supabase, email));
     },
+    isGraphicFacilitationCourse: (courseId) => loadCourseIsGraphicFacilitation(supabase, courseId),
   };
 }
 
@@ -374,10 +381,13 @@ export type ConsentResult =
  * Enregistre la réponse à la case newsletter et, seulement si la personne est
  * inscrite au cours ET a consenti ET que le cours a une liste, réserve l'ajout
  * à Brevo (`syncs`). L'appel à Brevo lui-même est fait ensuite par runBrevoSync.
- * Une cliente en facilitation graphique n'est pas réservée pour la liste du
- * cours mais pour les listes newsletter et « Client·es ». Si la vérification
- * est en panne, l'ajout au cours est réservé sans être lancé : la reprise
- * quotidienne revérifie avant tout envoi.
+ * Sur un cours de facilitation graphique, une cliente de cette expertise n'est
+ * pas réservée pour la liste du cours mais pour les listes newsletter et
+ * « Client·es ». Sur un cours d'une autre expertise ou sans expertise, elle
+ * rejoint la liste du cours comme tout le monde, sans vérification « cliente ».
+ * Si la lecture de l'expertise ou la vérification est en panne, l'ajout au
+ * cours est réservé sans être lancé : la reprise quotidienne revérifie avant
+ * tout envoi.
  */
 export async function recordNewsletterConsent(
   ports: ConsentPorts,
@@ -396,9 +406,9 @@ export async function recordNewsletterConsent(
   if (!input.granted) return { status: "recorded", syncs: [] };
   let customer: boolean | null;
   try {
-    customer = await ports.isCustomer(email);
+    customer = (await ports.isGraphicFacilitationCourse(course.id)) && (await ports.isCustomer(email));
   } catch (error) {
-    console.error("[brevo] Vérification « cliente » en échec, ajout laissé à la reprise quotidienne :", error);
+    console.error("[brevo] Expertise du cours ou vérification « cliente » illisible, ajout laissé à la reprise quotidienne :", error);
     customer = null;
   }
   if (customer === true) {
