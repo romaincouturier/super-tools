@@ -18,6 +18,7 @@ import { AutoSaveIndicator } from "@/components/settings/SettingsAutoSaveIndicat
 import SettingsGeneralDelays from "@/components/settings/SettingsGeneralDelays";
 import TrainingRegulationEditor from "@/components/settings/TrainingRegulationEditor";
 import HandicapPartnerManager from "@/components/settings/HandicapPartnerManager";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
 
 interface SettingsGeneralProps {
   settings: Record<string, string>;
@@ -27,6 +28,7 @@ interface SettingsGeneralProps {
 
 const SettingsGeneral = ({ settings, updateSetting, autoSaveStatus }: SettingsGeneralProps) => {
   const { toast } = useToast();
+  const { isAdmin } = useModuleAccess();
   const [uploadingStamp, setUploadingStamp] = useState(false);
 
   const bccEnabled = settings.bcc_enabled === "true";
@@ -302,9 +304,11 @@ const SettingsGeneral = ({ settings, updateSetting, autoSaveStatus }: SettingsGe
 
           <Separator />
 
-          <TrainingRegulationEditor onPublished={url => updateSetting("reglement_interieur_url", url)} />
+          {isAdmin && <>
+            <TrainingRegulationEditor onPublished={url => updateSetting("reglement_interieur_url", url)} />
 
-          <Separator />
+            <Separator />
+          </>}
 
           {/* Tampon société */}
           <div className="space-y-4">

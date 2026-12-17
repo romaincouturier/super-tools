@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadTrainingRegulation, saveRegulationDraft, publishRegulation } from "@/services/trainingRegulation";
+import { loadTrainingRegulation, saveRegulationDraft, publishRegulation, watchRegulationSession } from "@/services/trainingRegulation";
 import { generateRegulationPdf } from "@/lib/trainingRegulationPdf";
 import type { RegulationVersion } from "@/lib/trainingRegulation";
 import initialContent from "@/assets/training-regulation.md?raw";
@@ -17,6 +17,10 @@ export function useTrainingRegulation(onPublished: (url: string) => void) {
   const saved = useRef("");
   const latest = useRef("");
   const queue = useRef(Promise.resolve());
+  // Enregistrement automatique seulement après une vraie saisie, et tant qu'une session existe
+  const edited = useRef(false);
+  const signedIn = useRef(true);
+  useEffect(() => watchRegulationSession(value => { signedIn.current = value; }), []);
   const failed = useCallback((cause: unknown) => {
     reportHandledError(cause);
     setError(cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause ? String(cause.message) : "Enregistrement impossible");
@@ -55,19 +59,19 @@ export function useTrainingRegulation(onPublished: (url: string) => void) {
   }, [failed]);
 
   useEffect(() => {
-    if (loading || !loaded || error || latest.current === saved.current) return;
+    if (loading || !loaded || error || !edited.current || latest.current === saved.current) return;
     const timer = setTimeout(() => { void save(latest.current).catch(() => undefined); }, 1500);
     return () => clearTimeout(timer);
   }, [content, loading, loaded, error, save]);
 
   useEffect(() => {
     if (!loaded) return;
-    const flush = () => { void save(latest.current).catch(() => undefined); };
+    const flush = () => { if (edited.current && signedIn.current) void save(latest.current).catch(() => undefined); };
     window.addEventListener("pagehide", flush);
     return () => { window.removeEventListener("pagehide", flush); flush(); };
   }, [loaded, save]);
 
-  const change = (value: string) => { latest.current = value; setContent(value); setStatus("unsaved"); };
+  const change = (value: string) => { edited.current = true; latest.current = value; setContent(value); setStatus("unsaved"); };
   const publish = async () => {
     if (publishing || !loaded || !latest.current.trim()) return;
     setPublishing(true);

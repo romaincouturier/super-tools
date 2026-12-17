@@ -34,3 +34,9 @@ export async function publishRegulation(content: string, blob: Blob, expectedUrl
   if (publishError) throw publishError;
   return loadTrainingRegulation();
 }
+
+/** Suit la présence d'une session ; renvoie la fonction de désabonnement. */
+export function watchRegulationSession(onChange: (signedIn: boolean) => void) {
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => onChange(!!session));
+  return () => data.subscription.unsubscribe();
+}
