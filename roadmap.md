@@ -619,3 +619,8 @@
 - [x] Filet de sécurité sur la page de connexion et la redemande de lien (compte créé pour une personne inscrite).
 - [ ] Non essayé : envoi réel d'un mail d'accès (tests automatiques seulement). À faire après acceptation sur une formation de test.
 - [ ] Après acceptation : redéployer `mcp-server` ; décider du rattrapage des 7 participants de La Cimade sans compte (aucun envoi automatique).
+
+## Commande boutique : garder le nom connu de l'apprenant·e (2026-12-17)
+- [x] Inscription issue d'une commande : nom repris du profil apprenant, sinon de l'inscription précédente la plus récente (prénom ET nom) ; entreprise reprise si absente de la commande ; échec de recherche journalisé sans bloquer.
+- [ ] Non essayé : commande réelle de bout en bout (mails compris). À faire après acceptation avec une commande de test.
+- [ ] À la main : corriger l'inscription du 16/12 (« La Sud-Est »), non modifiée par ce correctif.

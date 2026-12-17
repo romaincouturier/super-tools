@@ -23,6 +23,7 @@ import { fetchWorkingDays, subtractWorkingDays, addWorkingDays } from "../_share
 import { verifyAuth } from "../_shared/supabase-client.ts";
 import { ensureLearnerAccount, resolveTrainingAccess, sendLearnerAccessEmail } from "../_shared/learner-account.ts";
 import { normalizeTypeStagiaireBpf } from "./bpf.ts";
+import { resolveKnownLearnerIdentity } from "./known-identity.ts";
 import { isConventionRequired } from "../_shared/convention-requirement.ts";
 import { linkedCourseId, notifyCourseAccess } from "../_shared/training-course-access.ts";
 
@@ -180,9 +181,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       trainingEndDate,
       formatFormation,
       isInterEntreprise = false,
-      firstName,
-      lastName,
-      company,
+      firstName: requestFirstName,
+      lastName: requestLastName,
+      company: requestCompany,
       companyAddress,
       companyCity,
       companyZip,
@@ -240,7 +241,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         email: placeholderEmail,
         first_name: null,
         last_name: null,
-        company: company?.trim() || null,
+        company: requestCompany?.trim() || null,
         needs_survey_token: crypto.randomUUID(),
         needs_survey_status: "non_envoye",
         coaching_sessions_total: coachingSessionsTotal,
@@ -286,6 +287,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const email = body.email.trim().toLowerCase();
+
+    // Commande de la boutique : l'adresse de facturation ne porte pas toujours
+    // le nom de la personne. Si l'adresse e-mail est déjà connue avec un prénom
+    // et un nom, ils priment pour l'inscription et les mails qui en découlent.
+    // Les autres sources (manuel, lot, MCP) gardent ce qui est fourni.
+    let firstName = requestFirstName;
+    let lastName = requestLastName;
+    let company = requestCompany;
+    let nameSource = "order";
+    let companySource = company?.trim() ? "order" : "none";
+    if (source === "woocommerce") {
+      const identity = await resolveKnownLearnerIdentity(admin, email, {
+        firstName: requestFirstName ?? null,
+        lastName: requestLastName ?? null,
+        company: requestCompany ?? null,
+      });
+      if (identity.error) {
+        console.error("[add-training-participant] recherche de l'identité connue:", identity.error);
+        await reportEdgeError(new Error(`Recherche de l'identité connue : ${identity.error}`), {
+          fn: "add-training-participant",
+        }).catch(() => {});
+      }
+      ({ firstName, lastName, company, nameSource, companySource } = identity);
+    }
 
     // Seule "e_learning" déclenche le flux d'accès LMS (pas classe_virtuelle).
     // classe_virtuelle → convocation classique (lien Zoom/Teams dans le mail).
@@ -704,6 +729,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
             routing_reason: routingReason,
             is_elearning: isElearning,
             source: "woocommerce_webhook",
+            name_source: nameSource,
+            company_source: companySource,
           }),
         },
       });
