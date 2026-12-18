@@ -45,3 +45,4 @@ lms_readable_course_ids
 lms_can_read_course
 apply_auto_prerequisite_decision
 prerequisites_declared_met
+set_prerequisite_decision

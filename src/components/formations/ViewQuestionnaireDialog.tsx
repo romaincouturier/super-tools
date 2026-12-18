@@ -27,6 +27,7 @@ import { demoBlur, maskEmail, maskName, maskText } from "@/lib/demoMask";
 import { validateNeedsSurvey } from "@/services/needsSurveyValidation";
 import { todayAsISO } from "@/lib/dateFormatters";
 import { toastError } from "@/lib/toastError";
+import NeedsSurveyValidationFooter from "./NeedsSurveyValidationFooter";
 
 interface QuestionnaireData {
   id: string;
@@ -426,6 +427,7 @@ const ViewQuestionnaireDialog = ({ participantId, participantName, trainingId }:
             <Button
               variant="ghost"
               size="icon"
+              aria-label="Recueil des besoins"
               className="h-8 w-8 text-muted-foreground hover:text-primary"
             >
               <Eye className="h-4 w-4" />
@@ -436,7 +438,7 @@ const ViewQuestionnaireDialog = ({ participantId, participantName, trainingId }:
           <p>Recueil des besoins</p>
         </TooltipContent>
       </Tooltip>
-      <DialogContent className="w-full sm:max-w-2xl max-h-[85vh]">
+      <DialogContent className="w-full sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader className="flex flex-row items-center justify-between gap-2">
           <DialogTitle>Recueil des besoins - {participantName}</DialogTitle>
           {questionnaire && (
@@ -452,7 +454,7 @@ const ViewQuestionnaireDialog = ({ participantId, participantName, trainingId }:
             <Spinner size="lg" className="text-primary" />
           </div>
         ) : questionnaire ? (
-          <ScrollArea className="max-h-[calc(85vh-120px)] pr-4">
+          <ScrollArea className="max-h-[max(180px,calc(85vh-430px))] pr-4">
             <div className="space-y-6">
               {/* Submission date */}
               {questionnaire.date_soumission && (
@@ -559,33 +561,22 @@ const ViewQuestionnaireDialog = ({ participantId, participantName, trainingId }:
           </div>
         )}
 
-        {/* Validation formateur (indicateur 8). L'étape était décrite par la
-            machine à états mais aucune écriture ne la franchissait : un dossier
-            dont les prérequis ne sont pas validés restait sans trace de la
-            décision. */}
         {questionnaire && (
-          <div className="border-t pt-3 flex items-center justify-between gap-3">
-            {questionnaire.etat === "valide_formateur" ? (
-              <p className="text-sm text-muted-foreground">
-                Dossier validé par le formateur
-                {questionnaire.date_validation_formateur
-                  ? ` le ${new Date(questionnaire.date_validation_formateur).toLocaleDateString("fr-FR")}`
-                  : ""}
-                .
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {questionnaire.necessite_validation_formateur
-                    ? "Prérequis non validés : ce dossier attend votre arbitrage."
-                    : "Dossier complet, non encore validé."}
-                </p>
-                <Button size="sm" onClick={handleValidate} disabled={validating}>
-                  {validating ? <Spinner className="h-4 w-4" /> : "Valider le dossier"}
-                </Button>
-              </>
-            )}
-          </div>
+          <NeedsSurveyValidationFooter
+            questionnaire={questionnaire}
+            participantId={participantId}
+            trainingId={trainingId}
+            validating={validating}
+            onValidate={handleValidate}
+            onSurveyValidated={() =>
+              setQuestionnaire((q) => q && {
+                ...q,
+                etat: "valide_formateur",
+                date_validation_formateur: todayAsISO(),
+                necessite_validation_formateur: false,
+              })
+            }
+          />
         )}
       </DialogContent>
     </Dialog>

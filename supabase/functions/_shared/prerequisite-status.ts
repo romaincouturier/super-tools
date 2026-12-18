@@ -67,3 +67,42 @@ export function requiresPrerequisiteDecision(status: PrerequisiteStatus): boolea
 export function needsTrainerValidation(status: PrerequisiteStatus): boolean {
   return status === "partiellement" || status === "non_valides";
 }
+
+/** Choix proposés au formateur dans la modale « Recueil des besoins » et à l'assistant. */
+export const TRAINER_DECISION_CHOICES: Array<{ value: PrerequisiteDecision; label: string }> = [
+  { value: "admis", label: "Validé" },
+  { value: "reoriente", label: "Repositionné" },
+  { value: "refuse", label: "Refusé" },
+];
+
+/**
+ * Vrai quand la validation des prérequis enregistrée sur le questionnaire les déclare remplis
+ * (ou sans objet) : la décision est alors tracée automatiquement par la base. Toute autre
+ * valeur (« a_confirmer », « non », « partiellement », vide) attend la décision du formateur.
+ */
+export function declaresPrerequisitesMet(validation: string | null | undefined): boolean {
+  const value = (validation ?? "").trim();
+  if (!value) return false;
+  if (value.startsWith("{")) {
+    try {
+      const answers = Object.values(JSON.parse(value) as Record<string, unknown>);
+      return answers.length > 0 && answers.every((answer) => answer === "oui");
+    } catch {
+      return false;
+    }
+  }
+  return ["oui", "valides", "sans_prerequis"].includes(value.toLowerCase());
+}
+
+const shorten = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/** Proposition de motif tirée de la fonction et de l'expérience déclarées ; vide si rien n'est déclaré. */
+export function suggestPrerequisiteDecisionReason(input: { fonction?: string | null; experienceDetails?: string | null }): string {
+  const fonction = (input.fonction ?? "").replace(/\s+/g, " ").trim();
+  const experience = (input.experienceDetails ?? "").replace(/\s+/g, " ").trim();
+  const parts: string[] = [];
+  if (fonction) parts.push(`Fonction déclarée : ${shorten(fonction, 120)}.`);
+  if (experience) parts.push(`Expérience déclarée : ${shorten(experience, 400)}`);
+  const text = parts.join(" ");
+  return text && !/[.!?…]$/.test(text) ? `${text}.` : text;
+}

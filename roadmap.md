@@ -1,5 +1,10 @@
 # Roadmap
 
+## Indicateur 8 : décision de prérequis à la validation du recueil (2026-12-18, dans un brouillon, rien en ligne avant acceptation)
+- [x] Bloc « Décision sur les prérequis » (Validé / Repositionné / Refusé, motif obligatoire pré-rempli) dans la modale « Recueil des besoins » ; « Valider le dossier » enregistre décision et validation ensemble ; « Tracer la décision » pour un dossier déjà validé ; prérequis « oui » inchangé. Vérifié à l'écran sur trois inscriptions d'exemple.
+- [ ] Outil `set_prerequisite_decision` de l'assistant : écrit et testé (`_shared/prerequisite-decision-tool.ts`), pas encore branché sur le serveur MCP (branchement suspendu dans ce brouillon) ; à faire depuis la conversation principale après acceptation, avec redéploiement.
+- [ ] Participante 04602219 (formation eba4a714) : décision à tracer par Romain depuis la modale après acceptation.
+
 ## Déplacements : mode de transport, agenda, parking, taxi, frais (2026-12-16, dans un brouillon, rien en ligne avant acceptation)
 - [x] Déplacements par dossier (formation, mission, événement) : dates, lieu, mode, nuit sur place, horaires, statut, notes, « pas de déplacement ». Vérifié à l'écran sur une formation à dates éclatées.
 - [x] Checklist selon le mode, rattachée au déplacement ; points génériques train et hôtel non cochés remplacés ; nouveaux dossiers sans « Train réservé » ni « Hôtel réservé » d'office.

@@ -113,3 +113,33 @@ export async function savePrerequisiteDecision(
     details: { participant_id: participantId, training_id: trainingId, decision: input.decision, reason, date: input.date, decided_by: by, automatic: false, questionnaire_id: input.questionnaireId ?? null },
   });
 }
+
+export interface RecordedPrerequisiteDecision {
+  decision: PrerequisiteDecision;
+  reason: string;
+  date: string;
+  decided_by: string;
+  questionnaire_id: string | null;
+  survey_validated: boolean;
+}
+
+/**
+ * Décision du formateur prise depuis le recueil des besoins : date du jour et auteur
+ * (personne connectée) sont fixés par la base ; `validateSurvey` valide le dossier dans
+ * la même opération.
+ */
+export async function recordPrerequisiteDecision(
+  participantId: string,
+  input: { decision: PrerequisiteDecision; reason: string; validateSurvey: boolean },
+): Promise<RecordedPrerequisiteDecision> {
+  const reason = input.reason.trim();
+  if (!reason) throw new Error("Le motif est obligatoire.");
+  const { data, error } = await db.rpc("set_prerequisite_decision", {
+    p_participant_id: participantId,
+    p_decision: input.decision,
+    p_reason: reason,
+    p_validate_survey: input.validateSurvey,
+  });
+  if (error) throw error;
+  return data as RecordedPrerequisiteDecision;
+}
