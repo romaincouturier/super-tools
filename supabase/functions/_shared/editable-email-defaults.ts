@@ -267,7 +267,7 @@ Votre espace apprenant{{#training_name}} pour la formation « {{training_name}} 
 
 {{access_button}}`,
     },
-    variables: ["training_name", "password_set", "no_password", "platform_changed", "access_button"],
+    variables: ["first_name", "training_name", "password_set", "no_password", "platform_changed", "access_button"],
   },
 
   live_recording_notice: {

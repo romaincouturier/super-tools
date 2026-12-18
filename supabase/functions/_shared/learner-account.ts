@@ -202,6 +202,26 @@ export async function sendLearnerAccessEmail(
       },
     });
   } else {
+    const { data: profile } = await admin
+      .from("learner_profiles")
+      .select("first_name")
+      .eq("email", normalized)
+      .maybeSingle();
+    let firstName = profile?.first_name?.trim() || null;
+    if (!firstName) {
+      let participantQuery = admin
+        .from("training_participants")
+        .select("first_name")
+        .eq("email", normalized);
+      if (opts.participantId) participantQuery = participantQuery.eq("id", opts.participantId);
+      else if (opts.trainingId) participantQuery = participantQuery.eq("training_id", opts.trainingId);
+      const { data: participant } = await participantQuery
+        .order("added_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      firstName = participant?.first_name?.trim() || null;
+    }
     const cta = kind === "space_access" ? "Accéder à mon espace" : "Créer mon mot de passe";
     const tpl = EDITABLE_EMAIL_DEFAULTS.learner_access;
     rendered = await renderEditableEmail(admin, {
@@ -210,6 +230,7 @@ export async function sendLearnerAccessEmail(
       defaultSubject: tpl.subject[opts.formal === false ? "tu" : "vous"],
       defaultContent: tpl.content[opts.formal === false ? "tu" : "vous"],
       vars: {
+        first_name: firstName,
         training_name: trainingName,
         password_set: link.passwordSet || null,
         no_password: link.passwordSet ? null : true,

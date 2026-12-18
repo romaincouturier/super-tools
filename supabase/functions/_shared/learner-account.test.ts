@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ensureLearnerAccount, sendLearnerAccessEmail, learnerAccessLink, sendRegisteredLearnerAccessEmail, decideLearnerAccessEmail } from "./learner-account.ts";
+import * as editableEmail from "./editable-email.ts";
 
 vi.mock("./app-urls.ts", () => ({
   getAppUrls: vi.fn().mockResolvedValue({ app_url: "https://app.example.com" }),
@@ -21,7 +22,7 @@ type CreateUserResult = { data: { user: { id: string } | null } | null; error: {
 function makeAdmin(result: CreateUserResult) {
   const createUser = vi.fn().mockResolvedValue(result);
   const upsert = vi.fn().mockResolvedValue({ error: null });
-  const from = vi.fn(() => ({ upsert, insert: vi.fn().mockResolvedValue({ error: null }) }));
+  const from = vi.fn(() => ({ ...emptyNameQuery(), upsert, insert: vi.fn().mockResolvedValue({ error: null }) }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = { auth: { admin: { createUser } }, from } as any;
   return { admin, createUser, upsert, from };
@@ -105,6 +106,18 @@ describe("ensureLearnerAccount", () => {
   });
 });
 
+function emptyNameQuery() {
+  const query = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    order: vi.fn(() => query),
+    limit: vi.fn(() => query),
+    in: vi.fn().mockResolvedValue({ data: null, error: null }),
+    maybeSingle: vi.fn(async (): Promise<{ data: { first_name: string } | null; error: null }> => ({ data: null, error: null })),
+  };
+  return query;
+}
+
 function makeAccessAdmin(opts: {
   quotaAllowed?: boolean;
   passwordSet: boolean | null;
@@ -126,7 +139,7 @@ function makeAccessAdmin(opts: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const insert = vi.fn().mockResolvedValue({ error: null });
   const upsert = vi.fn().mockResolvedValue({ error: null });
-  const from = vi.fn(() => ({ insert, upsert }));
+  const from = vi.fn(() => ({ ...emptyNameQuery(), insert, upsert }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = { rpc, auth: { admin: { generateLink } }, from } as any;
   return { admin, rpc, generateLink, insert };
@@ -202,6 +215,75 @@ describe("sendLearnerAccessEmail", () => {
 
     await expect(sendLearnerAccessEmail(admin, "panne@example.com")).resolves.toEqual({ sent: false });
     expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("prénom transmis au modèle learner_access", () => {
+  beforeEach(() => sendEmailMock.mockReset().mockResolvedValue({ success: true, id: "email-1" }));
+  afterEach(() => vi.restoreAllMocks());
+
+  function nameAdmin(profileName: string | null, participantName: string | null, passwordSet = true) {
+    const { admin } = makeAccessAdmin({ passwordSet });
+    const profile = emptyNameQuery();
+    profile.maybeSingle.mockResolvedValue({ data: profileName === null ? null : { first_name: profileName }, error: null });
+    const participant = emptyNameQuery();
+    participant.maybeSingle.mockResolvedValue({ data: participantName === null ? null : { first_name: participantName }, error: null });
+    const originalFrom = admin.from;
+    admin.from = vi.fn((table: string) => {
+      if (table === "learner_profiles") return profile;
+      if (table === "training_participants") return participant;
+      return originalFrom(table);
+    });
+    const render = vi.spyOn(editableEmail, "renderEditableEmail");
+    return { admin, profile, participant, render };
+  }
+
+  it.each([true, false])("transmet le prénom du profil en priorité (passwordSet=%s)", async (passwordSet) => {
+    const { admin, profile, participant, render } = nameAdmin(" Léa ", "Autre", passwordSet);
+    await sendLearnerAccessEmail(admin, "  LEA@EXAMPLE.COM  ", { participantId: "participant-1" });
+    expect(profile.eq).toHaveBeenCalledWith("email", "lea@example.com");
+    expect(participant.select).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({
+      type: "learner_access", vars: expect.objectContaining({ first_name: "Léa" }),
+    }));
+  });
+
+  it("se replie sur le participant indiqué, avant la formation", async () => {
+    const { admin, participant, render } = nameAdmin(null, " Eva ");
+    await sendLearnerAccessEmail(admin, "eva@example.com", { participantId: "participant-1", trainingId: "training-1" });
+    expect(participant.eq.mock.calls).toEqual([["email", "eva@example.com"], ["id", "participant-1"]]);
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({ vars: expect.objectContaining({ first_name: "Eva" }) }));
+  });
+
+  it("se replie sur l'inscription à la formation si le profil est vide", async () => {
+    const { admin, participant, render } = nameAdmin("   ", "Ali");
+    await sendLearnerAccessEmail(admin, "ali@example.com", { trainingId: "training-1" });
+    expect(participant.eq.mock.calls).toEqual([["email", "ali@example.com"], ["training_id", "training-1"]]);
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({ vars: expect.objectContaining({ first_name: "Ali" }) }));
+  });
+
+  it("prend l'inscription la plus récente sans identifiant fourni", async () => {
+    const { admin, participant, render } = nameAdmin(null, "Léo");
+    await sendLearnerAccessEmail(admin, "leo@example.com");
+    expect(participant.eq.mock.calls).toEqual([["email", "leo@example.com"]]);
+    expect(participant.order.mock.calls).toEqual([["added_at", { ascending: false }], ["id", { ascending: false }]]);
+    expect(participant.limit).toHaveBeenCalledWith(1);
+    expect(participant.maybeSingle).toHaveBeenCalledOnce();
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({ vars: expect.objectContaining({ first_name: "Léo" }) }));
+  });
+
+  it.each([null, "   "])("transmet null si aucun prénom n'est disponible (%s)", async (name) => {
+    const { admin, render } = nameAdmin(null, name);
+    await expect(sendLearnerAccessEmail(admin, "absent@example.com")).resolves.toEqual({ sent: true, kind: "space_access" });
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({ vars: expect.objectContaining({ first_name: null }) }));
+  });
+
+  it("ne change pas le rendu learner_course_access", async () => {
+    const { admin, profile, participant, render } = nameAdmin("Léa", "Autre");
+    await sendLearnerAccessEmail(admin, "lea@example.com", { trainingName: "Formation" });
+    expect(profile.select).not.toHaveBeenCalled();
+    expect(participant.select).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledWith(admin, expect.objectContaining({ type: "learner_course_access", vars: { training_name: "Formation" } }));
   });
 });
 

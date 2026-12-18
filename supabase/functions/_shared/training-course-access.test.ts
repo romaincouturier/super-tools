@@ -36,6 +36,17 @@ function makeDb(accounts: Record<string, { passwordSet: boolean }> = {}, known: 
     throw new Error(`RPC inattendue : ${name}`);
   });
   const from = vi.fn((table: string) => {
+    if (table === "learner_profiles" || table === "training_participants" || table === "email_templates") {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        order: () => query,
+        limit: () => query,
+        maybeSingle: async () => ({ data: null, error: null }),
+        in: async () => ({ data: null, error: null }),
+      };
+      return query;
+    }
     if (table !== "activity_logs") return { insert: vi.fn().mockResolvedValue({ error: null }), upsert: vi.fn().mockResolvedValue({ error: null }) };
     return {
       insert: async (row: (typeof logs)[number]) => { logs.push(row); return { error: null }; },
